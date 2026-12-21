@@ -14,6 +14,7 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ImageView
 import android.widget.ScrollView
@@ -68,7 +69,7 @@ class MainActivity : Activity() {
     private var selectedCategory = "Деморган"
     private var editingIndex = -1
     private var editingQuickIndex = -1
-    private lateinit var root: LinearLayout
+    private lateinit var root: FrameLayout
     private lateinit var content: LinearLayout
     private lateinit var navBar: LinearLayout
     private var homeVisible = false
@@ -79,18 +80,31 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        root = LinearLayout(this).apply {
+        root = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(9, 7, 16))
+        }
+        // Единый фон хранителя на всю площадь приложения, включая нижнюю навигацию.
+        root.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ksg_hero)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = null
+        }, FrameLayout.LayoutParams(-1, -1))
+        root.addView(View(this).apply {
+            setBackgroundColor(Color.argb(112, 8, 3, 16))
+        }, FrameLayout.LayoutParams(-1, -1))
+        val foreground = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.rgb(9, 7, 16), Color.rgb(28, 13, 43), Color.rgb(10, 8, 17)))
+            setBackgroundColor(Color.TRANSPARENT)
         }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(22, 22, 22, 12)
+            setBackgroundColor(Color.TRANSPARENT)
         }
-        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        foreground.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         navBar = buildBottomNavigation()
-        root.addView(navBar, LinearLayout.LayoutParams(-1, -2))
+        foreground.addView(navBar, LinearLayout.LayoutParams(-1, -2))
+        root.addView(foreground, FrameLayout.LayoutParams(-1, -1))
         showHome()
         setContentView(root)
     }
@@ -214,13 +228,7 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         content.removeAllViews()
-        content.setPadding(10, 0, 10, 12)
-        content.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ksg_hero)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            adjustViewBounds = true
-            contentDescription = "KSG KeyboarD — готический хранитель"
-        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        content.setPadding(10, 14, 10, 12)
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val ourImeId = android.content.ComponentName(this, GKeyboardService::class.java).flattenToString()
         val serviceName = GKeyboardService::class.java.name
