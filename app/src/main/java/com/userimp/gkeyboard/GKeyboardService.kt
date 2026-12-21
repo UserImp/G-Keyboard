@@ -128,9 +128,14 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showIdPad(root: LinearLayout, heading: String, back: Screen) {
+        val isSuspectEntry = heading.startsWith("Следить за нарушителем")
+        fun enteredId(): String = if (isSuspectEntry) suspectId else playerId
+        fun updateEnteredId(value: String) {
+            if (isSuspectEntry) suspectId = value else playerId = value
+        }
         addHeading(root, heading)
         val value = TextView(this).apply {
-            text = if (playerId.isEmpty()) "Введите ID игрока" else playerId
+            text = if (enteredId().isEmpty()) "Введите ID игрока" else enteredId()
             textSize = 18f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
@@ -142,9 +147,9 @@ class GKeyboardService : InputMethodService() {
             line.forEach { key ->
                 row.addView(actionTile(key) {
                     when (key) {
-                        "⌫" -> if (playerId.isNotEmpty()) playerId = playerId.dropLast(1)
-                        "Очистить" -> playerId = ""
-                        else -> if (playerId.length < 10) playerId += key
+                        "⌫" -> if (enteredId().isNotEmpty()) updateEnteredId(enteredId().dropLast(1))
+                        "Очистить" -> updateEnteredId("")
+                        else -> if (enteredId().length < 10) updateEnteredId(enteredId() + key)
                     }
                     refreshKeyboard()
                 }, weightedParams(1f, 34))
@@ -152,13 +157,13 @@ class GKeyboardService : InputMethodService() {
             root.addView(row)
         }
         addAction(root, "Ввод") {
-            if (playerId.isNotBlank()) {
+            if (enteredId().isNotBlank()) {
                 screen = when {
-                    heading == "Ответ на репорт" -> Screen.REPORT_ACTIONS
-                    heading.startsWith("Следить за нарушителем") -> {
+                    isSuspectEntry -> {
                         sendCommand("/ans $playerId Доброго времени суток. Вы указали игрока с ID: $suspectId. Наблюдаю.")
                         Screen.REPORT_ACTIONS
                     }
+                    heading == "Ответ на репорт" -> Screen.REPORT_ACTIONS
                     heading.startsWith("Спек") -> { sendCommand("/sp $playerId"); Screen.SPEC_ACTIVE }
                     else -> Screen.PUNISHMENT_TYPES
                 }
