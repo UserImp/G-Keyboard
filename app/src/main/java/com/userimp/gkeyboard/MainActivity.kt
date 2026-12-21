@@ -233,11 +233,66 @@ class MainActivity : Activity() {
     }
     private fun showKeyboardPage() {
         base("Клавиатура")
-        val enabled = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_enabled", false)
-        button("Т9: " + if (enabled) "Включён" else "Выключен") {
-            getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).edit().putBoolean("t9_enabled", !enabled).apply()
-            showKeyboardPage()
+        val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        fun toggle(key: String, title: String, default: Boolean) {
+            val enabled = prefs.getBoolean(key, default)
+            button("$title: " + if (enabled) "Включено" else "Выключено") {
+                prefs.edit().putBoolean(key, !enabled).apply()
+                showKeyboardPage()
+            }
         }
+        toggle("t9_enabled", "T9", true)
+        toggle("t9_predictions", "Предсказание слов", true)
+        toggle("t9_autocorrect", "Автозамена", false)
+        toggle("t9_autospace", "Автопробел", false)
+        button("Языки и словарь") { showT9DictionarySettings() }
+        button("← Назад") { showSettingsPage() }
+    }
+
+    private fun showT9DictionarySettings() {
+        base("Языки и словарь")
+        val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        val ru = prefs.getBoolean("t9_russian", true)
+        val en = prefs.getBoolean("t9_english", true)
+        button("Русский: " + if (ru) "Включён" else "Выключен") {
+            prefs.edit().putBoolean("t9_russian", !ru).apply()
+            showT9DictionarySettings()
+        }
+        button("English: " + if (en) "Включён" else "Выключен") {
+            prefs.edit().putBoolean("t9_english", !en).apply()
+            showT9DictionarySettings()
+        }
+        button("Добавить слово в личный словарь") {
+            val input = EditText(this).apply {
+                hint = "Новое слово"
+                setTextColor(silver)
+                setHintTextColor(Color.LTGRAY)
+                setSingleLine(true)
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Личный словарь")
+                .setView(input)
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Добавить") { _, _ ->
+                    val word = input.text.toString().trim()
+                    if (word.isNotEmpty()) {
+                        val current = prefs.getStringSet("t9_personal_words", emptySet())?.toMutableSet() ?: mutableSetOf()
+                        current.add(word.lowercase())
+                        prefs.edit().putStringSet("t9_personal_words", current).apply()
+                    }
+                    showT9DictionarySettings()
+                }.show()
+        }
+        button("Очистить личный словарь") {
+            AlertDialog.Builder(this)
+                .setTitle("Очистить личный словарь?")
+                .setMessage("Все добавленные слова будут удалены.")
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Очистить") {
+                    _, _ -> prefs.edit().remove("t9_personal_words").apply(); showT9DictionarySettings()
+                }.show()
+        }
+        button("← Назад") { showKeyboardPage() }
     }
     private fun showSettingsPage() {
         base("Настройки")
