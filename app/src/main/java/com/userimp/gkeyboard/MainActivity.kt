@@ -78,6 +78,7 @@ class MainActivity : Activity() {
         setContentView(root)
     }
     private fun base(title: String) {
+        content.setPadding(22, 22, 22, 12)
         window.statusBarColor = ink
         window.decorView.systemUiVisibility = 0
         content.removeAllViews()
@@ -90,7 +91,7 @@ class MainActivity : Activity() {
             setShadowLayer(14f, 0f, 0f, violet)
             setPadding(0, 8, 0, 0)
         })
-        root.addView(TextView(this).apply {
+        content.addView(TextView(this).apply {
             text = "KeyboarD"
             textSize = 29f
             gravity = Gravity.CENTER
@@ -98,7 +99,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(205, 170, 244))
             setPadding(0, 0, 0, 14)
         })
-        root.addView(TextView(this).apply {
+        content.addView(TextView(this).apply {
             text = "✧  $title  ✧"
             textSize = 19f
             gravity = Gravity.CENTER
@@ -196,7 +197,7 @@ class MainActivity : Activity() {
             adjustViewBounds = true
             contentDescription = "KSG KeyboarD — готический хранитель"
         }, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(TextView(this).apply {
+        content.addView(TextView(this).apply {
             text = "✧  ПАНЕЛЬ УПРАВЛЕНИЯ  ✧"
             textSize = 17f
             gravity = Gravity.CENTER
@@ -245,7 +246,7 @@ class MainActivity : Activity() {
         button("← Назад") { showCategoryActions() }
     }
     private fun field(label: String, value: String): EditText {
-        root.addView(TextView(this).apply {
+        content.addView(TextView(this).apply {
             text = label
             textSize = 15f
             typeface = Typeface.create("serif", Typeface.BOLD)
@@ -272,7 +273,7 @@ class MainActivity : Activity() {
         val items = PunishmentStorage.load(this)
         val matching = items.withIndex().filter { it.value.category == selectedCategory }
         if (matching.isEmpty()) {
-            root.addView(TextView(this).apply { text = "Пока нет сохранённых наказаний."; gravity = Gravity.CENTER; setPadding(0, 16, 0, 16) })
+            content.addView(TextView(this).apply { text = "Пока нет сохранённых наказаний."; gravity = Gravity.CENTER; setPadding(0, 16, 0, 16) })
         } else {
             val scroll = ScrollView(this)
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
