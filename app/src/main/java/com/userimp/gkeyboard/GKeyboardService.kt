@@ -130,7 +130,11 @@ class GKeyboardService : InputMethodService() {
             "Ответ на репорт" to { playerId = ""; screen = Screen.REPORT_ID; refreshKeyboard() },
             "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() }
         ))
-        addBack(root, back)
+        if (back == Screen.KEYBOARD) {
+            addBack(root, back)
+        } else {
+            addAction(root, "Вернуться к репорту") { screen = back; refreshKeyboard() }
+        }
     }
 
     private fun showIdPad(root: LinearLayout, heading: String, back: Screen) {
