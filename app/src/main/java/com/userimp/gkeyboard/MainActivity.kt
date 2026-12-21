@@ -281,7 +281,7 @@ class MainActivity : Activity() {
                         prefs.edit().putStringSet("t9_personal_words", current).apply()
                     }
                     showT9DictionarySettings()
-                }.also { styleGothicDialog(it); it.show() }
+                }.create().also { styleGothicDialog(it); it.show() }
         }
         button("Очистить личный словарь") {
             AlertDialog.Builder(this)
@@ -733,7 +733,7 @@ class MainActivity : Activity() {
                 setColor(Color.rgb(22, 13, 34))
                 setStroke(2, Color.rgb(132, 73, 190))
             })
-            dialog.findViewById<TextView>(android.R.id.alertTitle)?.apply {
+            dialog.findViewById<TextView>(android.R.id.title)?.apply {
                 setTextColor(silver)
                 typeface = Typeface.create("serif", Typeface.BOLD)
             }
