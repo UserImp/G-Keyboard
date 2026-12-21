@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -17,7 +18,9 @@ import android.widget.TextView
 class GKeyboardService : InputMethodService() {
     private var english = false
     private var symbols = false
-    private var caps = false
+    private var capsLocked = false
+    private var shiftOnce = false
+    private var lastShiftTap = 0L
     private var keyboardRoot: LinearLayout? = null
     private var screen = Screen.KEYBOARD
     private var playerId = ""
@@ -68,8 +71,8 @@ class GKeyboardService : InputMethodService() {
 
     private fun populateKeyboard(root: LinearLayout) {
         val categories = horizontal()
-        categories.addView(keyButton("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f))
-        categories.addView(keyButton("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f))
+        categories.addView(keyButton("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 28))
+        categories.addView(keyButton("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
         root.addView(categories)
         if (symbols) {
             listOf("1234567890", "@#€%&-+()", "*/:;!?'\\\"").forEach { addCharacterRow(root, it) }
@@ -81,12 +84,25 @@ class GKeyboardService : InputMethodService() {
         val bottom = horizontal()
         bottom.addView(keyButton(if (symbols) "ABC" else "?123") { symbols = !symbols; refreshKeyboard() }, weightedParams(1.2f))
         bottom.addView(keyButton(if (english) "EN" else "RU") { english = !english; symbols = false; refreshKeyboard() }, weightedParams(1.1f))
-        bottom.addView(keyButton(if (caps) "⇧●" else "⇧") { caps = !caps; refreshKeyboard() }, weightedParams(0.9f))
-        bottom.addView(backspaceButton(), weightedParams(1.1f))
+        bottom.addView(keyButton(if (capsLocked) "⇧●" else if (shiftOnce) "⇧↑" else "⇧") {
+            val now = SystemClock.uptimeMillis()
+            if (capsLocked) {
+                capsLocked = false
+                shiftOnce = false
+            } else if (shiftOnce && now - lastShiftTap <= 350L) {
+                capsLocked = true
+                shiftOnce = false
+            } else {
+                shiftOnce = true
+            }
+            lastShiftTap = now
+            refreshKeyboard()
+        }, weightedParams(0.9f, 34))
+        bottom.addView(backspaceButton(), weightedParams(1.1f, 34))
         bottom.addView(spaceButton(if (english) "English" else "Русский") {
             currentInputConnection?.commitText(" ", 1)
-        }, weightedParams(3.2f))
-        bottom.addView(keyButton("↵") { pressEnter() }, weightedParams(1f))
+        }, weightedParams(3.2f, 34))
+        bottom.addView(keyButton("↵") { pressEnter() }, weightedParams(1f, 34))
         root.addView(bottom)
     }
 
@@ -106,7 +122,7 @@ class GKeyboardService : InputMethodService() {
             setTextColor(Color.WHITE)
             setPadding(dp(4), dp(2), dp(4), dp(2))
         }
-        root.addView(value, LinearLayout.LayoutParams(-1, dp(30)))
+        root.addView(value, LinearLayout.LayoutParams(-1, dp(26)))
         listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "Очистить")).forEach { line ->
             val row = horizontal()
             line.forEach { key ->
@@ -180,11 +196,11 @@ class GKeyboardService : InputMethodService() {
             setTextColor(Color.WHITE)
             setPadding(dp(2), dp(2), dp(2), dp(2))
         }
-        root.addView(heading, LinearLayout.LayoutParams(-1, dp(30)))
+        root.addView(heading, LinearLayout.LayoutParams(-1, dp(24)))
     }
 
     private fun addAction(root: LinearLayout, label: String, action: () -> Unit) {
-        root.addView(keyButton(label, action), LinearLayout.LayoutParams(-1, dp(38)).apply {
+        root.addView(keyButton(label, action), LinearLayout.LayoutParams(-1, dp(32)).apply {
             setMargins(dp(1), dp(1), dp(1), dp(1))
         })
     }
@@ -201,10 +217,15 @@ class GKeyboardService : InputMethodService() {
     private fun addCharacterRow(root: LinearLayout, characters: String) {
         val row = horizontal()
         characters.forEach { char ->
-            row.addView(keyButton(char.toString()) {
-                val value = if (caps) char.uppercase() else char.toString()
+            val upper = capsLocked || shiftOnce
+            row.addView(keyButton(if (upper) char.uppercase() else char.toString()) {
+                val value = if (capsLocked || shiftOnce) char.uppercase() else char.toString()
                 currentInputConnection?.commitText(value, 1)
-            }, weightedParams(1f))
+                if (shiftOnce && !capsLocked) {
+                    shiftOnce = false
+                    refreshKeyboard()
+                }
+            }, weightedParams(1f, 34))
         }
         root.addView(row)
     }
@@ -245,7 +266,7 @@ class GKeyboardService : InputMethodService() {
         currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
 
-    private fun weightedParams(weight: Float, heightDp: Int = 40) =
+    private fun weightedParams(weight: Float, heightDp: Int = 34) =
         LinearLayout.LayoutParams(0, dp(heightDp), weight).apply {
             setMargins(dp(1), dp(1), dp(1), dp(1))
         }
@@ -264,7 +285,7 @@ class GKeyboardService : InputMethodService() {
     private fun keyButton(label: String, action: () -> Unit): Button =
         Button(this).apply {
             text = label
-            textSize = 11f
+            textSize = 10f
             isAllCaps = false
             minHeight = 0
             minimumHeight = 0
