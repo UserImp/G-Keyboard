@@ -29,14 +29,15 @@ class GKeyboardService : InputMethodService() {
         REPORT_EXTRA, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES
     }
 
+    // Keep the IME in the normal keyboard area, not Android's fullscreen input mode.
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
     override fun onCreateInputView(): View = buildKeyboard()
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        screen = Screen.KEYBOARD
-        playerId = ""
-        symbols = false
-        caps = false
+        // Do not reset screen/playerId here: Android may hide the IME after Enter.
+        // The next time the user opens G Keyboard, the pending action must remain visible.
         refreshKeyboard()
     }
 
@@ -75,7 +76,7 @@ class GKeyboardService : InputMethodService() {
         root.addView(categories)
 
         if (symbols) {
-            listOf("1234567890", "@#€%&-+()", "*/:;!?'" + "\\\"").forEach { addCharacterRow(root, it) }
+            listOf("1234567890", "@#€%&-+()", "*/:;!?'"+ "\\\\\"").forEach { addCharacterRow(root, it) }
         } else {
             val rows = if (english) listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
                 else listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю")
@@ -218,7 +219,6 @@ class GKeyboardService : InputMethodService() {
         }
         root.addView(row)
     }
-
 
     private fun backspaceButton(): Button {
         val button = keyButton("⌫") { deleteOneCharacter() }
