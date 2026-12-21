@@ -136,9 +136,7 @@ class GKeyboardService : InputMethodService() {
         suggestionsRow = null
         addT9Suggestions(root)
         if (symbols) {
-            addSymbolNumberRow(root, "@#€%&-", "123")
-            addSymbolNumberRow(root, "+()*/:", "456")
-            addSymbolNumberRow(root, ";!?'\\\"", "789")
+            addSymbolsAndNumbers(root)
         } else {
             val rows = if (english) listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
                 else listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю")
@@ -183,20 +181,7 @@ class GKeyboardService : InputMethodService() {
             currentInputConnection?.commitText(" ", 1)
             updateT9Suggestions()
         }, weightedParams(3.2f))
-        bottom.addView(keyButton(if (symbols) "0" else ".") {
-            currentInputConnection?.commitText(if (symbols) "0" else ".", 1)
-            updateT9Suggestions()
-        }.apply {
-            if (symbols) {
-                setTextColor(Color.rgb(255, 210, 145))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(8).toFloat()
-                    setColor(Color.rgb(65, 43, 24))
-                    setStroke(dp(1), Color.rgb(190, 130, 65))
-                }
-            }
-        }, weightedParams(0.65f))
+        bottom.addView(keyButton(".") { currentInputConnection?.commitText(".", 1) }, weightedParams(0.65f))
         bottom.addView(enterButton(), weightedParams(1f))
         root.addView(bottom)
     }
@@ -642,30 +627,56 @@ class GKeyboardService : InputMethodService() {
         }
     }
 
-    private fun addSymbolNumberRow(root: LinearLayout, symbolsRow: String, digits: String) {
-        val row = horizontal()
-        symbolsRow.forEach { char ->
-            row.addView(keyButton(char.toString()) {
-                currentInputConnection?.commitText(char.toString(), 1)
-                updateT9Suggestions()
-            }, weightedParams(1f, 34))
+    private fun addSymbolsAndNumbers(root: LinearLayout) {
+        val layout = horizontal()
+        val symbolsColumn = vertical()
+        val symbolRows = listOf("@#€%&-+", "*/:;!?' ", "()[]{}\\\\\"")
+        symbolRows.forEach { chars ->
+            val row = horizontal()
+            chars.filterNot { it.isWhitespace() }.forEach { char ->
+                row.addView(keyButton(char.toString()) {
+                    currentInputConnection?.commitText(char.toString(), 1)
+                    updateT9Suggestions()
+                }, weightedParams(1f, 34))
+            }
+            symbolsColumn.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(34)
+            ).apply { bottomMargin = dp(2) })
         }
-        digits.forEach { digit ->
-            row.addView(keyButton(digit.toString()) {
-                currentInputConnection?.commitText(digit.toString(), 1)
-                updateT9Suggestions()
-            }.apply {
-                setTextColor(Color.rgb(255, 210, 145))
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(8).toFloat()
-                    setColor(Color.rgb(65, 43, 24))
-                    setStroke(dp(1), Color.rgb(190, 130, 65))
-                }
-            }, weightedParams(1f, 34))
+        layout.addView(symbolsColumn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 7f))
+
+        val numbersColumn = vertical()
+        listOf("123", "456", "789").forEach { digits ->
+            val row = horizontal()
+            digits.forEach { digit ->
+                row.addView(numberKey(digit), weightedParams(1f, 34))
+            }
+            numbersColumn.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(34)
+            ).apply { bottomMargin = dp(2) })
         }
-        root.addView(row)
+        val zeroRow = horizontal()
+        zeroRow.addView(android.view.View(this), weightedParams(1f, 34))
+        zeroRow.addView(numberKey('0'), weightedParams(1f, 34))
+        zeroRow.addView(android.view.View(this), weightedParams(1f, 34))
+        numbersColumn.addView(zeroRow)
+        layout.addView(numbersColumn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3f))
+        root.addView(layout)
     }
+
+    private fun numberKey(digit: Char): Button =
+        keyButton(digit.toString()) {
+            currentInputConnection?.commitText(digit.toString(), 1)
+            updateT9Suggestions()
+        }.apply {
+            setTextColor(Color.rgb(255, 210, 145))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8).toFloat()
+                setColor(Color.rgb(65, 43, 24))
+                setStroke(dp(1), Color.rgb(190, 130, 65))
+            }
+        }
 
     private fun addCharacterRow(root: LinearLayout, characters: String, includeBackspace: Boolean = false) {
         val row = horizontal()
