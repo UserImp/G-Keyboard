@@ -290,7 +290,7 @@ class MainActivity : Activity() {
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Очистить") {
                     _, _ -> prefs.edit().remove("t9_personal_words").apply(); showT9DictionarySettings()
-                }.show()
+                }.create().also { styleGothicDialog(it); it.show() }
         }
         button("← Назад") { showKeyboardPage() }
     }
@@ -733,11 +733,25 @@ class MainActivity : Activity() {
                 setColor(Color.rgb(22, 13, 34))
                 setStroke(2, Color.rgb(132, 73, 190))
             })
-            dialog.findViewById<TextView>(android.R.id.title)?.apply {
-                setTextColor(silver)
-                typeface = Typeface.create("serif", Typeface.BOLD)
+            fun styleTextViews(view: View, titleStyled: BooleanArray) {
+                if (view is EditText) {
+                    view.setTextColor(Color.rgb(235, 225, 245))
+                    view.setHintTextColor(Color.rgb(160, 140, 180))
+                } else if (view is TextView) {
+                    if (!titleStyled[0]) {
+                        view.setTextColor(Color.rgb(220, 190, 250))
+                        view.typeface = Typeface.create("serif", Typeface.BOLD)
+                        titleStyled[0] = true
+                    } else {
+                        view.setTextColor(Color.rgb(218, 205, 235))
+                    }
+                } else if (view is android.view.ViewGroup) {
+                    for (index in 0 until view.childCount) {
+                        styleTextViews(view.getChildAt(index), titleStyled)
+                    }
+                }
             }
-            dialog.findViewById<TextView>(android.R.id.message)?.setTextColor(Color.rgb(218, 205, 235))
+            dialog.window?.decorView?.let { styleTextViews(it, booleanArrayOf(false)) }
             listOf(-1, -2, -3).forEach { id ->
                 dialog.getButton(id)?.apply {
                     setTextColor(Color.rgb(205, 170, 244))
@@ -753,7 +767,7 @@ class MainActivity : Activity() {
             .setMessage("«$itemName» будет удалён без возможности отмены. Продолжить?")
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Удалить") { _, _ -> onConfirm() }
-            .show()
+            .create().also { styleGothicDialog(it); it.show() }
     }
 
     private fun actionButton(label: String, action: () -> Unit): Button = Button(this).apply {
