@@ -629,7 +629,7 @@ class GKeyboardService : InputMethodService() {
 
     private fun addSymbolsAndNumbers(root: LinearLayout) {
         val layout = horizontal()
-        val symbolsColumn = vertical()
+        val symbolsColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val symbolRows = listOf("@#€%&-+", "*/:;!?' ", "()[]{}\\\\\"")
         symbolRows.forEach { chars ->
             val row = horizontal()
@@ -645,7 +645,7 @@ class GKeyboardService : InputMethodService() {
         }
         layout.addView(symbolsColumn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 7f))
 
-        val numbersColumn = vertical()
+        val numbersColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         listOf("123", "456", "789").forEach { digits ->
             val row = horizontal()
             digits.forEach { digit ->
