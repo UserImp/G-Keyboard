@@ -294,11 +294,9 @@ class MainActivity : Activity() {
                             android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
                     )
                     it.setOnDismissListener {
+                        // Keep ADJUST_NOTHING after closing the dialog. Restoring RESIZE
+                        // here causes the activity background to be laid out again and jump.
                         input.clearFocus()
-                        window.setSoftInputMode(
-                            android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
-                                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-                        )
                     }
                     it.show()
                 }
@@ -312,7 +310,13 @@ class MainActivity : Activity() {
                     _, _ -> prefs.edit().remove("t9_personal_words").apply(); showT9DictionarySettings()
                 }.create().also { styleGothicDialog(it); it.show() }
         }
-        button("← Назад") { showKeyboardPage() }
+        button("← Назад") {
+            window.setSoftInputMode(
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+            )
+            showKeyboardPage()
+        }
     }
     private fun showSettingsPage() {
         base("Настройки")
