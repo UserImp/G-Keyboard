@@ -24,6 +24,8 @@ class GKeyboardService : InputMethodService() {
     private var shiftOnce = false
     private var lastShiftTap = 0L
     private var keyboardRoot: LinearLayout? = null
+    private var suggestionsRow: LinearLayout? = null
+    private val characterButtons = mutableListOf<Pair<Button, Char>>()
     private var screen = Screen.KEYBOARD
     private var playerId = ""
     private var suspectId = ""
@@ -130,6 +132,8 @@ class GKeyboardService : InputMethodService() {
             }
         }, weightedParams(0.62f, 34))
         root.addView(categories)
+        characterButtons.clear()
+        suggestionsRow = null
         addT9Suggestions(root)
         if (symbols) {
             listOf("1234567890", "@#€%&-+()", "*/:;!?'\\\"").forEach { addCharacterRow(root, it) }
@@ -175,7 +179,7 @@ class GKeyboardService : InputMethodService() {
                 }
             }
             currentInputConnection?.commitText(" ", 1)
-            if (t9Enabled() && t9PredictionsEnabled()) refreshKeyboard()
+            updateT9Suggestions()
         }, weightedParams(3.2f))
         bottom.addView(keyButton("↵") { pressEnter() }, weightedParams(1f))
         root.addView(bottom)
@@ -585,17 +589,41 @@ class GKeyboardService : InputMethodService() {
         val suggestions = suggestionsFor(word)
         if (suggestions.isEmpty()) return
         val row = horizontal()
+        suggestionsRow = row
+        root.addView(row)
+        updateT9Suggestions()
+    }
+
+    private fun updateT9Suggestions() {
+        val row = suggestionsRow ?: return
+        row.removeAllViews()
+        if (!t9Enabled() || !t9PredictionsEnabled() || symbols) {
+            row.visibility = View.GONE
+            return
+        }
+        val word = currentWord()
+        val suggestions = suggestionsFor(word)
+        if (suggestions.isEmpty()) {
+            row.visibility = View.GONE
+            return
+        }
+        row.visibility = View.VISIBLE
         suggestions.forEach { suggestion ->
             row.addView(actionTile(suggestion) {
                 currentInputConnection?.deleteSurroundingText(word.length, 0)
                 val autoSpace = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
                     .getBoolean("t9_autospace", false)
                 currentInputConnection?.commitText(suggestion + if (autoSpace) " " else "", 1)
-                refreshKeyboard()
+                updateT9Suggestions()
             }, weightedParams(1f, 28))
         }
         repeat(3 - suggestions.size) { row.addView(View(this), weightedParams(1f, 28)) }
-        root.addView(row)
+    }
+
+    private fun updateCharacterButtonLabels() {
+        characterButtons.forEach { (button, char) ->
+            button.text = if (capsLocked || shiftOnce) char.uppercase() else char.toString()
+        }
     }
 
     private fun addCharacterRow(root: LinearLayout, characters: String) {
@@ -605,15 +633,21 @@ class GKeyboardService : InputMethodService() {
             row.addView(keyButton(if (upper) char.uppercase() else char.toString()) {
                 val value = if (capsLocked || shiftOnce) char.uppercase() else char.toString()
                 currentInputConnection?.commitText(value, 1)
-                if (shiftOnce && !capsLocked) shiftOnce = false
-                if (t9Enabled() && t9PredictionsEnabled()) refreshKeyboard()
-            }, weightedParams(1f, 34))
+                if (shiftOnce && !capsLocked) {
+                    shiftOnce = false
+                    updateCharacterButtonLabels()
+                }
+                updateT9Suggestions()
+            }.also { button -> characterButtons.add(button to char) }, weightedParams(1f, 34))
         }
         root.addView(row)
     }
 
     private fun backspaceButton(): Button {
-        val button = keyButton("⌫") { deleteOneCharacter() }
+        val button = keyButton("⌫") {
+            deleteOneCharacter()
+            updateT9Suggestions()
+        }
         button.setOnLongClickListener {
             val repeatDelete = object : Runnable {
                 override fun run() {
