@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">G Keyboard</string>
-    <string name="keyboard_name">G Keyboard</string>
-    <string name="welcome">G Keyboard</string>
-    <string name="setup_hint">Включите G Keyboard в настройках экранной клавиатуры Android.</string>
+    <string name="app_name">KSG KeyboarD</string>
+    <string name="keyboard_name">KSG KeyboarD</string>
+    <string name="welcome">KSG KeyboarD</string>
+    <string name="setup_hint">Включите KSG KeyboarD в настройках экранной клавиатуры Android.</string>
 </resources>
