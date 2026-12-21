@@ -30,6 +30,7 @@ class GKeyboardService : InputMethodService() {
     private var activeSpecIsSender = true
     private var activeSpecId = ""
     private var specReturnScreen = Screen.SPEC_ACTIVE
+    private var reportContextActive = false
     private val backspaceHandler = Handler(Looper.getMainLooper())
     private var backspaceRunnable: Runnable? = null
 
@@ -127,7 +128,7 @@ class GKeyboardService : InputMethodService() {
     private fun showAdmin(root: LinearLayout, back: Screen) {
         addHeading(root, "Админ")
         addActionGrid(root, listOf(
-            "Ответ на репорт" to { playerId = ""; screen = Screen.REPORT_ID; refreshKeyboard() },
+            "Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = true; screen = Screen.REPORT_ID; refreshKeyboard() },
             "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() }
         ))
         if (back == Screen.KEYBOARD) {
@@ -185,12 +186,22 @@ class GKeyboardService : InputMethodService() {
 
     private fun addSpecAdminBar(root: LinearLayout) {
         val categories = horizontal()
-        categories.addView(actionTile("Админ") {
-            specReturnScreen = screen
+        categories.addView(actionTile("Админ", action = {
+            specReturnScreen = if (reportContextActive) screen else Screen.KEYBOARD
             screen = Screen.SPEC_ADMIN
             refreshKeyboard()
-        }, weightedParams(1f, 34))
-        categories.addView(actionTile("Спек", true) { refreshKeyboard() }, weightedParams(1f, 34))
+        }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 34))
+        categories.addView(actionTile("Спек", true, action = {
+            screen = if (activeSpecId.isNotBlank()) Screen.SPEC_ACTIVE else Screen.REPORT_SPEC_CHOICES
+            refreshKeyboard()
+        }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 34))
+        if (reportContextActive) {
+            categories.addView(actionTile("Закончил", action = {
+                reportContextActive = false
+                specReturnScreen = Screen.KEYBOARD
+                refreshKeyboard()
+            }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 34))
+        }
         root.addView(categories)
     }
 
