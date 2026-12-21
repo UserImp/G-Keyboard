@@ -207,6 +207,18 @@ class GKeyboardService : InputMethodService() {
         }
     }
 
+    private fun showReportExtra(root: LinearLayout) {
+        addHeading(root, "Ответ на репорт · ID $playerId")
+        addAction(root, "Следить за отправителем · ID $playerId", true) {
+            activeSpecIsSender = true
+            activeSpecId = playerId
+            sendCommand("/sp $playerId")
+            screen = Screen.SPEC_ACTIVE
+            refreshKeyboard()
+        }
+        addBack(root, Screen.REPORT_ACTIONS)
+    }
+
     private fun showReportActions(root: LinearLayout) {
         addHeading(root, "Ответ на репорт · ID $playerId")
         addActionGrid(root, listOf(
