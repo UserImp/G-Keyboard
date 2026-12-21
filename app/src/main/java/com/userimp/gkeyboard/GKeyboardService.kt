@@ -190,7 +190,13 @@ class GKeyboardService : InputMethodService() {
                         Screen.REPORT_SPEC_CHOICES
                     }
                     heading == "Ответ на репорт" -> Screen.REPORT_ACTIONS
-                    heading.startsWith("Спек") -> { sendCommand("/sp $playerId"); Screen.SPEC_ACTIVE }
+                    heading.startsWith("Спек") -> {
+                        // Keep the freshly entered standalone spec ID as the punishment target.
+                        activeSpecId = playerId
+                        activeSpecIsSender = true
+                        sendCommand("/sp $playerId")
+                        Screen.SPEC_ACTIVE
+                    }
                     else -> Screen.PUNISHMENT_TYPES
                 }
                 refreshKeyboard()
@@ -230,14 +236,14 @@ class GKeyboardService : InputMethodService() {
     private fun showSpecActive(root: LinearLayout) {
         addSpecAdminBar(root)
         addHeading(root, "Спек активен · ID $activeSpecId")
-        if (activeSpecIsSender && suspectId.isNotBlank()) {
+        if (reportContextActive && activeSpecIsSender && suspectId.isNotBlank()) {
             addSpecTargetTile(root, "Следить за нарушителем", suspectId) {
                 activeSpecIsSender = false
                 activeSpecId = suspectId
                 sendCommand("/sp $suspectId")
                 refreshKeyboard()
             }
-        } else if (!activeSpecIsSender && playerId.isNotBlank()) {
+        } else if (reportContextActive && !activeSpecIsSender && playerId.isNotBlank()) {
             addSpecTargetTile(root, "Следить за отправителем", playerId) {
                 activeSpecIsSender = true
                 activeSpecId = playerId
