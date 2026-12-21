@@ -72,7 +72,7 @@ class GKeyboardService : InputMethodService() {
         root.addView(categories)
 
         if (symbols) {
-            listOf("1234567890", "@#€%&-+()", "*/:;!?'\\"").forEach { addCharacterRow(root, it) }
+            listOf("1234567890", "@#€%&-+()", "*/:;!?'" + "\\\"").forEach { addCharacterRow(root, it) }
         } else {
             val rows = if (english) listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
                 else listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю")
