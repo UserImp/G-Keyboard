@@ -25,12 +25,13 @@ class GKeyboardService : InputMethodService() {
     private var keyboardRoot: LinearLayout? = null
     private var screen = Screen.KEYBOARD
     private var playerId = ""
+    private var suspectId = ""
     private val backspaceHandler = Handler(Looper.getMainLooper())
     private var backspaceRunnable: Runnable? = null
 
     private enum class Screen {
         KEYBOARD, ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
-        REPORT_EXTRA, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES
+        REPORT_EXTRA, REPORT_SUSPECT_ID, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
@@ -53,6 +54,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.REPORT_ID -> showIdPad(root, "Ответ на репорт", Screen.ADMIN)
                 Screen.REPORT_ACTIONS -> showReportActions(root)
                 Screen.REPORT_EXTRA -> showReportExtra(root)
+                Screen.REPORT_SUSPECT_ID -> showIdPad(root, "Следить за нарушителем · ID", Screen.REPORT_ACTIONS)
                 Screen.PUNISHMENT_ID -> showIdPad(root, "Наказание игроку", Screen.ADMIN)
                 Screen.PUNISHMENT_TYPES -> showPunishmentTypes(root)
                 Screen.PUNISHMENT_TEMPLATES -> showPlaceholder(root, "Плашки наказаний", "Здесь будут ваши собственные шаблоны команд.", Screen.PUNISHMENT_TYPES)
@@ -153,6 +155,10 @@ class GKeyboardService : InputMethodService() {
             if (playerId.isNotBlank()) {
                 screen = when {
                     heading == "Ответ на репорт" -> Screen.REPORT_ACTIONS
+                    heading.startsWith("Следить за нарушителем") -> {
+                        sendCommand("/ans $playerId Доброго времени суток. Вы указали игрока с ID: $suspectId. Наблюдаю.")
+                        Screen.REPORT_ACTIONS
+                    }
                     heading.startsWith("Спек") -> { sendCommand("/sp $playerId"); Screen.SPEC_ACTIVE }
                     else -> Screen.PUNISHMENT_TYPES
                 }
@@ -179,7 +185,7 @@ class GKeyboardService : InputMethodService() {
                 screen = Screen.REPORT_EXTRA
                 refreshKeyboard()
             },
-            "Следить за нарушителем" to { }
+            "Следить за нарушителем" to { suspectId = ""; screen = Screen.REPORT_SUSPECT_ID; refreshKeyboard() }
         ))
         addBack(root, Screen.REPORT_ID)
     }
