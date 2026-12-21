@@ -72,6 +72,7 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var content: LinearLayout
     private lateinit var navBar: LinearLayout
+    private lateinit var statusPanel: LinearLayout
     private var homeVisible = false
 
     private val ink = Color.rgb(15, 10, 24)
@@ -86,7 +87,9 @@ class MainActivity : Activity() {
         // Единый фон хранителя на всю площадь приложения, включая нижнюю навигацию.
         root.addView(ImageView(this).apply {
             setImageResource(R.drawable.ksg_hero)
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            // В альбомной ориентации показываем всю иллюстрацию, не обрезая логотип и персонажа.
+            scaleType = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
             contentDescription = null
         }, FrameLayout.LayoutParams(-1, -1))
         root.addView(View(this).apply {
@@ -102,6 +105,14 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.TRANSPARENT)
         }
         foreground.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        statusPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(8, 0, 8, 8)
+            visibility = View.GONE
+            setBackgroundColor(Color.TRANSPARENT)
+        }
+        foreground.addView(statusPanel, LinearLayout.LayoutParams(-1, -2))
         navBar = buildBottomNavigation()
         foreground.addView(navBar, LinearLayout.LayoutParams(-1, -2))
         root.addView(foreground, FrameLayout.LayoutParams(-1, -1))
@@ -239,8 +250,10 @@ class MainActivity : Activity() {
         val selectedComponent = android.content.ComponentName.unflattenFromString(currentIme ?: "")
         val isSelected = selectedComponent?.packageName == packageName &&
             selectedComponent.className == serviceName
+        statusPanel.removeAllViews()
+        statusPanel.visibility = View.VISIBLE
         fun statusLine(label: String, ok: Boolean) {
-            content.addView(TextView(this).apply {
+            statusPanel.addView(TextView(this).apply {
                 text = (if (ok) "🟢 " else "🔴 ") + label
                 textSize = 15f
                 gravity = Gravity.CENTER
