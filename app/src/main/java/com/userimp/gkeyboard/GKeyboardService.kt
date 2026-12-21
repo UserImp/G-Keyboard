@@ -32,6 +32,7 @@ class GKeyboardService : InputMethodService() {
     private var specReturnScreen = Screen.SPEC_ACTIVE
     private var reportContextActive = false
     private var punishmentReturnScreen = Screen.PUNISHMENT_ID
+    private var selectedPunishmentCategory = "Деморган"
     private val backspaceHandler = Handler(Looper.getMainLooper())
     private var backspaceRunnable: Runnable? = null
 
@@ -65,7 +66,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.REPORT_SPEC_CHOICES -> showReportSpecChoices(root)
                 Screen.PUNISHMENT_ID -> showIdPad(root, "Наказание игроку", Screen.ADMIN)
                 Screen.PUNISHMENT_TYPES -> showPunishmentTypes(root)
-                Screen.PUNISHMENT_TEMPLATES -> showPlaceholder(root, "Плашки наказаний", "Здесь будут ваши собственные шаблоны команд.", Screen.PUNISHMENT_TYPES)
+                Screen.PUNISHMENT_TEMPLATES -> showPunishmentTemplates(root)
             }
         }
     }
@@ -308,10 +309,40 @@ class GKeyboardService : InputMethodService() {
 
     private fun showPunishmentTypes(root: LinearLayout) {
         addHeading(root, "Наказание игроку · ID $playerId")
-        addActionGrid(root, listOf("Мут", "Деморган", "Warn", "Ban", "Кик").map { label ->
-            label to { screen = Screen.PUNISHMENT_TEMPLATES; refreshKeyboard() }
+        addActionGrid(root, listOf("Кик", "Мут репорта", "Мут", "Деморган", "Warn", "Ban").map { label ->
+            label to {
+                selectedPunishmentCategory = label
+                screen = Screen.PUNISHMENT_TEMPLATES
+                refreshKeyboard()
+            }
         })
         addBack(root, punishmentReturnScreen)
+    }
+
+    private fun showPunishmentTemplates(root: LinearLayout) {
+        addHeading(root, selectedPunishmentCategory)
+        val templates = PunishmentStorage.load(this).filter { it.category == selectedPunishmentCategory }
+        if (templates.isEmpty()) {
+            val note = TextView(this).apply {
+                text = "Нет сохранённых шаблонов. Добавьте их в приложении: Наказания → $selectedPunishmentCategory."
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(Color.LTGRAY)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+            }
+            root.addView(note, LinearLayout.LayoutParams(-1, dp(52)))
+        } else {
+            templates.forEach { template ->
+                addAction(root, template.name, true) {
+                    val targetId = if (activeSpecId.isNotBlank()) activeSpecId else playerId
+                    val parts = mutableListOf(template.command.trim(), targetId)
+                    if (template.time.isNotBlank()) parts.add(template.time.trim())
+                    if (template.reason.isNotBlank()) parts.add(template.reason.trim())
+                    sendCommand(parts.filter { it.isNotBlank() }.joinToString(" "))
+                }
+            }
+        }
+        addBack(root, Screen.PUNISHMENT_TYPES)
     }
 
     private fun showPlaceholder(root: LinearLayout, heading: String, message: String, back: Screen = Screen.KEYBOARD) {
