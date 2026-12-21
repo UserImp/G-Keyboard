@@ -281,7 +281,15 @@ class MainActivity : Activity() {
                         prefs.edit().putStringSet("t9_personal_words", current).apply()
                     }
                     showT9DictionarySettings()
-                }.create().also { styleGothicDialog(it); it.show() }
+                }.create().also {
+                    styleGothicDialog(it)
+                    it.window?.setSoftInputMode(
+                        android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
+                            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                    )
+                    it.setOnDismissListener { input.clearFocus() }
+                    it.show()
+                }
         }
         button("Очистить личный словарь") {
             AlertDialog.Builder(this)
