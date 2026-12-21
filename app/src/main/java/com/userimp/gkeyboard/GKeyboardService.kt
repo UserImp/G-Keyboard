@@ -38,7 +38,7 @@ class GKeyboardService : InputMethodService() {
 
     private enum class Screen {
         KEYBOARD, ADMIN, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
-        REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES
+        REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
@@ -67,6 +67,8 @@ class GKeyboardService : InputMethodService() {
                 Screen.PUNISHMENT_ID -> showIdPad(root, "Наказание игроку", Screen.ADMIN)
                 Screen.PUNISHMENT_TYPES -> showPunishmentTypes(root)
                 Screen.PUNISHMENT_TEMPLATES -> showPunishmentTemplates(root)
+                Screen.QUICK_RESPONSE_ID -> showIdPad(root, "Быстрый ответ · введите ID", Screen.KEYBOARD)
+                Screen.QUICK_RESPONSE_TEMPLATES -> showQuickResponseTemplates(root)
             }
         }
     }
@@ -193,6 +195,10 @@ class GKeyboardService : InputMethodService() {
                         Screen.REPORT_SPEC_CHOICES
                     }
                     heading == "Ответ на репорт" -> Screen.REPORT_ACTIONS
+                    heading.startsWith("Быстрый ответ") -> {
+                        screen = Screen.QUICK_RESPONSE_TEMPLATES
+                        Screen.QUICK_RESPONSE_TEMPLATES
+                    }
                     heading.startsWith("Спек") -> {
                         // Keep the freshly entered standalone spec ID as the punishment target.
                         activeSpecId = playerId
@@ -318,6 +324,7 @@ class GKeyboardService : InputMethodService() {
 
     private fun showPunishmentTypes(root: LinearLayout) {
         addHeading(root, "Наказание игроку · ID $playerId")
+        addAction(root, "Быстрые ответы") { playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }
         addActionGrid(root, listOf("Кик", "Мут репорта", "Мут", "Деморган", "Warn", "Ban").map { label ->
             label to {
                 selectedPunishmentCategory = label
@@ -352,6 +359,23 @@ class GKeyboardService : InputMethodService() {
             }
         }
         addBack(root, Screen.PUNISHMENT_TYPES)
+    }
+
+    private fun showQuickResponseTemplates(root: LinearLayout) {
+        addHeading(root, "Быстрые ответы · ID $playerId")
+        val items = QuickResponseStorage.load(this)
+        if (items.isEmpty()) {
+            addHeading(root, "Нет сохранённых ответов. Добавьте их в приложении.")
+        } else {
+            items.forEach { item ->
+                addAction(root, item.name, true) {
+                    val command = listOf(item.command.trim(), playerId, item.text.trim())
+                        .filter { it.isNotBlank() }.joinToString(" ")
+                    sendCommand(command)
+                }
+            }
+        }
+        addBack(root, Screen.KEYBOARD)
     }
 
     private fun showPlaceholder(root: LinearLayout, heading: String, message: String, back: Screen = Screen.KEYBOARD) {
