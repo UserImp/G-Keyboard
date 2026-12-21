@@ -86,8 +86,14 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(9, 7, 16))
         }
         // Иллюстрация используется только в портретном режиме.
-        // В альбомной ориентации оставляем чистый тёмно-фиолетовый фон,
-        // чтобы форма ввода была спокойной и хорошо читалась.
+        // В альбомной ориентации фон остаётся однотонным, без изображения.
+        if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
+            root.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ksg_hero)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                contentDescription = null
+            }, FrameLayout.LayoutParams(-1, -1))
+        }
         root.addView(View(this).apply {
             setBackgroundColor(Color.argb(112, 8, 3, 16))
         }, FrameLayout.LayoutParams(-1, -1))
