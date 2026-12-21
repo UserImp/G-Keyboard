@@ -409,6 +409,9 @@ class GKeyboardService : InputMethodService() {
                     val command = listOf(item.command.trim(), playerId, item.text.trim())
                         .filter { it.isNotBlank() }.joinToString(" ")
                     sendCommand(command)
+                    // After choosing an answer, return to the normal keyboard home screen.
+                    screen = Screen.KEYBOARD
+                    refreshKeyboard()
                 }
             }
         }
