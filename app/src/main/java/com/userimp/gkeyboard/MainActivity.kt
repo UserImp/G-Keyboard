@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
@@ -69,6 +70,8 @@ class MainActivity : Activity() {
         setContentView(root)
     }
     private fun base(title: String) {
+        window.statusBarColor = ink
+        window.decorView.systemUiVisibility = 0
         root.removeAllViews()
         root.addView(TextView(this).apply {
             text = "KSG"
@@ -118,8 +121,11 @@ class MainActivity : Activity() {
         })
     }
     private fun showHome() {
+        window.statusBarColor = Color.TRANSPARENT
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         root.removeAllViews()
-        root.setPadding(10, 10, 10, 16)
+        root.setPadding(10, 0, 10, 16)
         root.addView(ImageView(this).apply {
             setImageResource(R.drawable.ksg_hero)
             scaleType = ImageView.ScaleType.FIT_CENTER
