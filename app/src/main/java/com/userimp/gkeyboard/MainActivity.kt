@@ -1,6 +1,7 @@
 package com.userimp.gkeyboard
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
 import android.graphics.Color
@@ -440,10 +441,12 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(actionButton("Редактировать") { editingQuickIndex = index; showQuickResponseEditor(item) }, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(actionButton("Удалить") {
-                val latest = QuickResponseStorage.load(this@MainActivity)
-                if (index in latest.indices) latest.removeAt(index)
-                QuickResponseStorage.save(this@MainActivity, latest)
-                showQuickResponseList()
+                confirmDelete("Удалить быстрый ответ?", item.name) {
+                    val latest = QuickResponseStorage.load(this@MainActivity)
+                    if (index in latest.indices) latest.removeAt(index)
+                    QuickResponseStorage.save(this@MainActivity, latest)
+                    showQuickResponseList()
+                }
             }, LinearLayout.LayoutParams(0, -2, 1f))
             card.addView(row)
             val params = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 12) }
@@ -667,6 +670,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun confirmDelete(title: String, itemName: String, onConfirm: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage("«$itemName» будет удалён без возможности отмены. Продолжить?")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Удалить") { _, _ -> onConfirm() }
+            .show()
+    }
+
     private fun actionButton(label: String, action: () -> Unit): Button = Button(this).apply {
         text = label
         isAllCaps = false
@@ -707,10 +719,12 @@ class MainActivity : Activity() {
                     showEditor(item)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 actions.addView(actionButton("Удалить") {
-                    val latest = PunishmentStorage.load(this@MainActivity)
-                    if (indexed.index in latest.indices) latest.removeAt(indexed.index)
-                    PunishmentStorage.save(this@MainActivity, latest)
-                    showList()
+                    confirmDelete("Удалить шаблон наказания?", item.name) {
+                        val latest = PunishmentStorage.load(this@MainActivity)
+                        if (indexed.index in latest.indices) latest.removeAt(indexed.index)
+                        PunishmentStorage.save(this@MainActivity, latest)
+                        showList()
+                    }
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 card.addView(actions)
                 val params = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 12) }
