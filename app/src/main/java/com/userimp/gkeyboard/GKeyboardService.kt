@@ -29,7 +29,7 @@ class GKeyboardService : InputMethodService() {
     private var backspaceRunnable: Runnable? = null
 
     private enum class Screen {
-        KEYBOARD, ADMIN, TELEPORT, REPORT_ID, REPORT_ACTIONS,
+        KEYBOARD, ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
         REPORT_EXTRA, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES
     }
 
@@ -48,6 +48,8 @@ class GKeyboardService : InputMethodService() {
                 Screen.KEYBOARD -> populateKeyboard(root)
                 Screen.ADMIN -> showAdmin(root)
                 Screen.TELEPORT -> showPlaceholder(root, "Телепорт", "Функции телепорта будут добавлены после согласования.")
+                Screen.SPEC_ID -> showIdPad(root, "Спек · введите ID", Screen.KEYBOARD)
+                Screen.SPEC_ACTIVE -> showSpecActive(root)
                 Screen.REPORT_ID -> showIdPad(root, "Ответ на репорт", Screen.ADMIN)
                 Screen.REPORT_ACTIONS -> showReportActions(root)
                 Screen.REPORT_EXTRA -> showReportExtra(root)
@@ -73,6 +75,7 @@ class GKeyboardService : InputMethodService() {
         val categories = horizontal()
         categories.addView(actionTile("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(actionTile("Спек", true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
         root.addView(categories)
         if (symbols) {
             listOf("1234567890", "@#€%&-+()", "*/:;!?'\\\"").forEach { addCharacterRow(root, it) }
@@ -103,6 +106,8 @@ class GKeyboardService : InputMethodService() {
             lastShiftTap = now
             refreshKeyboard()
         }, weightedParams(0.9f))
+        bottom.addView(keyButton(",") { currentInputConnection?.commitText(",", 1) }, weightedParams(0.65f))
+        bottom.addView(keyButton(".") { currentInputConnection?.commitText(".", 1) }, weightedParams(0.65f))
         bottom.addView(backspaceButton(), weightedParams(1.1f))
         bottom.addView(spaceButton(if (english) "English" else "Русский") {
             currentInputConnection?.commitText(" ", 1)
@@ -146,11 +151,24 @@ class GKeyboardService : InputMethodService() {
         }
         addAction(root, "Ввод") {
             if (playerId.isNotBlank()) {
-                screen = if (heading == "Ответ на репорт") Screen.REPORT_ACTIONS else Screen.PUNISHMENT_TYPES
+                screen = when {
+                    heading == "Ответ на репорт" -> Screen.REPORT_ACTIONS
+                    heading.startsWith("Спек") -> { sendCommand("/sp $playerId"); Screen.SPEC_ACTIVE }
+                    else -> Screen.PUNISHMENT_TYPES
+                }
                 refreshKeyboard()
             }
         }
         addBack(root, back)
+    }
+
+    private fun showSpecActive(root: LinearLayout) {
+        addHeading(root, "Спек активен · ID $playerId")
+        addAction(root, "Выйти из спека", true) {
+            sendCommand("/spoff")
+            screen = Screen.KEYBOARD
+            refreshKeyboard()
+        }
     }
 
     private fun showReportActions(root: LinearLayout) {
@@ -233,19 +251,19 @@ class GKeyboardService : InputMethodService() {
     }
 
     // Compact dark-purple tiles with a subtle violet shell, matching the G Keyboard theme.
-    private fun actionTile(label: String, action: () -> Unit): Button =
+    private fun actionTile(label: String, azure: Boolean = false, action: () -> Unit): Button =
         Button(this).apply {
             text = label
             textSize = 11f
             isAllCaps = false
             minHeight = 0
             minimumHeight = 0
-            setTextColor(Color.rgb(239, 232, 255))
+            setTextColor(if (azure) Color.rgb(220, 248, 255) else Color.rgb(239, 232, 255))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(9).toFloat()
-                setColor(Color.rgb(48, 37, 62))
-                setStroke(dp(1), Color.rgb(139, 92, 190))
+                setColor(if (azure) Color.rgb(27, 65, 82) else Color.rgb(48, 37, 62))
+                setStroke(dp(1), if (azure) Color.rgb(76, 190, 224) else Color.rgb(139, 92, 190))
             }
             elevation = dp(1).toFloat()
             setPadding(dp(4), 0, dp(4), 0)
@@ -297,7 +315,12 @@ class GKeyboardService : InputMethodService() {
         return button
     }
 
-    private fun deleteOneCharacter() { currentInputConnection?.deleteSurroundingText(1, 0) }
+    private fun deleteOneCharacter() {
+        val connection = currentInputConnection ?: return
+        val selected = connection.getSelectedText(0)
+        if (!selected.isNullOrEmpty()) connection.commitText("", 1)
+        else connection.deleteSurroundingText(1, 0)
+    }
 
     private fun sendCommand(command: String) {
         currentInputConnection?.commitText(command, 1)
