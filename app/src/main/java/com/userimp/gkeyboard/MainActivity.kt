@@ -2,12 +2,6 @@ package com.userimp.gkeyboard
 
 import android.app.Activity
 import android.graphics.drawable.GradientDrawable
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.Shader
-import android.animation.ValueAnimator
-import android.view.animation.LinearInterpolator
 import android.graphics.Typeface
 import android.graphics.Color
 import android.content.res.ColorStateList
@@ -72,56 +66,6 @@ object PunishmentStorage {
 }
 
 
-/** Лёгкая фиолетовая дымка для альбомной ориентации. Не использует bitmap и не перекрывает элементы интерфейса. */
-private class KsgFogView(context: Context) : View(context) {
-    private val fogPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var phase = 0f
-    private var animator: ValueAnimator? = null
-
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        if (animator == null) {
-            animator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 24000L
-                repeatCount = ValueAnimator.INFINITE
-                interpolator = LinearInterpolator()
-                addUpdateListener {
-                    phase = it.animatedValue as Float
-                    invalidate()
-                }
-            }
-        }
-        animator?.start()
-    }
-
-    override fun onDetachedFromWindow() {
-        animator?.cancel()
-        super.onDetachedFromWindow()
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (width <= 0 || height <= 0) return
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val p = phase * (Math.PI * 2.0).toFloat()
-        drawMist(canvas, w * (0.18f + 0.12f * kotlin.math.sin(p)), h * (0.82f + 0.08f * kotlin.math.cos(p)), w * 0.48f, 0.18f)
-        drawMist(canvas, w * (0.78f + 0.10f * kotlin.math.cos(p * 0.7f)), h * (0.22f + 0.12f * kotlin.math.sin(p * 0.7f)), w * 0.42f, 0.13f)
-        drawMist(canvas, w * (0.52f + 0.16f * kotlin.math.sin(p * 0.45f)), h * (0.95f + 0.04f * kotlin.math.cos(p)), w * 0.55f, 0.10f)
-    }
-
-    private fun drawMist(canvas: Canvas, x: Float, y: Float, radius: Float, strength: Float) {
-        fogPaint.shader = RadialGradient(
-            x, y, radius,
-            intArrayOf(Color.argb((255 * strength).toInt(), 120, 45, 190), Color.argb((100 * strength).toInt(), 75, 25, 125), Color.TRANSPARENT),
-            floatArrayOf(0f, 0.48f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fogPaint)
-        fogPaint.shader = null
-    }
-}
-
 class MainActivity : Activity() {
     private val categories = listOf("Кик", "Мут репорта", "Мут", "Деморган", "Warn", "Ban")
     private var selectedCategory = "Деморган"
@@ -142,10 +86,9 @@ class MainActivity : Activity() {
         root = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(9, 7, 16))
         }
-        // В портретном режиме — фирменная иллюстрация, в альбомном — спокойная анимированная дымка.
-        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            root.addView(KsgFogView(this), FrameLayout.LayoutParams(-1, -1))
-        } else {
+        // В альбомной ориентации используем чистый тёмный фон без анимации.
+        // Фирменная иллюстрация остаётся только в портретном режиме.
+        if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
             root.addView(ImageView(this).apply {
                 setImageResource(R.drawable.ksg_hero)
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -428,7 +371,35 @@ class MainActivity : Activity() {
     private fun createEditorForm(): LinearLayout {
         if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) return content
 
-        // В альбомной ориентации форма становится двухколоночной:
+        // На узких альбомных экранах используем одну прокручиваемую колонку,
+        // чтобы поля не сжимались из-за декоративной панели.
+        val availableWidthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
+        if (availableWidthDp < 600) {
+            content.removeAllViews()
+            content.setPadding(8, 4, 8, 4)
+            val scroll = ScrollView(this).apply {
+                isFillViewport = false
+                clipToPadding = false
+            }
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(8, 2, 8, 8)
+            }
+            column.addView(TextView(this).apply {
+                text = "ФОРМА"
+                textSize = 18f
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("serif", Typeface.BOLD)
+                setTextColor(silver)
+                setShadowLayer(7f, 0f, 0f, violet)
+                setPadding(0, 2, 0, 5)
+            })
+            scroll.addView(column)
+            content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            return column
+        }
+
+        // На широких экранах — двухколоночная компоновка.
         // слева — отдельная композиция с Хранителем, справа — поля и действия.
         content.removeAllViews()
         content.setPadding(10, 6, 10, 6)
@@ -527,7 +498,16 @@ class MainActivity : Activity() {
             }
             backgroundTintList = null
         }
-        parent.addView(input, LinearLayout.LayoutParams(-1, if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 34 else -2))
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val widthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
+        val inputHeight = if (landscape) {
+            when {
+                widthDp < 420 -> 38
+                widthDp < 600 -> 40
+                else -> 36
+            }
+        } else -2
+        parent.addView(input, LinearLayout.LayoutParams(-1, inputHeight))
         return input
     }
     private fun templateCard(): LinearLayout = LinearLayout(this).apply {
