@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.content.res.Configuration
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
@@ -83,6 +84,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // При появлении системной клавиатуры окно уменьшается, а форма остаётся прокручиваемой.
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         root = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(9, 7, 16))
         }
@@ -450,9 +454,12 @@ class MainActivity : Activity() {
         body.addView(emblem, LinearLayout.LayoutParams(0, -1, 0.34f))
 
         val scroll = ScrollView(this).apply {
-            isFillViewport = true
+            isFillViewport = false
             clipToPadding = false
-            setPadding(12, 0, 2, 0)
+            // Поля и кнопки можно прокрутить над открытой экранной клавиатурой.
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            setPadding(12, 0, 2, 8)
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
         }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -485,6 +492,7 @@ class MainActivity : Activity() {
         val input = EditText(this).apply {
             setText(value)
             textSize = 17f
+            // Клавиатура ведёт пользователя последовательно по полям формы.
             setSingleLine(true)
             // Название поля вынесено над вводом: внутри поля не показываем дублирующую подсказку.
             hint = null
@@ -500,13 +508,12 @@ class MainActivity : Activity() {
         }
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val widthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
-        val inputHeight = if (landscape) {
-            when {
-                widthDp < 420 -> 38
-                widthDp < 600 -> 40
-                else -> 36
-            }
-        } else -2
+        // Единая высота для всех полей; в альбомной ориентации немного компактнее.
+        // Фиксируем высоту самого поля, а не рассчитываем её по ширине экрана.
+        val inputHeight = if (landscape) 44 else 50
+        input.minHeight = inputHeight
+        input.maxHeight = inputHeight
+        input.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
         parent.addView(input, LinearLayout.LayoutParams(-1, inputHeight))
         return input
     }
