@@ -4,6 +4,7 @@ import android.app.Activity
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
 import android.graphics.Color
+import android.content.res.ColorStateList
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -174,8 +175,25 @@ class MainActivity : Activity() {
         button("← Назад") { showCategoryActions() }
     }
     private fun field(label: String, value: String): EditText {
-        root.addView(TextView(this).apply { text = label; textSize = 14f })
-        val input = EditText(this).apply { setText(value); textSize = 16f; setSingleLine(true); hint = label }
+        root.addView(TextView(this).apply {
+            text = label
+            textSize = 15f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setPadding(8, 10, 8, 2)
+        })
+        val input = EditText(this).apply {
+            setText(value)
+            textSize = 17f
+            setSingleLine(true)
+            hint = label
+            setTextColor(silver)
+            setHintTextColor(Color.rgb(157, 137, 176))
+            backgroundTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+                intArrayOf(violet, Color.rgb(104, 76, 130))
+            )
+        }
         root.addView(input)
         return input
     }
