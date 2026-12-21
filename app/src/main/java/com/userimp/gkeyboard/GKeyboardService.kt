@@ -92,6 +92,11 @@ class GKeyboardService : InputMethodService() {
             } else if (shiftOnce && now - lastShiftTap <= 350L) {
                 capsLocked = true
                 shiftOnce = false
+            } else if (shiftOnce && now - lastShiftTap <= 350L) {
+                capsLocked = true
+                shiftOnce = false
+            } else if (shiftOnce) {
+                shiftOnce = false
             } else {
                 shiftOnce = true
             }
@@ -108,8 +113,10 @@ class GKeyboardService : InputMethodService() {
 
     private fun showAdmin(root: LinearLayout) {
         addHeading(root, "Админ")
-        addAction(root, "Ответ на репорт") { playerId = ""; screen = Screen.REPORT_ID; refreshKeyboard() }
-        addAction(root, "Наказание игроку") { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() }
+        addActionGrid(root, listOf(
+            "Ответ на репорт" to { playerId = ""; screen = Screen.REPORT_ID; refreshKeyboard() },
+            "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() }
+        ))
         addBack(root, Screen.KEYBOARD)
     }
 
@@ -148,12 +155,14 @@ class GKeyboardService : InputMethodService() {
 
     private fun showReportActions(root: LinearLayout) {
         addHeading(root, "Ответ на репорт · ID $playerId")
-        addAction(root, "Следить за игроком") {
-            sendCommand("/ans $playerId Доброго времени суток. Наблюдаю.")
-            screen = Screen.REPORT_EXTRA
-            refreshKeyboard()
-        }
-        addAction(root, "Следить за нарушителем") { }
+        addActionGrid(root, listOf(
+            "Следить за игроком" to {
+                sendCommand("/ans $playerId Доброго времени суток. Наблюдаю.")
+                screen = Screen.REPORT_EXTRA
+                refreshKeyboard()
+            },
+            "Следить за нарушителем" to { }
+        ))
         addBack(root, Screen.REPORT_ID)
     }
 
@@ -169,9 +178,9 @@ class GKeyboardService : InputMethodService() {
 
     private fun showPunishmentTypes(root: LinearLayout) {
         addHeading(root, "Наказание игроку · ID $playerId")
-        listOf("Мут", "Деморган", "Warn", "Ban", "Кик").forEach { label ->
-            addAction(root, label) { screen = Screen.PUNISHMENT_TEMPLATES; refreshKeyboard() }
-        }
+        addActionGrid(root, listOf("Мут", "Деморган", "Warn", "Ban", "Кик").map { label ->
+            label to { screen = Screen.PUNISHMENT_TEMPLATES; refreshKeyboard() }
+        })
         addBack(root, Screen.PUNISHMENT_ID)
     }
 
@@ -203,6 +212,20 @@ class GKeyboardService : InputMethodService() {
         root.addView(actionTile(label, action), LinearLayout.LayoutParams(-1, dp(34)).apply {
             setMargins(dp(2), dp(2), dp(2), dp(2))
         })
+    }
+
+    // Place tiles left-to-right; when a row is full, continue on the next row.
+    private fun addActionGrid(root: LinearLayout, items: List<Pair<String, () -> Unit>>, columns: Int = 2) {
+        items.chunked(columns).forEach { group ->
+            val row = horizontal()
+            group.forEach { (label, action) ->
+                row.addView(actionTile(label, action), weightedParams(1f, 38))
+            }
+            repeat(columns - group.size) {
+                row.addView(View(this), weightedParams(1f, 38))
+            }
+            root.addView(row)
+        }
     }
 
     private fun addBack(root: LinearLayout, target: Screen) {
