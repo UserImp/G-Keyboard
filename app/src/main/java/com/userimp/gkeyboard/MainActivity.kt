@@ -1,6 +1,9 @@
 package com.userimp.gkeyboard
 
 import android.app.Activity
+import android.graphics.drawable.GradientDrawable
+import android.graphics.Typeface
+import android.graphics.Color
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
