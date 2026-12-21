@@ -105,6 +105,13 @@ class GKeyboardService : InputMethodService() {
         categories.addView(actionTile("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Спек", true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(actionTile("/dl") {
+            currentInputConnection?.commitText("/dl ", 1)
+            english = true
+            symbols = false
+            shiftOnce = false
+            refreshKeyboard()
+        }, weightedParams(0.62f, 34))
         root.addView(categories)
         if (symbols) {
             listOf("1234567890", "@#€%&-+()", "*/:;!?'\\\"").forEach { addCharacterRow(root, it) }
