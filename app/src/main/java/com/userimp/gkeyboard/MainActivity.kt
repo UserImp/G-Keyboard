@@ -230,7 +230,6 @@ class MainActivity : Activity() {
         }
         statusLine("Доступная экранная клавиатура", isEnabled)
         statusLine("Выбранный способ ввода", isSelected)
-        button("⚖   Наказания и ответы") { showCategories() }
     }
     private fun showCategories() {
         base("Наказания и ответы")
