@@ -2,6 +2,12 @@ package com.userimp.gkeyboard
 
 import android.app.Activity
 import android.graphics.drawable.GradientDrawable
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.animation.ValueAnimator
+import android.view.animation.LinearInterpolator
 import android.graphics.Typeface
 import android.graphics.Color
 import android.content.res.ColorStateList
@@ -65,6 +71,57 @@ object PunishmentStorage {
     }
 }
 
+
+/** Лёгкая фиолетовая дымка для альбомной ориентации. Не использует bitmap и не перекрывает элементы интерфейса. */
+private class KsgFogView(context: Context) : View(context) {
+    private val fogPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var phase = 0f
+    private var animator: ValueAnimator? = null
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (animator == null) {
+            animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 24000L
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = LinearInterpolator()
+                addUpdateListener {
+                    phase = it.animatedValue as Float
+                    invalidate()
+                }
+            }
+        }
+        animator?.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        animator?.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (width <= 0 || height <= 0) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val p = phase * (Math.PI * 2.0).toFloat()
+        drawMist(canvas, w * (0.18f + 0.12f * kotlin.math.sin(p)), h * (0.82f + 0.08f * kotlin.math.cos(p)), w * 0.48f, 0.18f)
+        drawMist(canvas, w * (0.78f + 0.10f * kotlin.math.cos(p * 0.7f)), h * (0.22f + 0.12f * kotlin.math.sin(p * 0.7f)), w * 0.42f, 0.13f)
+        drawMist(canvas, w * (0.52f + 0.16f * kotlin.math.sin(p * 0.45f)), h * (0.95f + 0.04f * kotlin.math.cos(p)), w * 0.55f, 0.10f)
+    }
+
+    private fun drawMist(canvas: Canvas, x: Float, y: Float, radius: Float, strength: Float) {
+        fogPaint.shader = RadialGradient(
+            x, y, radius,
+            intArrayOf(Color.argb((255 * strength).toInt(), 120, 45, 190), Color.argb((100 * strength).toInt(), 75, 25, 125), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.48f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fogPaint)
+        fogPaint.shader = null
+    }
+}
+
 class MainActivity : Activity() {
     private val categories = listOf("Кик", "Мут репорта", "Мут", "Деморган", "Warn", "Ban")
     private var selectedCategory = "Деморган"
@@ -85,9 +142,10 @@ class MainActivity : Activity() {
         root = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(9, 7, 16))
         }
-        // Иллюстрация используется только в портретном режиме.
-        // В альбомной ориентации фон остаётся однотонным, без изображения.
-        if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
+        // В портретном режиме — фирменная иллюстрация, в альбомном — спокойная анимированная дымка.
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            root.addView(KsgFogView(this), FrameLayout.LayoutParams(-1, -1))
+        } else {
             root.addView(ImageView(this).apply {
                 setImageResource(R.drawable.ksg_hero)
                 scaleType = ImageView.ScaleType.CENTER_CROP
