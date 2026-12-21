@@ -85,14 +85,9 @@ class MainActivity : Activity() {
         root = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(9, 7, 16))
         }
-        // Единый фон хранителя на всю площадь приложения, включая нижнюю навигацию.
-        root.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ksg_hero)
-            // В альбомной ориентации заполняем экран иллюстрацией, чтобы не оставались пустые поля по бокам.
-            // Центр кадра сохраняет хранителя и логотип в визуальном фокусе.
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = null
-        }, FrameLayout.LayoutParams(-1, -1))
+        // Иллюстрация используется только в портретном режиме.
+        // В альбомной ориентации оставляем чистый тёмно-фиолетовый фон,
+        // чтобы форма ввода была спокойной и хорошо читалась.
         root.addView(View(this).apply {
             setBackgroundColor(Color.argb(112, 8, 3, 16))
         }, FrameLayout.LayoutParams(-1, -1))
@@ -386,16 +381,7 @@ class MainActivity : Activity() {
                 setColor(Color.rgb(18, 8, 30))
                 setStroke(2, Color.rgb(132, 73, 190))
             }
-            clipToOutline = true
         }
-        emblem.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ksg_hero)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = "Хранитель KSG"
-        }, FrameLayout.LayoutParams(-1, -1))
-        emblem.addView(View(this).apply {
-            setBackgroundColor(Color.argb(72, 8, 3, 16))
-        }, FrameLayout.LayoutParams(-1, -1))
         val emblemText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -435,7 +421,7 @@ class MainActivity : Activity() {
         }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(4, 0, 4, 4)
+            setPadding(4, 0, 4, 2)
         }
         column.addView(TextView(this).apply {
             text = "✧  ФОРМА НАКАЗАНИЯ  ✧"
@@ -459,7 +445,7 @@ class MainActivity : Activity() {
             typeface = Typeface.create("serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
             setShadowLayer(4f, 0f, 1f, Color.BLACK)
-            setPadding(8, 12, 8, 4)
+            setPadding(6, 5, 6, 2)
         })
         val input = EditText(this).apply {
             setText(value)
@@ -468,7 +454,7 @@ class MainActivity : Activity() {
             // Название поля вынесено над вводом: внутри поля не показываем дублирующую подсказку.
             hint = null
             setTextColor(Color.WHITE)
-            setPadding(14, 12, 14, 12)
+            setPadding(11, 5, 11, 5)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 12f
@@ -477,7 +463,7 @@ class MainActivity : Activity() {
             }
             backgroundTintList = null
         }
-        parent.addView(input, LinearLayout.LayoutParams(-1, if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 42 else -2))
+        parent.addView(input, LinearLayout.LayoutParams(-1, if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 34 else -2))
         return input
     }
     private fun templateCard(): LinearLayout = LinearLayout(this).apply {
