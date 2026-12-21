@@ -240,7 +240,8 @@ class GKeyboardService : InputMethodService() {
         addAction(root, "Выйти из спека", true) {
             sendCommand("/spoff")
             activeSpecId = ""
-            screen = Screen.KEYBOARD
+            // Keep the report workflow available after leaving spec; only "Закончил" closes it.
+            screen = if (reportContextActive) Screen.REPORT_SPEC_CHOICES else Screen.KEYBOARD
             refreshKeyboard()
         }
     }
