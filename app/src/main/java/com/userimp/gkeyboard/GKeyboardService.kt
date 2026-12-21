@@ -31,6 +31,7 @@ class GKeyboardService : InputMethodService() {
     private var activeSpecId = ""
     private var specReturnScreen = Screen.SPEC_ACTIVE
     private var reportContextActive = false
+    private var punishmentReturnScreen = Screen.PUNISHMENT_ID
     private val backspaceHandler = Handler(Looper.getMainLooper())
     private var backspaceRunnable: Runnable? = null
 
@@ -232,6 +233,7 @@ class GKeyboardService : InputMethodService() {
         }
         addAction(root, "Наказать игрока") {
             playerId = activeSpecId
+            punishmentReturnScreen = Screen.SPEC_ACTIVE
             screen = Screen.PUNISHMENT_TYPES
             refreshKeyboard()
         }
@@ -295,7 +297,7 @@ class GKeyboardService : InputMethodService() {
         addActionGrid(root, listOf("Мут", "Деморган", "Warn", "Ban", "Кик").map { label ->
             label to { screen = Screen.PUNISHMENT_TEMPLATES; refreshKeyboard() }
         })
-        addBack(root, Screen.PUNISHMENT_ID)
+        addBack(root, punishmentReturnScreen)
     }
 
     private fun showPlaceholder(root: LinearLayout, heading: String, message: String, back: Screen = Screen.KEYBOARD) {
