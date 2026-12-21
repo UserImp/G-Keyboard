@@ -109,6 +109,7 @@ class GKeyboardService : InputMethodService() {
         }
         val categories = horizontal()
         categories.addView(actionTile("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(actionTile("Ответы", true) { playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Спек", true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("ID") {
@@ -359,7 +360,6 @@ class GKeyboardService : InputMethodService() {
 
     private fun showPunishmentTypes(root: LinearLayout) {
         addHeading(root, "Наказание игроку · ID $playerId")
-        addAction(root, "Быстрые ответы") { playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }
         addActionGrid(root, listOf("Кик", "Мут репорта", "Мут", "Деморган", "Warn", "Ban").map { label ->
             label to {
                 selectedPunishmentCategory = label
@@ -397,7 +397,7 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showQuickResponseTemplates(root: LinearLayout) {
-        addHeading(root, "Быстрые ответы · ID $playerId")
+        addHeading(root, "Ответы · ID $playerId")
         val items = QuickResponseStorage.load(this)
         if (items.isEmpty()) {
             addHeading(root, "Нет сохранённых ответов. Добавьте их в приложении.")
