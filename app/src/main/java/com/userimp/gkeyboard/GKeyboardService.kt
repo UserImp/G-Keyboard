@@ -12,6 +12,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -179,14 +180,14 @@ class GKeyboardService : InputMethodService() {
     private fun showSpecActive(root: LinearLayout) {
         addHeading(root, "Спек активен · ID $activeSpecId")
         if (activeSpecIsSender && suspectId.isNotBlank()) {
-            addAction(root, "Следить за нарушителем · ID $suspectId", true) {
+            addSpecTargetTile(root, "Следить за нарушителем", suspectId) {
                 activeSpecIsSender = false
                 activeSpecId = suspectId
                 sendCommand("/sp $suspectId")
                 refreshKeyboard()
             }
         } else if (!activeSpecIsSender && playerId.isNotBlank()) {
-            addAction(root, "Следить за отправителем · ID $playerId", true) {
+            addSpecTargetTile(root, "Следить за отправителем", playerId) {
                 activeSpecIsSender = true
                 activeSpecId = playerId
                 sendCommand("/sp $playerId")
@@ -272,6 +273,41 @@ class GKeyboardService : InputMethodService() {
         root.addView(heading, LinearLayout.LayoutParams(-1, dp(24)))
     }
 
+    private fun addSpecTargetTile(root: LinearLayout, label: String, id: String, action: () -> Unit) {
+        val tile = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(9).toFloat()
+                setColor(Color.rgb(27, 65, 82))
+                setStroke(dp(1), Color.rgb(76, 190, 224))
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        val idText = TextView(this).apply {
+            text = id
+            textSize = 25f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(120, 205, 224))
+            alpha = 0.42f
+        }
+        tile.addView(idText, FrameLayout.LayoutParams(-1, -1))
+        val labelText = TextView(this).apply {
+            text = label
+            textSize = 12f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(235, 250, 255))
+            setShadowLayer(dp(2).toFloat(), 0f, 0f, Color.rgb(12, 24, 32))
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        tile.addView(labelText, FrameLayout.LayoutParams(-1, -1))
+        root.addView(tile, LinearLayout.LayoutParams(-1, dp(40)).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(2))
+        })
+    }
     private fun addAction(root: LinearLayout, label: String, azure: Boolean = false, action: () -> Unit) {
         root.addView(actionTile(label, azure, action), LinearLayout.LayoutParams(-1, dp(34)).apply {
             setMargins(dp(2), dp(2), dp(2), dp(2))
