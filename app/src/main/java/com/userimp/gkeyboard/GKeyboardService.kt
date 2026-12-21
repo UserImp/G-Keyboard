@@ -105,12 +105,20 @@ class GKeyboardService : InputMethodService() {
         categories.addView(actionTile("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Спек", true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
-        categories.addView(actionTile("/id") {
+        categories.addView(actionTile("ID") {
             currentInputConnection?.commitText("/id ", 1)
             english = true
             symbols = false
             shiftOnce = false
             refreshKeyboard()
+        }.apply {
+            setTextColor(Color.rgb(255, 238, 174))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(9).toFloat()
+                setColor(Color.rgb(75, 51, 17))
+                setStroke(dp(1), Color.rgb(235, 174, 48))
+            }
         }, weightedParams(0.62f, 34))
         root.addView(categories)
         if (symbols) {
