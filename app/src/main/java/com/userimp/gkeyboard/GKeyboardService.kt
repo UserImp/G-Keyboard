@@ -90,9 +90,9 @@ class GKeyboardService : InputMethodService() {
         bottom.addView(keyButton("⌫") {
             currentInputConnection?.deleteSurroundingText(1, 0)
         }, weightedParams(1.1f))
-        bottom.addView(keyButton("Пробел") {
+        bottom.addView(spaceButton(if (english) "English" else "Русский") {
             currentInputConnection?.commitText(" ", 1)
-        }, weightedParams(2.0f))
+        }, weightedParams(3.2f))
         bottom.addView(keyButton("↵") {
             currentInputConnection?.sendKeyEvent(
                 KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
@@ -125,6 +125,17 @@ class GKeyboardService : InputMethodService() {
     private fun weightedParams(weight: Float) =
         LinearLayout.LayoutParams(0, dp(48), weight).apply {
             setMargins(dp(1), dp(2), dp(1), dp(2))
+        }
+
+    private fun spaceButton(label: String, action: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            textSize = 14f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(68, 70, 76)))
+            setPadding(dp(4), 0, dp(4), 0)
+            setOnClickListener { action() }
         }
 
     private fun keyButton(label: String, action: () -> Unit): Button =
