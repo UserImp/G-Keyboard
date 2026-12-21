@@ -77,6 +77,8 @@ class MainActivity : Activity() {
     private lateinit var navBar: LinearLayout
     private lateinit var statusPanel: LinearLayout
     private var homeVisible = false
+    private val REQUEST_EXPORT_SETTINGS = 7201
+    private val REQUEST_IMPORT_SETTINGS = 7202
 
     private val ink = Color.rgb(15, 10, 24)
     private val violet = Color.rgb(174, 105, 255)
@@ -243,7 +245,115 @@ class MainActivity : Activity() {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         }
+        button("Импорт и экспорт") { showImportExportMenu() }
     }
+
+    private fun showImportExportMenu() {
+        base("Импорт и экспорт")
+        settingsTile("Импорт", "Загрузить настройки из файла") {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+            }
+            startActivityForResult(intent, REQUEST_IMPORT_SETTINGS)
+        }
+        settingsTile("Экспорт", "Сохранить настройки в файл") {
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_TITLE, "GKeyboard-settings.json")
+            }
+            startActivityForResult(intent, REQUEST_EXPORT_SETTINGS)
+        }
+        button("← Назад") { showSettingsPage() }
+    }
+
+    private fun settingsTile(title: String, description: String, action: () -> Unit) {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            setPadding(18, 14, 18, 14)
+            background = GradientDrawable().apply {
+                cornerRadius = 22f
+                setColor(Color.rgb(34, 17, 52))
+                setStroke(2, Color.rgb(132, 73, 190))
+            }
+            elevation = 8f
+            addView(TextView(this@MainActivity).apply {
+                text = title
+                textSize = 18f
+                typeface = Typeface.create("serif", Typeface.BOLD)
+                setTextColor(silver)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = description
+                textSize = 13f
+                setTextColor(Color.rgb(205, 190, 225))
+                setPadding(0, 4, 0, 0)
+            })
+            setOnClickListener { action() }
+        }
+        content.addView(tile, LinearLayout.LayoutParams(-1, -2).apply {
+            setMargins(0, 8, 0, 8)
+        })
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            when (requestCode) {
+                REQUEST_EXPORT_SETTINGS -> {
+                    val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).all
+                    val json = JSONObject()
+                    prefs.forEach { (key, value) ->
+                        when (value) {
+                            is String -> json.put(key, value)
+                            is Boolean, is Int, is Long, is Float, is Double -> json.put(key, value)
+                            is Set<*> -> json.put(key, JSONArray(value.filterIsInstance<String>()))
+                        }
+                    }
+                    contentResolver.openOutputStream(uri)?.use { it.write(json.toString(2).toByteArray(Charsets.UTF_8)) }
+                }
+                REQUEST_IMPORT_SETTINGS -> {
+                    val raw = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: throw IllegalStateException("Не удалось прочитать файл")
+                    val json = JSONObject(raw)
+                    val editor = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).edit().clear()
+                    val keys = json.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        when (val value = json.get(key)) {
+                            is String -> editor.putString(key, value)
+                            is Boolean -> editor.putBoolean(key, value)
+                            is Int -> editor.putInt(key, value)
+                            is Long -> editor.putLong(key, value)
+                            is Double -> editor.putFloat(key, value.toFloat())
+                            is JSONArray -> {
+                                val values = mutableSetOf<String>()
+                                for (i in 0 until value.length()) values.add(value.getString(i))
+                                editor.putStringSet(key, values)
+                            }
+                        }
+                    }
+                    editor.apply()
+                }
+            }
+            showImportExportMenu()
+        } catch (error: Exception) {
+            base("Ошибка импорта/экспорта")
+            content.addView(TextView(this).apply {
+                text = error.message ?: "Не удалось обработать файл настроек."
+                textSize = 15f
+                setTextColor(Color.WHITE)
+            })
+            button("← Назад") { showImportExportMenu() }
+        }
+    }
+
     private fun showHome() {
         homeVisible = true
         window.statusBarColor = Color.TRANSPARENT
