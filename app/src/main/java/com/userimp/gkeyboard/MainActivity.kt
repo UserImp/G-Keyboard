@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.content.res.Configuration
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -127,13 +128,14 @@ class MainActivity : Activity() {
     private fun base(title: String) {
         homeVisible = false
         if (::statusPanel.isInitialized) statusPanel.visibility = View.GONE
-        content.setPadding(22, 22, 22, 12)
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        content.setPadding(if (landscape) 14 else 22, if (landscape) 4 else 22, if (landscape) 14 else 22, 8)
         window.statusBarColor = ink
         window.decorView.systemUiVisibility = 0
         content.removeAllViews()
         content.addView(TextView(this).apply {
             text = "KSG"
-            textSize = 42f
+            textSize = if (landscape) 27f else 42f
             gravity = Gravity.CENTER
             typeface = Typeface.create("serif", Typeface.BOLD)
             setTextColor(silver)
@@ -142,7 +144,7 @@ class MainActivity : Activity() {
         })
         content.addView(TextView(this).apply {
             text = "KeyboarD"
-            textSize = 29f
+            textSize = if (landscape) 18f else 29f
             gravity = Gravity.CENTER
             typeface = Typeface.create("serif", Typeface.NORMAL)
             setTextColor(Color.rgb(205, 170, 244))
@@ -150,15 +152,17 @@ class MainActivity : Activity() {
         })
         content.addView(TextView(this).apply {
             text = "✧  $title  ✧"
-            textSize = 19f
+            textSize = if (landscape) 16f else 19f
             gravity = Gravity.CENTER
             typeface = Typeface.create("serif", Typeface.BOLD)
             setTextColor(silver)
             setPadding(0, 10, 0, 20)
         })
     }
-    private fun button(label: String, action: () -> Unit) {
-        content.addView(Button(this).apply {
+    private fun button(label: String, action: () -> Unit) = buttonIn(content, label, action)
+
+    private fun buttonIn(parent: LinearLayout, label: String, action: () -> Unit) {
+        parent.addView(Button(this).apply {
             text = "$label   ›"
             isAllCaps = false
             textSize = 17f
@@ -339,11 +343,12 @@ class MainActivity : Activity() {
     }
     private fun showEditor(existing: PunishmentTemplate?) {
         base("$selectedCategory:")
-        val name = field("Название", existing?.name.orEmpty())
-        val command = field("Команда", existing?.command.orEmpty())
-        val time = field("Время (если нужно)", existing?.time.orEmpty())
-        val reason = field("Причина", existing?.reason.orEmpty())
-        button("Сохранить") {
+        val form = createEditorForm()
+        val name = field("Название", existing?.name.orEmpty(), form)
+        val command = field("Команда", existing?.command.orEmpty(), form)
+        val time = field("Время (если нужно)", existing?.time.orEmpty(), form)
+        val reason = field("Причина", existing?.reason.orEmpty(), form)
+        buttonIn(form, "Сохранить") {
             val n = name.text.toString().trim()
             val c = command.text.toString().trim()
             if (n.isEmpty() || c.isEmpty()) {
@@ -357,10 +362,43 @@ class MainActivity : Activity() {
             PunishmentStorage.save(this, items)
             showList()
         }
-        button("← Назад") { showCategoryActions() }
+        buttonIn(form, "← Назад") { showCategoryActions() }
     }
-    private fun field(label: String, value: String): EditText {
-        content.addView(TextView(this).apply {
+
+    private fun createEditorForm(): LinearLayout {
+        if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) return content
+        val body = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val emblem = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(8, 8, 14, 8)
+            addView(TextView(this@MainActivity).apply {
+                text = "KSG"; textSize = 46f; gravity = Gravity.CENTER
+                typeface = Typeface.create("serif", Typeface.BOLD)
+                setTextColor(silver); setShadowLayer(16f, 0f, 0f, violet)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "KeyboarD"; textSize = 25f; gravity = Gravity.CENTER
+                typeface = Typeface.create("serif", Typeface.NORMAL)
+                setTextColor(Color.rgb(205, 170, 244))
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "✧  ХРАНИТЕЛЬ  ✧"; textSize = 13f; gravity = Gravity.CENTER
+                typeface = Typeface.create("serif", Typeface.BOLD); setTextColor(silver)
+                setPadding(0, 14, 0, 0)
+            })
+        }
+        body.addView(emblem, LinearLayout.LayoutParams(0, -1, 0.38f))
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4, 0, 4, 0) }
+        scroll.addView(column)
+        body.addView(scroll, LinearLayout.LayoutParams(0, -1, 0.62f))
+        content.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        return column
+    }
+
+    private fun field(label: String, value: String, parent: LinearLayout = content): EditText {
+        parent.addView(TextView(this).apply {
             text = label
             textSize = 17f
             typeface = Typeface.create("serif", Typeface.BOLD)
@@ -384,7 +422,7 @@ class MainActivity : Activity() {
             }
             backgroundTintList = null
         }
-        content.addView(input)
+        parent.addView(input, LinearLayout.LayoutParams(-1, if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 42 else -2))
         return input
     }
     private fun templateCard(): LinearLayout = LinearLayout(this).apply {
