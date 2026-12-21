@@ -22,6 +22,21 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class PunishmentTemplate(val category: String, val name: String, val command: String, val time: String, val reason: String)
+data class QuickResponse(val name: String, val command: String, val text: String)
+object QuickResponseStorage {
+    private const val KEY = "quick_responses"
+    fun load(context: Context): MutableList<QuickResponse> {
+        val raw = context.getSharedPreferences("gkeyboard_settings", Context.MODE_PRIVATE).getString(KEY, "[]") ?: "[]"
+        val out = mutableListOf<QuickResponse>()
+        try { val a = JSONArray(raw); for (i in 0 until a.length()) { val o = a.getJSONObject(i); out.add(QuickResponse(o.optString("name"), o.optString("command"), o.optString("text"))) } } catch (_: Exception) { }
+        return out
+    }
+    fun save(context: Context, items: List<QuickResponse>) {
+        val a = JSONArray()
+        items.forEach { a.put(JSONObject().apply { put("name", it.name); put("command", it.command); put("text", it.text) }) }
+        context.getSharedPreferences("gkeyboard_settings", Context.MODE_PRIVATE).edit().putString(KEY, a.toString()).apply()
+    }
+}
 
 object PunishmentStorage {
     private const val PREFS = "gkeyboard_settings"
@@ -52,6 +67,7 @@ class MainActivity : Activity() {
     private val categories = listOf("Кик", "Мут репорта", "Мут", "Деморган", "Warn", "Ban")
     private var selectedCategory = "Деморган"
     private var editingIndex = -1
+    private var editingQuickIndex = -1
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var navBar: LinearLayout
@@ -110,7 +126,7 @@ class MainActivity : Activity() {
     }
     private fun button(label: String, action: () -> Unit) {
         content.addView(Button(this).apply {
-            text = "✧   $label   ›"
+            text = "$label   ›"
             isAllCaps = false
             textSize = 17f
             typeface = Typeface.create("serif", Typeface.BOLD)
@@ -169,20 +185,18 @@ class MainActivity : Activity() {
             }
         }
     }
-    private fun showKeyboardPage() {
-        base("Клавиатура")
-        button("Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-        button("Выбрать KSG KeyboarD") {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showInputMethodPicker()
-        }
-    }
+    private fun showKeyboardPage() { showSettingsPage() }
     private fun showSettingsPage() {
         base("Настройки")
         button("Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
         button("Выбрать KSG KeyboarD") {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
+        }
+        val enabled = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_enabled", false)
+        button("Т9: " + if (enabled) "Включён" else "Выключен") {
+            getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).edit().putBoolean("t9_enabled", !enabled).apply()
+            showSettingsPage()
         }
     }
     private fun showHome() {
@@ -213,9 +227,61 @@ class MainActivity : Activity() {
         }
     }
     private fun showCategories() {
+        base("Наказания и ответы")
+        button("Список наказаний") { showPunishmentCategories() }
+        button("Быстрые ответы") { showQuickResponseMenu() }
+        button("← Назад") { showHome() }
+    }
+    private fun showPunishmentCategories() {
         base("Наказания")
         categories.forEach { category -> button(category) { selectedCategory = category; showCategoryActions() } }
-        button("← Назад") { showHome() }
+        button("← Назад") { showCategories() }
+    }
+    private fun showQuickResponseMenu() {
+        base("Быстрые ответы")
+        button("Добавить") { editingQuickIndex = -1; showQuickResponseEditor(null) }
+        button("Просмотр списка") { showQuickResponseList() }
+        button("← Назад") { showCategories() }
+    }
+    private fun showQuickResponseEditor(existing: QuickResponse?) {
+        base("Быстрый ответ")
+        val name = field("Название", existing?.name.orEmpty())
+        val command = field("Команда (если нужна)", existing?.command.orEmpty())
+        val message = field("Текст", existing?.text.orEmpty())
+        button("Сохранить") {
+            val n = name.text.toString().trim()
+            val cmd = command.text.toString().trim()
+            val t = message.text.toString().trim()
+            if (n.isEmpty() || t.isEmpty()) {
+                if (n.isEmpty()) name.error = "Укажите название"
+                if (t.isEmpty()) message.error = "Укажите текст"
+                return@button
+            }
+            val items = QuickResponseStorage.load(this)
+            val item = QuickResponse(n, cmd, t)
+            if (editingQuickIndex in items.indices) items[editingQuickIndex] = item else items.add(item)
+            QuickResponseStorage.save(this, items)
+            showQuickResponseList()
+        }
+        button("Отменить") { showQuickResponseMenu() }
+    }
+    private fun showQuickResponseList() {
+        base("Список быстрых ответов")
+        val items = QuickResponseStorage.load(this)
+        if (items.isEmpty()) content.addView(TextView(this).apply { text = "Список пока пуст."; setTextColor(silver) })
+        items.forEachIndexed { index, item ->
+            content.addView(TextView(this).apply { text = item.name + "\\n" + item.command + "\\n" + item.text; setTextColor(silver); setPadding(8, 8, 8, 4) })
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(Button(this).apply { text = "Редактировать"; isAllCaps = false; setOnClickListener { editingQuickIndex = index; showQuickResponseEditor(item) } }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Button(this).apply { text = "Удалить"; isAllCaps = false; setOnClickListener {
+                val latest = QuickResponseStorage.load(this@MainActivity)
+                if (index in latest.indices) latest.removeAt(index)
+                QuickResponseStorage.save(this@MainActivity, latest)
+                showQuickResponseList()
+            } }, LinearLayout.LayoutParams(0, -2, 1f))
+            content.addView(row)
+        }
+        button("← Назад") { showQuickResponseMenu() }
     }
     private fun showCategoryActions() {
         base(selectedCategory)
