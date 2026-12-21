@@ -185,18 +185,20 @@ class MainActivity : Activity() {
             }
         }
     }
-    private fun showKeyboardPage() { showSettingsPage() }
+    private fun showKeyboardPage() {
+        base("Клавиатура")
+        val enabled = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_enabled", false)
+        button("Т9: " + if (enabled) "Включён" else "Выключен") {
+            getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).edit().putBoolean("t9_enabled", !enabled).apply()
+            showKeyboardPage()
+        }
+    }
     private fun showSettingsPage() {
         base("Настройки")
         button("Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
         button("Выбрать KSG KeyboarD") {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
-        }
-        val enabled = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_enabled", false)
-        button("Т9: " + if (enabled) "Включён" else "Выключен") {
-            getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).edit().putBoolean("t9_enabled", !enabled).apply()
-            showSettingsPage()
         }
     }
     private fun showHome() {
