@@ -8,21 +8,28 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.TextView
 
-/**
- * Base G Keyboard layout with working language and symbols toggles.
- * Game-specific panels will be added after the base input behavior is verified.
- */
+/** G Keyboard with base typing and the first agreed admin workflows. */
 class GKeyboardService : InputMethodService() {
     private var english = false
     private var symbols = false
     private var caps = false
     private var keyboardRoot: LinearLayout? = null
+    private var screen = Screen.KEYBOARD
+    private var playerId = ""
+
+    private enum class Screen {
+        KEYBOARD, ADMIN, TELEPORT, REPORT_ID, REPORT_ACTIONS,
+        REPORT_EXTRA, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES
+    }
 
     override fun onCreateInputView(): View = buildKeyboard()
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        screen = Screen.KEYBOARD
+        playerId = ""
         symbols = false
         caps = info?.let {
             it.inputType and EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES != 0
@@ -33,7 +40,17 @@ class GKeyboardService : InputMethodService() {
     private fun refreshKeyboard() {
         keyboardRoot?.let { root ->
             root.removeAllViews()
-            populateKeyboard(root)
+            when (screen) {
+                Screen.KEYBOARD -> populateKeyboard(root)
+                Screen.ADMIN -> showAdmin(root)
+                Screen.TELEPORT -> showPlaceholder(root, "Телепорт", "Функции телепорта будут добавлены после согласования.")
+                Screen.REPORT_ID -> showIdPad(root, "Ответ на репорт", Screen.ADMIN)
+                Screen.REPORT_ACTIONS -> showReportActions(root)
+                Screen.REPORT_EXTRA -> showPlaceholder(root, "Следить за игроком", "Дополнительные админ-плашки добавим после согласования команд.", Screen.REPORT_ACTIONS)
+                Screen.PUNISHMENT_ID -> showIdPad(root, "Наказание игроку", Screen.ADMIN)
+                Screen.PUNISHMENT_TYPES -> showPunishmentTypes(root)
+                Screen.PUNISHMENT_TEMPLATES -> showPlaceholder(root, "Плашки наказаний", "Здесь будут ваши собственные шаблоны команд.", Screen.PUNISHMENT_TYPES)
+            }
         }
     }
 
@@ -44,82 +61,163 @@ class GKeyboardService : InputMethodService() {
             setBackgroundColor(Color.rgb(28, 25, 35))
         }
         keyboardRoot = root
-        populateKeyboard(root)
+        refreshKeyboard()
         return root
     }
 
     private fun populateKeyboard(root: LinearLayout) {
-        val categories = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        categories.addView(keyButton("Админ") { })
-        categories.addView(keyButton("Телепорт") { })
+        val categories = horizontal()
+        categories.addView(keyButton("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f))
+        categories.addView(keyButton("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f))
         root.addView(categories)
 
         if (symbols) {
-            listOf("1234567890", "@#€%&-+()", "*/:;!?'\"").forEach { line ->
-                addCharacterRow(root, line)
-            }
+            listOf("1234567890", "@#€%&-+()", "*/:;!?'\\"").forEach { addCharacterRow(root, it) }
         } else {
-            val rows = if (english) {
-                listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
-            } else {
-                listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю")
-            }
+            val rows = if (english) listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+                else listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю")
             rows.forEach { addCharacterRow(root, it) }
         }
 
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
+        val bottom = horizontal()
         bottom.addView(keyButton(if (symbols) "ABC" else "?123") {
-            symbols = !symbols
-            refreshKeyboard()
+            symbols = !symbols; refreshKeyboard()
         }, weightedParams(1.2f))
         bottom.addView(keyButton(if (english) "EN" else "RU") {
-            english = !english
-            symbols = false
-            refreshKeyboard()
+            english = !english; symbols = false; refreshKeyboard()
         }, weightedParams(1.1f))
-        bottom.addView(keyButton("⇧") {
-            caps = !caps
-            refreshKeyboard()
-        }, weightedParams(0.9f))
+        bottom.addView(keyButton("⇧") { caps = !caps; refreshKeyboard() }, weightedParams(0.9f))
         bottom.addView(keyButton("⌫") {
             currentInputConnection?.deleteSurroundingText(1, 0)
         }, weightedParams(1.1f))
         bottom.addView(spaceButton(if (english) "English" else "Русский") {
             currentInputConnection?.commitText(" ", 1)
         }, weightedParams(3.2f))
-        bottom.addView(keyButton("↵") {
-            currentInputConnection?.sendKeyEvent(
-                KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
-            )
-            currentInputConnection?.sendKeyEvent(
-                KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
-            )
-        }, weightedParams(1.0f))
+        bottom.addView(keyButton("↵") { pressEnter() }, weightedParams(1f))
         root.addView(bottom)
     }
 
-    private fun addCharacterRow(root: LinearLayout, characters: String) {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+    private fun showAdmin(root: LinearLayout) {
+        addHeading(root, "Админ")
+        addAction(root, "Ответ на репорт") { playerId = ""; screen = Screen.REPORT_ID; refreshKeyboard() }
+        addAction(root, "Наказание игроку") { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() }
+        addBack(root, Screen.KEYBOARD)
+    }
+
+    private fun showIdPad(root: LinearLayout, heading: String, back: Screen) {
+        addHeading(root, heading)
+        val value = TextView(this).apply {
+            text = if (playerId.isEmpty()) "Введите ID игрока" else playerId
+            textSize = 21f
             gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
+        root.addView(value, LinearLayout.LayoutParams(-1, dp(42)))
+        listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "Очистить")).forEach { line ->
+            val row = horizontal()
+            line.forEach { key ->
+                row.addView(keyButton(key) {
+                    when (key) {
+                        "⌫" -> if (playerId.isNotEmpty()) playerId = playerId.dropLast(1)
+                        "Очистить" -> playerId = ""
+                        else -> if (playerId.length < 10) playerId += key
+                    }
+                    refreshKeyboard()
+                }, weightedParams(1f))
+            }
+            root.addView(row)
+        }
+        addAction(root, "Ввод") {
+            if (playerId.isNotBlank()) {
+                screen = if (back == Screen.ADMIN && heading == "Ответ на репорт") Screen.REPORT_ACTIONS else Screen.PUNISHMENT_TYPES
+                refreshKeyboard()
+            }
+        }
+        addBack(root, back)
+    }
+
+    private fun showReportActions(root: LinearLayout) {
+        addHeading(root, "Ответ на репорт · ID $playerId")
+        addAction(root, "Следить за игроком") {
+            sendCommand("/ans $playerId Доброго времени суток. Наблюдаю.")
+            sendCommand("/sp $playerId")
+            screen = Screen.REPORT_EXTRA
+            refreshKeyboard()
+        }
+        addAction(root, "Следить за нарушителем") {
+            // This workflow is intentionally left unimplemented until its behavior is agreed.
+        }
+        addBack(root, Screen.REPORT_ID)
+    }
+
+    private fun showPunishmentTypes(root: LinearLayout) {
+        addHeading(root, "Наказание игроку · ID $playerId")
+        listOf("Мут", "Деморган", "Warn", "Ban", "Кик").forEach { label ->
+            addAction(root, label) { screen = Screen.PUNISHMENT_TEMPLATES; refreshKeyboard() }
+        }
+        addBack(root, Screen.PUNISHMENT_ID)
+    }
+
+    private fun showPlaceholder(root: LinearLayout, heading: String, message: String, back: Screen = Screen.KEYBOARD) {
+        addHeading(root, heading)
+        val note = TextView(this).apply {
+            text = message
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        root.addView(note, LinearLayout.LayoutParams(-1, 0, 1f))
+        addBack(root, back)
+    }
+
+    private fun addHeading(root: LinearLayout, value: String) {
+        val heading = TextView(this).apply {
+            text = value
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(dp(4), dp(4), dp(4), dp(8))
+        }
+        root.addView(heading, LinearLayout.LayoutParams(-1, dp(40)))
+    }
+
+    private fun addAction(root: LinearLayout, label: String, action: () -> Unit) {
+        root.addView(keyButton(label, action), LinearLayout.LayoutParams(-1, dp(48)).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(2))
+        })
+    }
+
+    private fun addBack(root: LinearLayout, target: Screen) {
+        addAction(root, "← Назад") { screen = target; refreshKeyboard() }
+    }
+
+    private fun horizontal() = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+    }
+
+    private fun addCharacterRow(root: LinearLayout, characters: String) {
+        val row = horizontal()
         characters.forEach { char ->
             row.addView(keyButton(char.toString()) {
                 val value = if (caps) char.uppercase() else char.toString()
                 currentInputConnection?.commitText(value, 1)
-                if (caps) {
-                    caps = false
-                    refreshKeyboard()
-                }
+                if (caps) { caps = false; refreshKeyboard() }
             }, weightedParams(1f))
         }
         root.addView(row)
+    }
+
+    private fun sendCommand(command: String) {
+        currentInputConnection?.commitText(command, 1)
+        pressEnter()
+    }
+
+    private fun pressEnter() {
+        currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
 
     private fun weightedParams(weight: Float) =
