@@ -299,22 +299,21 @@ class MainActivity : Activity() {
         val name = field("Название", existing?.name.orEmpty(), form)
         val command = field("Команда (если нужна)", existing?.command.orEmpty(), form)
         val message = field("Текст", existing?.text.orEmpty(), form)
-        buttonIn(form, "Сохранить") {
+        editorActions(form, "Сохранить", "Отменить", {
             val n = name.text.toString().trim()
             val cmd = command.text.toString().trim()
             val t = message.text.toString().trim()
             if (n.isEmpty() || t.isEmpty()) {
                 if (n.isEmpty()) name.error = "Укажите название"
                 if (t.isEmpty()) message.error = "Укажите текст"
-                return@buttonIn
+                return@editorActions
             }
             val items = QuickResponseStorage.load(this)
             val item = QuickResponse(n, cmd, t)
             if (editingQuickIndex in items.indices) items[editingQuickIndex] = item else items.add(item)
             QuickResponseStorage.save(this, items)
             showQuickResponseList()
-        }
-        buttonIn(form, "Отменить") { showQuickResponseMenu() }
+        }) { showQuickResponseMenu() }
     }
     private fun showQuickResponseList() {
         base("Список быстрых ответов")
@@ -355,21 +354,52 @@ class MainActivity : Activity() {
         val command = field("Команда", existing?.command.orEmpty(), form)
         val time = field("Время (если нужно)", existing?.time.orEmpty(), form)
         val reason = field("Причина", existing?.reason.orEmpty(), form)
-        buttonIn(form, "Сохранить") {
+        editorActions(form, "Сохранить", "← Назад", {
             val n = name.text.toString().trim()
             val c = command.text.toString().trim()
             if (n.isEmpty() || c.isEmpty()) {
                 if (n.isEmpty()) name.error = "Укажите название"
                 if (c.isEmpty()) command.error = "Укажите команду"
-                return@buttonIn
+                return@editorActions
             }
             val items = PunishmentStorage.load(this)
             val value = PunishmentTemplate(selectedCategory, n, c, time.text.toString().trim(), reason.text.toString().trim())
             if (editingIndex >= 0 && editingIndex < items.size) items[editingIndex] = value else items.add(value)
             PunishmentStorage.save(this, items)
             showList()
+        }) { showCategoryActions() }
+    }
+
+    private fun editorActions(parent: LinearLayout, primaryLabel: String, secondaryLabel: String, primaryAction: () -> Unit, secondaryAction: () -> Unit) {
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            fun action(label: String, callback: () -> Unit): Button = Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 16f
+                typeface = Typeface.create("serif", Typeface.BOLD)
+                setTextColor(silver)
+                backgroundTintList = null
+                background = GradientDrawable().apply {
+                    cornerRadius = 18f
+                    setColor(Color.rgb(34, 17, 52))
+                    setStroke(2, Color.rgb(132, 73, 190))
+                }
+                setPadding(8, 8, 8, 8)
+                setOnClickListener { callback() }
+            }
+            val first = action(primaryLabel, primaryAction)
+            val second = action(secondaryLabel, secondaryAction)
+            row.addView(first, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 6, 5, 6) })
+            row.addView(second, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(5, 6, 0, 6) })
+            parent.addView(row, LinearLayout.LayoutParams(-1, -2))
+        } else {
+            buttonIn(parent, primaryLabel, primaryAction)
+            buttonIn(parent, secondaryLabel, secondaryAction)
         }
-        buttonIn(form, "← Назад") { showCategoryActions() }
     }
 
     private fun createEditorForm(): LinearLayout {
@@ -510,7 +540,7 @@ class MainActivity : Activity() {
         val widthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
         // Единая высота для всех полей; в альбомной ориентации немного компактнее.
         // Фиксируем высоту самого поля, а не рассчитываем её по ширине экрана.
-        val inputHeight = if (landscape) 44 else 50
+        val inputHeight = if (landscape) 54 else 50
         input.minHeight = inputHeight
         input.maxHeight = inputHeight
         input.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
