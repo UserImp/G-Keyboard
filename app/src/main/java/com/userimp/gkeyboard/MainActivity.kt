@@ -540,7 +540,7 @@ class MainActivity : Activity() {
         val widthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
         // Единая высота для всех полей; в альбомной ориентации немного компактнее.
         // Фиксируем высоту самого поля, а не рассчитываем её по ширине экрана.
-        val inputHeight = if (landscape) 72 else 68
+        val inputHeight = if (landscape) 77 else 73
         input.minHeight = inputHeight
         input.maxHeight = inputHeight
         input.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
