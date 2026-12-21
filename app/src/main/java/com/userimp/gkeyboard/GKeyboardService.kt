@@ -82,6 +82,19 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun populateKeyboard(root: LinearLayout) {
+        if (reportContextActive) {
+            val reportBar = horizontal()
+            reportBar.addView(actionTile("Вернуться к репорту", true) {
+                screen = Screen.REPORT_SPEC_CHOICES
+                refreshKeyboard()
+            }, weightedParams(2f, 34))
+            reportBar.addView(actionTile("Закончил") {
+                reportContextActive = false
+                specReturnScreen = Screen.KEYBOARD
+                refreshKeyboard()
+            }, weightedParams(1f, 34))
+            root.addView(reportBar)
+        }
         val categories = horizontal()
         categories.addView(actionTile("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
@@ -240,8 +253,8 @@ class GKeyboardService : InputMethodService() {
         addAction(root, "Выйти из спека", true) {
             sendCommand("/spoff")
             activeSpecId = ""
-            // Keep the report workflow available after leaving spec; only "Закончил" closes it.
-            screen = if (reportContextActive) Screen.REPORT_SPEC_CHOICES else Screen.KEYBOARD
+            // Return to the normal keyboard; the report bar remains available while reportContextActive.
+            screen = Screen.KEYBOARD
             refreshKeyboard()
         }
     }
