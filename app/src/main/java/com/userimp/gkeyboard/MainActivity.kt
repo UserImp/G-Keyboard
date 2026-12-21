@@ -1,43 +1,149 @@
 package com.userimp.gkeyboard
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
-import android.content.Context
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class PunishmentTemplate(val category: String, val name: String, val command: String, val time: String, val reason: String)
+
+object PunishmentStorage {
+    private const val PREFS = "gkeyboard_settings"
+    private const val KEY = "punishment_templates"
+    fun load(context: Context): MutableList<PunishmentTemplate> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]") ?: "[]"
+        val result = mutableListOf<PunishmentTemplate>()
+        try {
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                result.add(PunishmentTemplate(item.optString("category"), item.optString("name"), item.optString("command"), item.optString("time"), item.optString("reason")))
+            }
+        } catch (_: Exception) { }
+        return result
+    }
+    fun save(context: Context, templates: List<PunishmentTemplate>) {
+        val array = JSONArray()
+        templates.forEach { item -> array.put(JSONObject().apply {
+            put("category", item.category); put("name", item.name); put("command", item.command)
+            put("time", item.time); put("reason", item.reason)
+        }) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
+    }
+}
 
 class MainActivity : Activity() {
+    private val categories = listOf("Кик", "Мут репорта", "Мут", "Деморган", "Warn", "Ban")
+    private var selectedCategory = "Деморган"
+    private var editingIndex = -1
+    private lateinit var root: LinearLayout
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(32, 48, 32, 32)
-        }
-        root.addView(TextView(this).apply {
-            text = getString(R.string.welcome)
-            textSize = 28f
-        })
-        root.addView(TextView(this).apply {
-            text = getString(R.string.setup_hint)
-            textSize = 16f
-            setPadding(0, 20, 0, 24)
-        })
-        root.addView(Button(this).apply {
-            text = "Настройки клавиатур"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-        })
-        root.addView(Button(this).apply {
-            text = "Выбрать G Keyboard"
-            setOnClickListener {
-                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.showInputMethodPicker()
-            }
-        })
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 28, 24, 24) }
+        showHome()
         setContentView(root)
+    }
+    private fun base(title: String) {
+        root.removeAllViews()
+        root.addView(TextView(this).apply { text = title; textSize = 24f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 18) })
+    }
+    private fun button(label: String, action: () -> Unit) {
+        root.addView(Button(this).apply { text = label; isAllCaps = false; setOnClickListener { action() } })
+    }
+    private fun showHome() {
+        base(getString(R.string.welcome))
+        root.addView(TextView(this).apply { text = getString(R.string.setup_hint); textSize = 16f; setPadding(0, 8, 0, 18) })
+        button("Наказания") { showCategories() }
+        button("Настройки клавиатур") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        button("Выбрать G Keyboard") {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showInputMethodPicker()
+        }
+    }
+    private fun showCategories() {
+        base("Наказания")
+        categories.forEach { category -> button(category) { selectedCategory = category; showCategoryActions() } }
+        button("← Назад") { showHome() }
+    }
+    private fun showCategoryActions() {
+        base(selectedCategory)
+        button("Добавить") { editingIndex = -1; showEditor(null) }
+        button("Просмотр списка") { showList() }
+        button("← Назад") { showCategories() }
+    }
+    private fun showEditor(existing: PunishmentTemplate?) {
+        base("$selectedCategory:")
+        val name = field("Название", existing?.name.orEmpty())
+        val command = field("Команда", existing?.command.orEmpty())
+        val time = field("Время (если нужно)", existing?.time.orEmpty())
+        val reason = field("Причина", existing?.reason.orEmpty())
+        button("Сохранить") {
+            val n = name.text.toString().trim()
+            val c = command.text.toString().trim()
+            if (n.isEmpty() || c.isEmpty()) {
+                if (n.isEmpty()) name.error = "Укажите название"
+                if (c.isEmpty()) command.error = "Укажите команду"
+                return@button
+            }
+            val items = PunishmentStorage.load(this)
+            val value = PunishmentTemplate(selectedCategory, n, c, time.text.toString().trim(), reason.text.toString().trim())
+            if (editingIndex >= 0 && editingIndex < items.size) items[editingIndex] = value else items.add(value)
+            PunishmentStorage.save(this, items)
+            showList()
+        }
+        button("← Назад") { showCategoryActions() }
+    }
+    private fun field(label: String, value: String): EditText {
+        root.addView(TextView(this).apply { text = label; textSize = 14f })
+        val input = EditText(this).apply { setText(value); textSize = 16f; singleLine = true; hint = label }
+        root.addView(input)
+        return input
+    }
+    private fun showList() {
+        base("Список · $selectedCategory")
+        val items = PunishmentStorage.load(this)
+        val matching = items.withIndex().filter { it.value.category == selectedCategory }
+        if (matching.isEmpty()) {
+            root.addView(TextView(this).apply { text = "Пока нет сохранённых наказаний."; gravity = Gravity.CENTER; setPadding(0, 16, 0, 16) })
+        } else {
+            val scroll = ScrollView(this)
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            matching.forEach { indexed ->
+                val item = indexed.value
+                list.addView(TextView(this).apply {
+                    text = item.name + "\n" + item.command + "  " + item.time + "\n" + item.reason
+                    textSize = 15f; setPadding(12, 12, 12, 8)
+                })
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actions.addView(Button(this).apply {
+                    text = "Редактировать"; isAllCaps = false
+                    setOnClickListener { editingIndex = indexed.index; showEditor(item) }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                actions.addView(Button(this).apply {
+                    text = "Удалить"; isAllCaps = false
+                    setOnClickListener {
+                        val latest = PunishmentStorage.load(this@MainActivity)
+                        if (indexed.index in latest.indices) latest.removeAt(indexed.index)
+                        PunishmentStorage.save(this@MainActivity, latest)
+                        showList()
+                    }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                list.addView(actions)
+            }
+            scroll.addView(list)
+            root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        button("← Назад") { showCategoryActions() }
     }
 }
