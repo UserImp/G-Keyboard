@@ -1,0 +1,390 @@
+package com.userimp.gkeyboard
+
+import android.app.Activity
+import android.graphics.drawable.GradientDrawable
+import android.graphics.Typeface
+import android.graphics.Color
+import android.content.res.ColorStateList
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ImageView
+import android.widget.ScrollView
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class PunishmentTemplate(val category: String, val name: String, val command: String, val time: String, val reason: String)
+data class QuickResponse(val name: String, val command: String, val text: String)
+object QuickResponseStorage {
+    private const val KEY = "quick_responses"
+    fun load(context: Context): MutableList<QuickResponse> {
+        val raw = context.getSharedPreferences("gkeyboard_settings", Context.MODE_PRIVATE).getString(KEY, "[]") ?: "[]"
+        val out = mutableListOf<QuickResponse>()
+        try { val a = JSONArray(raw); for (i in 0 until a.length()) { val o = a.getJSONObject(i); out.add(QuickResponse(o.optString("name"), o.optString("command"), o.optString("text"))) } } catch (_: Exception) { }
+        return out
+    }
+    fun save(context: Context, items: List<QuickResponse>) {
+        val a = JSONArray()
+        items.forEach { a.put(JSONObject().apply { put("name", it.name); put("command", it.command); put("text", it.text) }) }
+        context.getSharedPreferences("gkeyboard_settings", Context.MODE_PRIVATE).edit().putString(KEY, a.toString()).apply()
+    }
+}
+
+object PunishmentStorage {
+    private const val PREFS = "gkeyboard_settings"
+    private const val KEY = "punishment_templates"
+    fun load(context: Context): MutableList<PunishmentTemplate> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]") ?: "[]"
+        val result = mutableListOf<PunishmentTemplate>()
+        try {
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                result.add(PunishmentTemplate(item.optString("category"), item.optString("name"), item.optString("command"), item.optString("time"), item.optString("reason")))
+            }
+        } catch (_: Exception) { }
+        return result
+    }
+    fun save(context: Context, templates: List<PunishmentTemplate>) {
+        val array = JSONArray()
+        templates.forEach { item -> array.put(JSONObject().apply {
+            put("category", item.category); put("name", item.name); put("command", item.command)
+            put("time", item.time); put("reason", item.reason)
+        }) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
+    }
+}
+
+class MainActivity : Activity() {
+    private val categories = listOf("Кик", "Мут репорта", "Мут", "Деморган", "Warn", "Ban")
+    private var selectedCategory = "Деморган"
+    private var editingIndex = -1
+    private var editingQuickIndex = -1
+    private lateinit var root: LinearLayout
+    private lateinit var content: LinearLayout
+    private lateinit var navBar: LinearLayout
+    private var homeVisible = false
+
+    private val ink = Color.rgb(15, 10, 24)
+    private val violet = Color.rgb(174, 105, 255)
+    private val silver = Color.rgb(231, 218, 248)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(9, 7, 16), Color.rgb(28, 13, 43), Color.rgb(10, 8, 17)))
+        }
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 22, 22, 12)
+        }
+        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        navBar = buildBottomNavigation()
+        root.addView(navBar, LinearLayout.LayoutParams(-1, -2))
+        showHome()
+        setContentView(root)
+    }
+    override fun onResume() {
+        super.onResume()
+        if (homeVisible && ::content.isInitialized) showHome()
+    }
+
+    private fun base(title: String) {
+        homeVisible = false
+        content.setPadding(22, 22, 22, 12)
+        window.statusBarColor = ink
+        window.decorView.systemUiVisibility = 0
+        content.removeAllViews()
+        content.addView(TextView(this).apply {
+            text = "KSG"
+            textSize = 42f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setShadowLayer(14f, 0f, 0f, violet)
+            setPadding(0, 8, 0, 0)
+        })
+        content.addView(TextView(this).apply {
+            text = "KeyboarD"
+            textSize = 29f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("serif", Typeface.NORMAL)
+            setTextColor(Color.rgb(205, 170, 244))
+            setPadding(0, 0, 0, 14)
+        })
+        content.addView(TextView(this).apply {
+            text = "✧  $title  ✧"
+            textSize = 19f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setPadding(0, 10, 0, 20)
+        })
+    }
+    private fun button(label: String, action: () -> Unit) {
+        content.addView(Button(this).apply {
+            text = "$label   ›"
+            isAllCaps = false
+            textSize = 17f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 22f
+                setColor(Color.rgb(34, 17, 52))
+                setStroke(2, Color.rgb(132, 73, 190))
+            }
+            elevation = 8f
+            setPadding(12, 14, 12, 14)
+            val params = LinearLayout.LayoutParams(-1, -2)
+            params.setMargins(0, 8, 0, 8)
+            layoutParams = params
+            setOnClickListener { action() }
+        })
+    }
+    private fun buildBottomNavigation(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(4, 8, 4, 8)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(16, 9, 27))
+                setStroke(1, Color.rgb(104, 62, 145))
+            }
+            val items = listOf(
+                Triple("⌂", "Главная", { showHome() }),
+                Triple("⚖", "Наказания", { showCategories() }),
+                Triple("⌨", "Клавиатура", { showKeyboardPage() }),
+                Triple("⚙", "Настройки", { showSettingsPage() })
+            )
+            items.forEach { item ->
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(2, 5, 2, 5)
+                    isClickable = true
+                    isFocusable = true
+                    addView(TextView(this@MainActivity).apply {
+                        text = item.first
+                        textSize = 22f
+                        gravity = Gravity.CENTER
+                        setTextColor(Color.rgb(218, 185, 255))
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = item.second
+                        textSize = 10f
+                        gravity = Gravity.CENTER
+                        typeface = Typeface.create("serif", Typeface.BOLD)
+                        setTextColor(silver)
+                    })
+                    setOnClickListener { item.third() }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+        }
+    }
+    private fun showKeyboardPage() {
+        base("Клавиатура")
+        val enabled = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_enabled", false)
+        button("Т9: " + if (enabled) "Включён" else "Выключен") {
+            getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).edit().putBoolean("t9_enabled", !enabled).apply()
+            showKeyboardPage()
+        }
+    }
+    private fun showSettingsPage() {
+        base("Настройки")
+        button("Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        button("Выбрать KSG KeyboarD") {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showInputMethodPicker()
+        }
+    }
+    private fun showHome() {
+        homeVisible = true
+        window.statusBarColor = Color.TRANSPARENT
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        content.removeAllViews()
+        content.setPadding(10, 0, 10, 12)
+        content.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ksg_hero)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            contentDescription = "KSG KeyboarD — готический хранитель"
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        val ourImeId = android.content.ComponentName(this, GKeyboardService::class.java).flattenToString()
+        val isEnabled = imm.enabledInputMethodList.any { it.id == ourImeId || it.id.endsWith("/" + GKeyboardService::class.java.name) }
+        val currentIme = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+        val isSelected = currentIme == ourImeId || currentIme?.endsWith("/" + GKeyboardService::class.java.name) == true
+        fun statusLine(label: String, ok: Boolean) {
+            content.addView(TextView(this).apply {
+                text = (if (ok) "🟢 " else "🔴 ") + label
+                textSize = 15f
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("serif", Typeface.BOLD)
+                setTextColor(silver)
+                setPadding(6, 9, 6, 9)
+            })
+        }
+        statusLine("Доступная экранная клавиатура", isEnabled)
+        statusLine("Выбранный способ ввода", isSelected)
+    }
+    private fun showCategories() {
+        base("Наказания и ответы")
+        button("Список наказаний") { showPunishmentCategories() }
+        button("Быстрые ответы") { showQuickResponseMenu() }
+        button("← Назад") { showHome() }
+    }
+    private fun showPunishmentCategories() {
+        base("Наказания")
+        categories.forEach { category -> button(category) { selectedCategory = category; showCategoryActions() } }
+        button("← Назад") { showCategories() }
+    }
+    private fun showQuickResponseMenu() {
+        base("Быстрые ответы")
+        button("Добавить") { editingQuickIndex = -1; showQuickResponseEditor(null) }
+        button("Просмотр списка") { showQuickResponseList() }
+        button("← Назад") { showCategories() }
+    }
+    private fun showQuickResponseEditor(existing: QuickResponse?) {
+        base("Быстрый ответ")
+        val name = field("Название", existing?.name.orEmpty())
+        val command = field("Команда (если нужна)", existing?.command.orEmpty())
+        val message = field("Текст", existing?.text.orEmpty())
+        button("Сохранить") {
+            val n = name.text.toString().trim()
+            val cmd = command.text.toString().trim()
+            val t = message.text.toString().trim()
+            if (n.isEmpty() || t.isEmpty()) {
+                if (n.isEmpty()) name.error = "Укажите название"
+                if (t.isEmpty()) message.error = "Укажите текст"
+                return@button
+            }
+            val items = QuickResponseStorage.load(this)
+            val item = QuickResponse(n, cmd, t)
+            if (editingQuickIndex in items.indices) items[editingQuickIndex] = item else items.add(item)
+            QuickResponseStorage.save(this, items)
+            showQuickResponseList()
+        }
+        button("Отменить") { showQuickResponseMenu() }
+    }
+    private fun showQuickResponseList() {
+        base("Список быстрых ответов")
+        val items = QuickResponseStorage.load(this)
+        if (items.isEmpty()) content.addView(TextView(this).apply { text = "Список пока пуст."; setTextColor(silver) })
+        items.forEachIndexed { index, item ->
+            content.addView(TextView(this).apply { text = item.name + "\\n" + item.command + "\\n" + item.text; setTextColor(silver); setPadding(8, 8, 8, 4) })
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(Button(this).apply { text = "Редактировать"; isAllCaps = false; setOnClickListener { editingQuickIndex = index; showQuickResponseEditor(item) } }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Button(this).apply { text = "Удалить"; isAllCaps = false; setOnClickListener {
+                val latest = QuickResponseStorage.load(this@MainActivity)
+                if (index in latest.indices) latest.removeAt(index)
+                QuickResponseStorage.save(this@MainActivity, latest)
+                showQuickResponseList()
+            } }, LinearLayout.LayoutParams(0, -2, 1f))
+            content.addView(row)
+        }
+        button("← Назад") { showQuickResponseMenu() }
+    }
+    private fun showCategoryActions() {
+        base(selectedCategory)
+        button("Добавить") { editingIndex = -1; showEditor(null) }
+        button("Просмотр списка") { showList() }
+        button("← Назад") { showCategories() }
+    }
+    private fun showEditor(existing: PunishmentTemplate?) {
+        base("$selectedCategory:")
+        val name = field("Название", existing?.name.orEmpty())
+        val command = field("Команда", existing?.command.orEmpty())
+        val time = field("Время (если нужно)", existing?.time.orEmpty())
+        val reason = field("Причина", existing?.reason.orEmpty())
+        button("Сохранить") {
+            val n = name.text.toString().trim()
+            val c = command.text.toString().trim()
+            if (n.isEmpty() || c.isEmpty()) {
+                if (n.isEmpty()) name.error = "Укажите название"
+                if (c.isEmpty()) command.error = "Укажите команду"
+                return@button
+            }
+            val items = PunishmentStorage.load(this)
+            val value = PunishmentTemplate(selectedCategory, n, c, time.text.toString().trim(), reason.text.toString().trim())
+            if (editingIndex >= 0 && editingIndex < items.size) items[editingIndex] = value else items.add(value)
+            PunishmentStorage.save(this, items)
+            showList()
+        }
+        button("← Назад") { showCategoryActions() }
+    }
+    private fun field(label: String, value: String): EditText {
+        content.addView(TextView(this).apply {
+            text = label
+            textSize = 15f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setPadding(8, 10, 8, 2)
+        })
+        val input = EditText(this).apply {
+            setText(value)
+            textSize = 17f
+            setSingleLine(true)
+            hint = label
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.rgb(190, 170, 210))
+            setPadding(14, 12, 14, 12)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 12f
+                setColor(Color.rgb(38, 23, 52))
+                setStroke(2, Color.rgb(132, 73, 190))
+            }
+            backgroundTintList = null
+        }
+        content.addView(input)
+        return input
+    }
+    private fun showList() {
+        base("Список · $selectedCategory")
+        val items = PunishmentStorage.load(this)
+        val matching = items.withIndex().filter { it.value.category == selectedCategory }
+        if (matching.isEmpty()) {
+            content.addView(TextView(this).apply { text = "Пока нет сохранённых наказаний."; gravity = Gravity.CENTER; setTextColor(silver); setPadding(0, 16, 0, 16) })
+        } else {
+            val scroll = ScrollView(this)
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            matching.forEach { indexed ->
+                val item = indexed.value
+                list.addView(TextView(this).apply {
+                    text = item.name + "\n" + item.command + "  " + item.time + "\n" + item.reason
+                    textSize = 15f; setPadding(12, 12, 12, 8)
+                })
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actions.addView(Button(this).apply {
+                    text = "Редактировать"; isAllCaps = false
+                    setOnClickListener { editingIndex = indexed.index; showEditor(item) }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                actions.addView(Button(this).apply {
+                    text = "Удалить"; isAllCaps = false
+                    setOnClickListener {
+                        val latest = PunishmentStorage.load(this@MainActivity)
+                        if (indexed.index in latest.indices) latest.removeAt(indexed.index)
+                        PunishmentStorage.save(this@MainActivity, latest)
+                        showList()
+                    }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                list.addView(actions)
+            }
+            scroll.addView(list)
+            content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        button("← Назад") { showCategoryActions() }
+    }
+}
