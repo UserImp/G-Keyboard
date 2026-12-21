@@ -289,10 +289,11 @@ class MainActivity : Activity() {
     }
     private fun showQuickResponseEditor(existing: QuickResponse?) {
         base("Быстрый ответ")
-        val name = field("Название", existing?.name.orEmpty())
-        val command = field("Команда (если нужна)", existing?.command.orEmpty())
-        val message = field("Текст", existing?.text.orEmpty())
-        button("Сохранить") {
+        val form = createEditorForm()
+        val name = field("Название", existing?.name.orEmpty(), form)
+        val command = field("Команда (если нужна)", existing?.command.orEmpty(), form)
+        val message = field("Текст", existing?.text.orEmpty(), form)
+        buttonIn(form, "Сохранить") {
             val n = name.text.toString().trim()
             val cmd = command.text.toString().trim()
             val t = message.text.toString().trim()
@@ -307,7 +308,7 @@ class MainActivity : Activity() {
             QuickResponseStorage.save(this, items)
             showQuickResponseList()
         }
-        button("Отменить") { showQuickResponseMenu() }
+        buttonIn(form, "Отменить") { showQuickResponseMenu() }
     }
     private fun showQuickResponseList() {
         base("Список быстрых ответов")
