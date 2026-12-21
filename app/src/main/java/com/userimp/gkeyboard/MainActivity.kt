@@ -10,6 +10,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONArray
@@ -113,11 +114,25 @@ class MainActivity : Activity() {
         })
     }
     private fun showHome() {
-        base(getString(R.string.welcome))
-        root.addView(TextView(this).apply { text = getString(R.string.setup_hint); textSize = 16f; setPadding(0, 8, 0, 18) })
-        button("Наказания") { showCategories() }
-        button("Настройки клавиатур") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-        button("Выбрать G Keyboard") {
+        root.removeAllViews()
+        root.setPadding(10, 10, 10, 16)
+        root.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ksg_hero)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            contentDescription = "KSG KeyboarD — готический хранитель"
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(TextView(this).apply {
+            text = "✧  ПАНЕЛЬ УПРАВЛЕНИЯ  ✧"
+            textSize = 17f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setPadding(0, 6, 0, 10)
+        })
+        button("⚖   Наказания") { showCategories() }
+        button("⌨   Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        button("✓   Выбрать KSG KeyboarD") {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         }
