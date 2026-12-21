@@ -105,8 +105,8 @@ class GKeyboardService : InputMethodService() {
         categories.addView(actionTile("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Спек", true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
-        categories.addView(actionTile("/dl") {
-            currentInputConnection?.commitText("/dl ", 1)
+        categories.addView(actionTile("/id") {
+            currentInputConnection?.commitText("/id ", 1)
             english = true
             symbols = false
             shiftOnce = false
