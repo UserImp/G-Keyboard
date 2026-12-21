@@ -87,9 +87,9 @@ class MainActivity : Activity() {
         // Единый фон хранителя на всю площадь приложения, включая нижнюю навигацию.
         root.addView(ImageView(this).apply {
             setImageResource(R.drawable.ksg_hero)
-            // В альбомной ориентации показываем всю иллюстрацию, не обрезая логотип и персонажа.
-            scaleType = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
-                ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+            // В альбомной ориентации заполняем экран иллюстрацией, чтобы не оставались пустые поля по бокам.
+            // Центр кадра сохраняет хранителя и логотип в визуальном фокусе.
+            scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = null
         }, FrameLayout.LayoutParams(-1, -1))
         root.addView(View(this).apply {
@@ -362,24 +362,25 @@ class MainActivity : Activity() {
     private fun field(label: String, value: String): EditText {
         content.addView(TextView(this).apply {
             text = label
-            textSize = 15f
+            textSize = 17f
             typeface = Typeface.create("serif", Typeface.BOLD)
-            setTextColor(silver)
-            setPadding(8, 10, 8, 2)
+            setTextColor(Color.WHITE)
+            setShadowLayer(4f, 0f, 1f, Color.BLACK)
+            setPadding(8, 12, 8, 4)
         })
         val input = EditText(this).apply {
             setText(value)
             textSize = 17f
             setSingleLine(true)
-            hint = label
-            setTextColor(Color.rgb(255, 255, 255))
-            setHintTextColor(Color.rgb(190, 170, 210))
+            // Название поля вынесено над вводом: внутри поля не показываем дублирующую подсказку.
+            hint = null
+            setTextColor(Color.WHITE)
             setPadding(14, 12, 14, 12)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 12f
-                setColor(Color.rgb(38, 23, 52))
-                setStroke(2, Color.rgb(132, 73, 190))
+                setColor(Color.rgb(24, 13, 35))
+                setStroke(2, Color.rgb(164, 105, 224))
             }
             backgroundTintList = null
         }
