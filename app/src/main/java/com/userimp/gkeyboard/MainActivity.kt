@@ -368,32 +368,86 @@ class MainActivity : Activity() {
 
     private fun createEditorForm(): LinearLayout {
         if (resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) return content
-        val body = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val emblem = LinearLayout(this).apply {
+
+        // В альбомной ориентации форма становится двухколоночной:
+        // слева — отдельная композиция с Хранителем, справа — поля и действия.
+        content.removeAllViews()
+        content.setPadding(10, 6, 10, 6)
+
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.TRANSPARENT)
+        }
+
+        val emblem = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = 22f
+                setColor(Color.rgb(18, 8, 30))
+                setStroke(2, Color.rgb(132, 73, 190))
+            }
+            clipToOutline = true
+        }
+        emblem.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ksg_hero)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "Хранитель KSG"
+        }, FrameLayout.LayoutParams(-1, -1))
+        emblem.addView(View(this).apply {
+            setBackgroundColor(Color.argb(72, 8, 3, 16))
+        }, FrameLayout.LayoutParams(-1, -1))
+        val emblemText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(8, 8, 14, 8)
+            setPadding(8, 8, 8, 8)
             addView(TextView(this@MainActivity).apply {
-                text = "KSG"; textSize = 46f; gravity = Gravity.CENTER
+                text = "KSG"
+                textSize = 42f
+                gravity = Gravity.CENTER
                 typeface = Typeface.create("serif", Typeface.BOLD)
-                setTextColor(silver); setShadowLayer(16f, 0f, 0f, violet)
+                setTextColor(silver)
+                setShadowLayer(16f, 0f, 0f, violet)
             })
             addView(TextView(this@MainActivity).apply {
-                text = "KeyboarD"; textSize = 25f; gravity = Gravity.CENTER
+                text = "KeyboarD"
+                textSize = 23f
+                gravity = Gravity.CENTER
                 typeface = Typeface.create("serif", Typeface.NORMAL)
-                setTextColor(Color.rgb(205, 170, 244))
+                setTextColor(Color.rgb(225, 195, 255))
             })
             addView(TextView(this@MainActivity).apply {
-                text = "✧  ХРАНИТЕЛЬ  ✧"; textSize = 13f; gravity = Gravity.CENTER
-                typeface = Typeface.create("serif", Typeface.BOLD); setTextColor(silver)
-                setPadding(0, 14, 0, 0)
+                text = "✧  ХРАНИТЕЛЬ  ✧"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("serif", Typeface.BOLD)
+                setTextColor(silver)
+                setPadding(0, 12, 0, 0)
             })
         }
-        body.addView(emblem, LinearLayout.LayoutParams(0, -1, 0.38f))
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4, 0, 4, 0) }
+        emblem.addView(emblemText, FrameLayout.LayoutParams(-1, -1))
+
+        body.addView(emblem, LinearLayout.LayoutParams(0, -1, 0.34f))
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(12, 0, 2, 0)
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(4, 0, 4, 4)
+        }
+        column.addView(TextView(this).apply {
+            text = "✧  ФОРМА НАКАЗАНИЯ  ✧"
+            textSize = 19f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setShadowLayer(8f, 0f, 0f, violet)
+            setPadding(0, 2, 0, 8)
+        })
         scroll.addView(column)
-        body.addView(scroll, LinearLayout.LayoutParams(0, -1, 0.62f))
+        body.addView(scroll, LinearLayout.LayoutParams(0, -1, 0.66f))
         content.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
         return column
     }
