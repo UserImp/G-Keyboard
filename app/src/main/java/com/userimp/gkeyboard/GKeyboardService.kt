@@ -33,6 +33,8 @@ class GKeyboardService : InputMethodService() {
     private var reportContextActive = false
     private var punishmentReturnScreen = Screen.PUNISHMENT_ID
     private var selectedPunishmentCategory = "Деморган"
+    private val russianWords = listOf("привет", "приветствую", "добрый", "доброе", "доброго", "здравствуйте", "спасибо", "пожалуйста", "сейчас", "хорошо", "понял", "сделаю", "готово", "можно", "нужно", "будет", "если", "почему", "потому", "тогда", "время", "игрок", "жалоба", "нарушение", "наказание", "администратор", "проверка", "наблюдаю", "ожидайте", "минуту", "секунду", "вердикт", "отказано", "одобрено", "доказательства", "предоставьте", "уточните", "рассмотрено", "закрыто", "работает", "ошибка")
+    private val englishWords = listOf("hello", "hi", "thanks", "thank", "please", "sorry", "yes", "no", "okay", "good", "morning", "evening", "night", "player", "admin", "report", "done", "wait", "check", "ready", "welcome", "understand")
     private val backspaceHandler = Handler(Looper.getMainLooper())
     private var backspaceRunnable: Runnable? = null
 
@@ -121,6 +123,7 @@ class GKeyboardService : InputMethodService() {
             }
         }, weightedParams(0.62f, 34))
         root.addView(categories)
+        addT9Suggestions(root)
         if (symbols) {
             listOf("1234567890", "@#€%&-+()", "*/:;!?'\\\"").forEach { addCharacterRow(root, it) }
         } else {
@@ -154,7 +157,18 @@ class GKeyboardService : InputMethodService() {
         bottom.addView(keyButton(".") { currentInputConnection?.commitText(".", 1) }, weightedParams(0.65f))
         bottom.addView(backspaceButton(), weightedParams(1.1f))
         bottom.addView(spaceButton(if (english) "English" else "Русский") {
+            val word = currentWord()
+            val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+            if (word.isNotEmpty() && prefs.getBoolean("t9_enabled", true) &&
+                prefs.getBoolean("t9_autocorrect", false)) {
+                val candidate = suggestionsFor(word).firstOrNull()
+                if (candidate != null && !candidate.equals(word, ignoreCase = true)) {
+                    currentInputConnection?.deleteSurroundingText(word.length, 0)
+                    currentInputConnection?.commitText(candidate, 1)
+                }
+            }
             currentInputConnection?.commitText(" ", 1)
+            if (t9Enabled() && t9PredictionsEnabled()) refreshKeyboard()
         }, weightedParams(3.2f))
         bottom.addView(keyButton("↵") { pressEnter() }, weightedParams(1f))
         root.addView(bottom)
@@ -501,6 +515,49 @@ class GKeyboardService : InputMethodService() {
         gravity = Gravity.CENTER
     }
 
+    private fun t9Enabled(): Boolean =
+        getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_enabled", true)
+
+    private fun t9PredictionsEnabled(): Boolean =
+        getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_predictions", true) &&
+            (!english || getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_english", true)) &&
+            (english || getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_russian", true))
+
+    private fun currentWord(): String {
+        val before = currentInputConnection?.getTextBeforeCursor(48, 0)?.toString().orEmpty()
+        return before.takeLastWhile { it.isLetter() }
+    }
+
+    private fun suggestionsFor(prefix: String): List<String> {
+        if (prefix.length < 2 || !prefix.all { it.isLetter() }) return emptyList()
+        val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        val base = if (english) englishWords else russianWords
+        val personal = prefs.getStringSet("t9_personal_words", emptySet()).orEmpty()
+        return (base + personal).asSequence()
+            .filter { it.startsWith(prefix, ignoreCase = true) }
+            .distinct()
+            .sortedWith(compareBy<String> { if (it.equals(prefix, true)) 0 else 1 }.thenBy { it.length })
+            .take(3)
+            .toList()
+    }
+
+    private fun addT9Suggestions(root: LinearLayout) {
+        if (!t9Enabled() || !t9PredictionsEnabled() || symbols) return
+        val word = currentWord()
+        val suggestions = suggestionsFor(word)
+        if (suggestions.isEmpty()) return
+        val row = horizontal()
+        suggestions.forEach { suggestion ->
+            row.addView(actionTile(suggestion) {
+                currentInputConnection?.deleteSurroundingText(word.length, 0)
+                currentInputConnection?.commitText(suggestion, 1)
+                refreshKeyboard()
+            }, weightedParams(1f, 28))
+        }
+        repeat(3 - suggestions.size) { row.addView(View(this), weightedParams(1f, 28)) }
+        root.addView(row)
+    }
+
     private fun addCharacterRow(root: LinearLayout, characters: String) {
         val row = horizontal()
         characters.forEach { char ->
@@ -508,10 +565,8 @@ class GKeyboardService : InputMethodService() {
             row.addView(keyButton(if (upper) char.uppercase() else char.toString()) {
                 val value = if (capsLocked || shiftOnce) char.uppercase() else char.toString()
                 currentInputConnection?.commitText(value, 1)
-                if (shiftOnce && !capsLocked) {
-                    shiftOnce = false
-                    refreshKeyboard()
-                }
+                if (shiftOnce && !capsLocked) shiftOnce = false
+                if (t9Enabled() && t9PredictionsEnabled()) refreshKeyboard()
             }, weightedParams(1f, 34))
         }
         root.addView(row)
