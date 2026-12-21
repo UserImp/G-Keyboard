@@ -139,8 +139,12 @@ class MainActivity : Activity() {
         if (::statusPanel.isInitialized) statusPanel.visibility = View.GONE
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         content.setPadding(if (landscape) 14 else 22, if (landscape) 4 else 22, if (landscape) 14 else 22, 8)
-        window.statusBarColor = ink
-        window.decorView.systemUiVisibility = 0
+        // Keep the same fullscreen/inset mode as the home screen.
+        // Changing systemUiVisibility here changes the root height and makes CENTER_CROP
+        // rescale the background image on every panel navigation.
+        window.statusBarColor = Color.TRANSPARENT
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         content.removeAllViews()
         content.addView(TextView(this).apply {
             text = "KSG"
