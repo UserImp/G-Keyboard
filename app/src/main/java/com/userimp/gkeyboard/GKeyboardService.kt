@@ -213,9 +213,9 @@ class GKeyboardService : InputMethodService() {
             refreshKeyboard()
         }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 34))
         categories.addView(actionTile("Спек", true, action = {
-            // Standalone spec mode: leave the active report context and start a fresh target ID.
-            reportContextActive = false
-            specReturnScreen = Screen.KEYBOARD
+            // Start a fresh spec target without discarding the unfinished report context.
+            // The report return bar and "Закончил" remain available until explicitly closed.
+            specReturnScreen = if (reportContextActive) Screen.REPORT_SPEC_CHOICES else Screen.KEYBOARD
             playerId = ""
             suspectId = ""
             activeSpecId = ""
