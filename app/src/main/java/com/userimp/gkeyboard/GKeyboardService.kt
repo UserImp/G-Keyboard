@@ -26,12 +26,14 @@ class GKeyboardService : InputMethodService() {
     private var screen = Screen.KEYBOARD
     private var playerId = ""
     private var suspectId = ""
+    private var activeSpecIsSender = true
+    private var activeSpecId = ""
     private val backspaceHandler = Handler(Looper.getMainLooper())
     private var backspaceRunnable: Runnable? = null
 
     private enum class Screen {
         KEYBOARD, ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
-        REPORT_EXTRA, REPORT_SUSPECT_ID, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES
+        REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
@@ -55,6 +57,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.REPORT_ACTIONS -> showReportActions(root)
                 Screen.REPORT_EXTRA -> showReportExtra(root)
                 Screen.REPORT_SUSPECT_ID -> showIdPad(root, "Следить за нарушителем · ID", Screen.REPORT_ACTIONS)
+                Screen.REPORT_SPEC_CHOICES -> showReportSpecChoices(root)
                 Screen.PUNISHMENT_ID -> showIdPad(root, "Наказание игроку", Screen.ADMIN)
                 Screen.PUNISHMENT_TYPES -> showPunishmentTypes(root)
                 Screen.PUNISHMENT_TEMPLATES -> showPlaceholder(root, "Плашки наказаний", "Здесь будут ваши собственные шаблоны команд.", Screen.PUNISHMENT_TYPES)
@@ -161,7 +164,7 @@ class GKeyboardService : InputMethodService() {
                 screen = when {
                     isSuspectEntry -> {
                         sendCommand("/ans $playerId Доброго времени суток. Вы указали игрока с ID: $suspectId. Наблюдаю.")
-                        Screen.REPORT_ACTIONS
+                        Screen.REPORT_SPEC_CHOICES
                     }
                     heading == "Ответ на репорт" -> Screen.REPORT_ACTIONS
                     heading.startsWith("Спек") -> { sendCommand("/sp $playerId"); Screen.SPEC_ACTIVE }
@@ -174,9 +177,30 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showSpecActive(root: LinearLayout) {
-        addHeading(root, "Спек активен · ID $playerId")
+        addHeading(root, "Спек активен · ID $activeSpecId")
+        if (activeSpecIsSender && suspectId.isNotBlank()) {
+            addAction(root, "Следить за нарушителем · ID $suspectId", true) {
+                activeSpecIsSender = false
+                activeSpecId = suspectId
+                sendCommand("/sp $suspectId")
+                refreshKeyboard()
+            }
+        } else if (!activeSpecIsSender && playerId.isNotBlank()) {
+            addAction(root, "Следить за отправителем · ID $playerId", true) {
+                activeSpecIsSender = true
+                activeSpecId = playerId
+                sendCommand("/sp $playerId")
+                refreshKeyboard()
+            }
+        }
+        addAction(root, "Наказать игрока") {
+            playerId = activeSpecId
+            screen = Screen.PUNISHMENT_TYPES
+            refreshKeyboard()
+        }
         addAction(root, "Выйти из спека", true) {
             sendCommand("/spoff")
+            activeSpecId = ""
             screen = Screen.KEYBOARD
             refreshKeyboard()
         }
@@ -185,22 +209,33 @@ class GKeyboardService : InputMethodService() {
     private fun showReportActions(root: LinearLayout) {
         addHeading(root, "Ответ на репорт · ID $playerId")
         addActionGrid(root, listOf(
-            "Следить за игроком" to {
+            "Ответить и открыть выбор спека" to {
                 sendCommand("/ans $playerId Доброго времени суток. Наблюдаю.")
-                screen = Screen.REPORT_EXTRA
+                screen = Screen.REPORT_SPEC_CHOICES
                 refreshKeyboard()
             },
-            "Следить за нарушителем" to { suspectId = ""; screen = Screen.REPORT_SUSPECT_ID; refreshKeyboard() }
+            "Указать ID нарушителя" to { suspectId = ""; screen = Screen.REPORT_SUSPECT_ID; refreshKeyboard() }
         ))
         addBack(root, Screen.REPORT_ID)
     }
 
-    private fun showReportExtra(root: LinearLayout) {
-        addHeading(root, "Ответ на репорт · ID $playerId")
-        addAction(root, "Следить") {
+    private fun showReportSpecChoices(root: LinearLayout) {
+        addHeading(root, "Выберите, за кем следить")
+        addAction(root, "Следить за отправителем · ID $playerId", true) {
+            activeSpecIsSender = true
+            activeSpecId = playerId
             sendCommand("/sp $playerId")
-            screen = Screen.KEYBOARD
+            screen = Screen.SPEC_ACTIVE
             refreshKeyboard()
+        }
+        if (suspectId.isNotBlank()) {
+            addAction(root, "Следить за нарушителем · ID $suspectId", true) {
+                activeSpecIsSender = false
+                activeSpecId = suspectId
+                sendCommand("/sp $suspectId")
+                screen = Screen.SPEC_ACTIVE
+                refreshKeyboard()
+            }
         }
         addBack(root, Screen.REPORT_ACTIONS)
     }
