@@ -213,20 +213,24 @@ class MainActivity : Activity() {
             adjustViewBounds = true
             contentDescription = "KSG KeyboarD — готический хранитель"
         }, LinearLayout.LayoutParams(-1, 0, 1f))
-        content.addView(TextView(this).apply {
-            text = "✧  ПАНЕЛЬ УПРАВЛЕНИЯ  ✧"
-            textSize = 17f
-            gravity = Gravity.CENTER
-            typeface = Typeface.create("serif", Typeface.BOLD)
-            setTextColor(silver)
-            setPadding(0, 6, 0, 10)
-        })
-        button("⚖   Наказания") { showCategories() }
-        button("⌨   Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-        button("✓   Выбрать KSG KeyboarD") {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showInputMethodPicker()
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        val ourImeId = android.content.ComponentName(this, GKeyboardService::class.java).flattenToString()
+        val isEnabled = imm.enabledInputMethodList.any { it.id == ourImeId }
+        val currentIme = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+        val isSelected = currentIme == ourImeId
+        fun statusLine(label: String, ok: Boolean) {
+            content.addView(TextView(this).apply {
+                text = (if (ok) "🟢 " else "🔴 ") + label
+                textSize = 15f
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("serif", Typeface.BOLD)
+                setTextColor(silver)
+                setPadding(6, 9, 6, 9)
+            })
         }
+        statusLine("Доступная экранная клавиатура", isEnabled)
+        statusLine("Выбранный способ ввода", isSelected)
+        button("⚖   Наказания и ответы") { showCategories() }
     }
     private fun showCategories() {
         base("Наказания и ответы")
@@ -326,12 +330,16 @@ class MainActivity : Activity() {
             textSize = 17f
             setSingleLine(true)
             hint = label
-            setTextColor(silver)
-            setHintTextColor(Color.rgb(157, 137, 176))
-            backgroundTintList = ColorStateList(
-                arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
-                intArrayOf(violet, Color.rgb(104, 76, 130))
-            )
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.rgb(190, 170, 210))
+            setPadding(14, 12, 14, 12)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 12f
+                setColor(Color.rgb(38, 23, 52))
+                setStroke(2, Color.rgb(132, 73, 190))
+            }
+            backgroundTintList = null
         }
         content.addView(input)
         return input
