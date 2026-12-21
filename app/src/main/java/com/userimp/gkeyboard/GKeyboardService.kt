@@ -46,7 +46,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.TELEPORT -> showPlaceholder(root, "Телепорт", "Функции телепорта будут добавлены после согласования.")
                 Screen.REPORT_ID -> showIdPad(root, "Ответ на репорт", Screen.ADMIN)
                 Screen.REPORT_ACTIONS -> showReportActions(root)
-                Screen.REPORT_EXTRA -> showPlaceholder(root, "Следить за игроком", "Дополнительные админ-плашки добавим после согласования команд.", Screen.REPORT_ACTIONS)
+                Screen.REPORT_EXTRA -> showReportExtra(root)
                 Screen.PUNISHMENT_ID -> showIdPad(root, "Наказание игроку", Screen.ADMIN)
                 Screen.PUNISHMENT_TYPES -> showPunishmentTypes(root)
                 Screen.PUNISHMENT_TEMPLATES -> showPlaceholder(root, "Плашки наказаний", "Здесь будут ваши собственные шаблоны команд.", Screen.PUNISHMENT_TYPES)
@@ -141,7 +141,6 @@ class GKeyboardService : InputMethodService() {
         addHeading(root, "Ответ на репорт · ID $playerId")
         addAction(root, "Следить за игроком") {
             sendCommand("/ans $playerId Доброго времени суток. Наблюдаю.")
-            sendCommand("/sp $playerId")
             screen = Screen.REPORT_EXTRA
             refreshKeyboard()
         }
@@ -149,6 +148,16 @@ class GKeyboardService : InputMethodService() {
             // This workflow is intentionally left unimplemented until its behavior is agreed.
         }
         addBack(root, Screen.REPORT_ID)
+    }
+
+    private fun showReportExtra(root: LinearLayout) {
+        addHeading(root, "Ответ на репорт · ID $playerId")
+        addAction(root, "Следить") {
+            sendCommand("/sp $playerId")
+            screen = Screen.KEYBOARD
+            refreshKeyboard()
+        }
+        addBack(root, Screen.REPORT_ACTIONS)
     }
 
     private fun showPunishmentTypes(root: LinearLayout) {
