@@ -71,7 +71,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(22, 22, 22, 12)
         }
-        content.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         navBar = buildBottomNavigation()
         root.addView(navBar, LinearLayout.LayoutParams(-1, -2))
         showHome()
@@ -81,7 +81,7 @@ class MainActivity : Activity() {
         window.statusBarColor = ink
         window.decorView.systemUiVisibility = 0
         content.removeAllViews()
-        root.addView(TextView(this).apply {
+        content.addView(TextView(this).apply {
             text = "KSG"
             textSize = 42f
             gravity = Gravity.CENTER
@@ -108,7 +108,7 @@ class MainActivity : Activity() {
         })
     }
     private fun button(label: String, action: () -> Unit) {
-        root.addView(Button(this).apply {
+        content.addView(Button(this).apply {
             text = "✧   $label   ›"
             isAllCaps = false
             textSize = 17f
@@ -188,9 +188,9 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.TRANSPARENT
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-        root.removeAllViews()
+        content.removeAllViews()
         content.setPadding(10, 0, 10, 12)
-        root.addView(ImageView(this).apply {
+        content.addView(ImageView(this).apply {
             setImageResource(R.drawable.ksg_hero)
             scaleType = ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
@@ -264,7 +264,7 @@ class MainActivity : Activity() {
                 intArrayOf(violet, Color.rgb(104, 76, 130))
             )
         }
-        root.addView(input)
+        content.addView(input)
         return input
     }
     private fun showList() {
@@ -299,7 +299,7 @@ class MainActivity : Activity() {
                 list.addView(actions)
             }
             scroll.addView(list)
-            root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         button("← Назад") { showCategoryActions() }
     }
