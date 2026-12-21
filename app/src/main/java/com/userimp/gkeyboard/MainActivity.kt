@@ -473,7 +473,7 @@ class MainActivity : Activity() {
     private fun showCategories() {
         base("Наказания и ответы")
         button("Список наказаний") { showPunishmentCategories() }
-        button("Быстрые ответы") { showQuickResponseMenu() }
+        button("Ответы") { showQuickResponseMenu() }
         button("← Назад") { showHome() }
     }
     private fun showPunishmentCategories() {
@@ -482,7 +482,7 @@ class MainActivity : Activity() {
         button("← Назад") { showCategories() }
     }
     private fun showQuickResponseMenu() {
-        base("Быстрые ответы")
+        base("Ответы")
         button("Добавить") { editingQuickIndex = -1; showQuickResponseEditor(null) }
         button("Просмотр списка") { showQuickResponseList() }
         button("← Назад") { showCategories() }
@@ -510,7 +510,7 @@ class MainActivity : Activity() {
         }) { showQuickResponseMenu() }
     }
     private fun showQuickResponseList() {
-        base("Список быстрых ответов")
+        base("Список ответов")
         val items = QuickResponseStorage.load(this)
         if (items.isEmpty()) content.addView(TextView(this).apply { text = "Список пока пуст."; setTextColor(silver) })
         items.forEachIndexed { index, item ->
