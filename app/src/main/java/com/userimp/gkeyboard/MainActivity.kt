@@ -364,7 +364,7 @@ class MainActivity : Activity() {
                 val item = indexed.value
                 list.addView(TextView(this).apply {
                     text = item.name + "\n" + item.command + "  " + item.time + "\n" + item.reason
-                    textSize = 15f; setPadding(12, 12, 12, 8)
+                    textSize = 15f; setTextColor(silver); setPadding(12, 12, 12, 8)
                 })
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 actions.addView(Button(this).apply {
