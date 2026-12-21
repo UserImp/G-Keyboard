@@ -237,7 +237,7 @@ class GKeyboardService : InputMethodService() {
         items.chunked(columns).forEach { group ->
             val row = horizontal()
             group.forEach { (label, action) ->
-                row.addView(actionTile(label, action), weightedParams(1f, 38))
+                row.addView(actionTile(label, action = action), weightedParams(1f, 38))
             }
             repeat(columns - group.size) {
                 row.addView(View(this), weightedParams(1f, 38))
