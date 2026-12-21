@@ -106,7 +106,7 @@ class MainActivity : Activity() {
     }
     private fun field(label: String, value: String): EditText {
         root.addView(TextView(this).apply { text = label; textSize = 14f })
-        val input = EditText(this).apply { setText(value); textSize = 16f; singleLine = true; hint = label }
+        val input = EditText(this).apply { setText(value); textSize = 16f; setSingleLine(true); hint = label }
         root.addView(input)
         return input
     }
