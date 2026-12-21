@@ -29,15 +29,12 @@ class GKeyboardService : InputMethodService() {
         REPORT_EXTRA, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES
     }
 
-    // Keep the IME in the normal keyboard area, not Android's fullscreen input mode.
     override fun onEvaluateFullscreenMode(): Boolean = false
-
     override fun onCreateInputView(): View = buildKeyboard()
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        // Do not reset screen/playerId here: Android may hide the IME after Enter.
-        // The next time the user opens G Keyboard, the pending action must remain visible.
+        // Keep the current workflow and player ID when Android hides and reopens the IME.
         refreshKeyboard()
     }
 
@@ -61,7 +58,7 @@ class GKeyboardService : InputMethodService() {
     private fun buildKeyboard(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(6), dp(4), dp(6))
+            setPadding(dp(3), dp(3), dp(3), dp(3))
             setBackgroundColor(Color.rgb(28, 25, 35))
         }
         keyboardRoot = root
@@ -74,22 +71,16 @@ class GKeyboardService : InputMethodService() {
         categories.addView(keyButton("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f))
         categories.addView(keyButton("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f))
         root.addView(categories)
-
         if (symbols) {
-            listOf("1234567890", "@#€%&-+()", "*/:;!?'"+ "\\\\\"").forEach { addCharacterRow(root, it) }
+            listOf("1234567890", "@#€%&-+()", "*/:;!?'\\\"").forEach { addCharacterRow(root, it) }
         } else {
             val rows = if (english) listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
                 else listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю")
             rows.forEach { addCharacterRow(root, it) }
         }
-
         val bottom = horizontal()
-        bottom.addView(keyButton(if (symbols) "ABC" else "?123") {
-            symbols = !symbols; refreshKeyboard()
-        }, weightedParams(1.2f))
-        bottom.addView(keyButton(if (english) "EN" else "RU") {
-            english = !english; symbols = false; refreshKeyboard()
-        }, weightedParams(1.1f))
+        bottom.addView(keyButton(if (symbols) "ABC" else "?123") { symbols = !symbols; refreshKeyboard() }, weightedParams(1.2f))
+        bottom.addView(keyButton(if (english) "EN" else "RU") { english = !english; symbols = false; refreshKeyboard() }, weightedParams(1.1f))
         bottom.addView(keyButton(if (caps) "⇧●" else "⇧") { caps = !caps; refreshKeyboard() }, weightedParams(0.9f))
         bottom.addView(backspaceButton(), weightedParams(1.1f))
         bottom.addView(spaceButton(if (english) "English" else "Русский") {
@@ -110,12 +101,12 @@ class GKeyboardService : InputMethodService() {
         addHeading(root, heading)
         val value = TextView(this).apply {
             text = if (playerId.isEmpty()) "Введите ID игрока" else playerId
-            textSize = 21f
+            textSize = 18f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(4), dp(2), dp(4), dp(2))
         }
-        root.addView(value, LinearLayout.LayoutParams(-1, dp(42)))
+        root.addView(value, LinearLayout.LayoutParams(-1, dp(30)))
         listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "Очистить")).forEach { line ->
             val row = horizontal()
             line.forEach { key ->
@@ -126,13 +117,13 @@ class GKeyboardService : InputMethodService() {
                         else -> if (playerId.length < 10) playerId += key
                     }
                     refreshKeyboard()
-                }, weightedParams(1f))
+                }, weightedParams(1f, 34))
             }
             root.addView(row)
         }
         addAction(root, "Ввод") {
             if (playerId.isNotBlank()) {
-                screen = if (back == Screen.ADMIN && heading == "Ответ на репорт") Screen.REPORT_ACTIONS else Screen.PUNISHMENT_TYPES
+                screen = if (heading == "Ответ на репорт") Screen.REPORT_ACTIONS else Screen.PUNISHMENT_TYPES
                 refreshKeyboard()
             }
         }
@@ -146,9 +137,7 @@ class GKeyboardService : InputMethodService() {
             screen = Screen.REPORT_EXTRA
             refreshKeyboard()
         }
-        addAction(root, "Следить за нарушителем") {
-            // This workflow is intentionally left unimplemented until its behavior is agreed.
-        }
+        addAction(root, "Следить за нарушителем") { }
         addBack(root, Screen.REPORT_ID)
     }
 
@@ -174,10 +163,10 @@ class GKeyboardService : InputMethodService() {
         addHeading(root, heading)
         val note = TextView(this).apply {
             text = message
-            textSize = 13f
+            textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(Color.LTGRAY)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
         }
         root.addView(note, LinearLayout.LayoutParams(-1, 0, 1f))
         addBack(root, back)
@@ -186,17 +175,17 @@ class GKeyboardService : InputMethodService() {
     private fun addHeading(root: LinearLayout, value: String) {
         val heading = TextView(this).apply {
             text = value
-            textSize = 16f
+            textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            setPadding(dp(4), dp(4), dp(4), dp(8))
+            setPadding(dp(2), dp(2), dp(2), dp(2))
         }
-        root.addView(heading, LinearLayout.LayoutParams(-1, dp(40)))
+        root.addView(heading, LinearLayout.LayoutParams(-1, dp(30)))
     }
 
     private fun addAction(root: LinearLayout, label: String, action: () -> Unit) {
-        root.addView(keyButton(label, action), LinearLayout.LayoutParams(-1, dp(48)).apply {
-            setMargins(dp(2), dp(2), dp(2), dp(2))
+        root.addView(keyButton(label, action), LinearLayout.LayoutParams(-1, dp(38)).apply {
+            setMargins(dp(1), dp(1), dp(1), dp(1))
         })
     }
 
@@ -244,9 +233,7 @@ class GKeyboardService : InputMethodService() {
         return button
     }
 
-    private fun deleteOneCharacter() {
-        currentInputConnection?.deleteSurroundingText(1, 0)
-    }
+    private fun deleteOneCharacter() { currentInputConnection?.deleteSurroundingText(1, 0) }
 
     private fun sendCommand(command: String) {
         currentInputConnection?.commitText(command, 1)
@@ -258,31 +245,32 @@ class GKeyboardService : InputMethodService() {
         currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
 
-    private fun weightedParams(weight: Float) =
-        LinearLayout.LayoutParams(0, dp(48), weight).apply {
-            setMargins(dp(1), dp(2), dp(1), dp(2))
+    private fun weightedParams(weight: Float, heightDp: Int = 40) =
+        LinearLayout.LayoutParams(0, dp(heightDp), weight).apply {
+            setMargins(dp(1), dp(1), dp(1), dp(1))
         }
 
     private fun spaceButton(label: String, action: () -> Unit): Button =
         Button(this).apply {
             text = label
-            textSize = 14f
+            textSize = 13f
             isAllCaps = false
             setTextColor(Color.WHITE)
             setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(68, 70, 76)))
-            setPadding(dp(4), 0, dp(4), 0)
+            setPadding(dp(3), 0, dp(3), 0)
             setOnClickListener { action() }
         }
 
     private fun keyButton(label: String, action: () -> Unit): Button =
         Button(this).apply {
             text = label
-            textSize = 12f
+            textSize = 11f
             isAllCaps = false
+            minHeight = 0
+            minimumHeight = 0
             setPadding(dp(1), 0, dp(1), 0)
             setOnClickListener { action() }
         }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
