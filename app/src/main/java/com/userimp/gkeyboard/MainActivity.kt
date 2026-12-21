@@ -269,6 +269,12 @@ class MainActivity : Activity() {
                 setHintTextColor(Color.LTGRAY)
                 setSingleLine(true)
             }
+            // Не даём IME изменять размер основного окна: иначе фоновая иллюстрация
+            // пересчитывает CENTER_CROP и визуально «прыгает» при показе/скрытии клавиатуры.
+            window.setSoftInputMode(
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+            )
             AlertDialog.Builder(this)
                 .setTitle("Личный словарь")
                 .setView(input)
@@ -287,7 +293,13 @@ class MainActivity : Activity() {
                         android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
                             android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
                     )
-                    it.setOnDismissListener { input.clearFocus() }
+                    it.setOnDismissListener {
+                        input.clearFocus()
+                        window.setSoftInputMode(
+                            android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                        )
+                    }
                     it.show()
                 }
         }
