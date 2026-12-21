@@ -2,6 +2,7 @@ package com.userimp.gkeyboard
 
 import android.inputmethodservice.InputMethodService
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.os.Handler
@@ -37,7 +38,6 @@ class GKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        // Keep the current workflow and player ID when Android hides and reopens the IME.
         refreshKeyboard()
     }
 
@@ -71,8 +71,8 @@ class GKeyboardService : InputMethodService() {
 
     private fun populateKeyboard(root: LinearLayout) {
         val categories = horizontal()
-        categories.addView(keyButton("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 28))
-        categories.addView(keyButton("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(actionTile("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(actionTile("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
         root.addView(categories)
         if (symbols) {
             listOf("1234567890", "@#€%&-+()", "*/:;!?'\\\"").forEach { addCharacterRow(root, it) }
@@ -97,12 +97,12 @@ class GKeyboardService : InputMethodService() {
             }
             lastShiftTap = now
             refreshKeyboard()
-        }, weightedParams(0.9f, 34))
-        bottom.addView(backspaceButton(), weightedParams(1.1f, 34))
+        }, weightedParams(0.9f))
+        bottom.addView(backspaceButton(), weightedParams(1.1f))
         bottom.addView(spaceButton(if (english) "English" else "Русский") {
             currentInputConnection?.commitText(" ", 1)
-        }, weightedParams(3.2f, 34))
-        bottom.addView(keyButton("↵") { pressEnter() }, weightedParams(1f, 34))
+        }, weightedParams(3.2f))
+        bottom.addView(keyButton("↵") { pressEnter() }, weightedParams(1f))
         root.addView(bottom)
     }
 
@@ -126,7 +126,7 @@ class GKeyboardService : InputMethodService() {
         listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "Очистить")).forEach { line ->
             val row = horizontal()
             line.forEach { key ->
-                row.addView(keyButton(key) {
+                row.addView(actionTile(key) {
                     when (key) {
                         "⌫" -> if (playerId.isNotEmpty()) playerId = playerId.dropLast(1)
                         "Очистить" -> playerId = ""
@@ -200,14 +200,34 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun addAction(root: LinearLayout, label: String, action: () -> Unit) {
-        root.addView(keyButton(label, action), LinearLayout.LayoutParams(-1, dp(32)).apply {
-            setMargins(dp(1), dp(1), dp(1), dp(1))
+        root.addView(actionTile(label, action), LinearLayout.LayoutParams(-1, dp(34)).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(2))
         })
     }
 
     private fun addBack(root: LinearLayout, target: Screen) {
         addAction(root, "← Назад") { screen = target; refreshKeyboard() }
     }
+
+    // Compact dark-purple tiles with a subtle violet shell, matching the G Keyboard theme.
+    private fun actionTile(label: String, action: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            textSize = 11f
+            isAllCaps = false
+            minHeight = 0
+            minimumHeight = 0
+            setTextColor(Color.rgb(239, 232, 255))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(9).toFloat()
+                setColor(Color.rgb(48, 37, 62))
+                setStroke(dp(1), Color.rgb(139, 92, 190))
+            }
+            elevation = dp(1).toFloat()
+            setPadding(dp(4), 0, dp(4), 0)
+            setOnClickListener { action() }
+        }
 
     private fun horizontal() = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
