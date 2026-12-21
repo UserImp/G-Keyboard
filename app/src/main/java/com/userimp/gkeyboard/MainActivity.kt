@@ -48,18 +48,69 @@ class MainActivity : Activity() {
     private var editingIndex = -1
     private lateinit var root: LinearLayout
 
+    private val ink = Color.rgb(15, 10, 24)
+    private val violet = Color.rgb(174, 105, 255)
+    private val silver = Color.rgb(231, 218, 248)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 28, 24, 24) }
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 22, 22, 22)
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(9, 7, 16), Color.rgb(28, 13, 43), Color.rgb(10, 8, 17)))
+        }
         showHome()
         setContentView(root)
     }
     private fun base(title: String) {
         root.removeAllViews()
-        root.addView(TextView(this).apply { text = title; textSize = 24f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 18) })
+        root.addView(TextView(this).apply {
+            text = "KSG"
+            textSize = 42f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setShadowLayer(14f, 0f, 0f, violet)
+            setPadding(0, 8, 0, 0)
+        })
+        root.addView(TextView(this).apply {
+            text = "KeyboarD"
+            textSize = 29f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("serif", Typeface.NORMAL)
+            setTextColor(Color.rgb(205, 170, 244))
+            setPadding(0, 0, 0, 14)
+        })
+        root.addView(TextView(this).apply {
+            text = "✧  $title  ✧"
+            textSize = 19f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setPadding(0, 10, 0, 20)
+        })
     }
     private fun button(label: String, action: () -> Unit) {
-        root.addView(Button(this).apply { text = label; isAllCaps = false; setOnClickListener { action() } })
+        root.addView(Button(this).apply {
+            text = "✧   $label   ›"
+            isAllCaps = false
+            textSize = 17f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 22f
+                setColor(Color.rgb(34, 17, 52))
+                setStroke(2, Color.rgb(132, 73, 190))
+            }
+            elevation = 8f
+            setPadding(12, 14, 12, 14)
+            val params = LinearLayout.LayoutParams(-1, -2)
+            params.setMargins(0, 8, 0, 8)
+            layoutParams = params
+            setOnClickListener { action() }
+        })
     }
     private fun showHome() {
         base(getString(R.string.welcome))
