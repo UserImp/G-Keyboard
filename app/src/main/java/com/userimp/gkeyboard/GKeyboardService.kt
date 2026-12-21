@@ -75,7 +75,10 @@ class GKeyboardService : InputMethodService() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(3), dp(3), dp(3), dp(3))
-            setBackgroundColor(Color.rgb(28, 25, 35))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))
+            ).apply { setStroke(dp(1), Color.rgb(75, 54, 98)); cornerRadius = dp(14).toFloat() }
         }
         keyboardRoot = root
         refreshKeyboard()
@@ -526,8 +529,15 @@ class GKeyboardService : InputMethodService() {
             text = label
             textSize = 13f
             isAllCaps = false
-            setTextColor(Color.WHITE)
-            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(68, 70, 76)))
+            minHeight = 0
+            minimumHeight = 0
+            setTextColor(Color.rgb(205, 196, 220))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(9).toFloat()
+                setColor(Color.rgb(35, 31, 46))
+                setStroke(dp(1), Color.rgb(61, 51, 78))
+            }
             setPadding(dp(3), 0, dp(3), 0)
             setOnClickListener { action() }
         }
@@ -535,10 +545,18 @@ class GKeyboardService : InputMethodService() {
     private fun keyButton(label: String, action: () -> Unit): Button =
         Button(this).apply {
             text = label
-            textSize = 10f
+            textSize = 17f
             isAllCaps = false
             minHeight = 0
             minimumHeight = 0
+            setTextColor(Color.rgb(239, 235, 248))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8).toFloat()
+                setColor(Color.rgb(37, 33, 48))
+                setStroke(dp(1), Color.rgb(53, 45, 68))
+            }
+            elevation = dp(1).toFloat()
             setPadding(dp(1), 0, dp(1), 0)
             setOnClickListener { action() }
         }
