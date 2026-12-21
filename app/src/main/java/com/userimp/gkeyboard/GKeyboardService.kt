@@ -160,7 +160,7 @@ class GKeyboardService : InputMethodService() {
             val word = currentWord()
             val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
             if (word.isNotEmpty() && prefs.getBoolean("t9_enabled", true) &&
-                prefs.getBoolean("t9_autocorrect", false)) {
+                prefs.getBoolean("t9_autocorrect", true)) {
                 val candidate = suggestionsFor(word).firstOrNull()
                 if (candidate != null && !candidate.equals(word, ignoreCase = true)) {
                     currentInputConnection?.deleteSurroundingText(word.length, 0)
@@ -533,12 +533,39 @@ class GKeyboardService : InputMethodService() {
         val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
         val base = if (english) englishWords else russianWords
         val personal = prefs.getStringSet("t9_personal_words", emptySet()).orEmpty()
-        return (base + personal).asSequence()
-            .filter { it.startsWith(prefix, ignoreCase = true) }
-            .distinct()
-            .sortedWith(compareBy<String> { if (it.equals(prefix, true)) 0 else 1 }.thenBy { it.length })
+        val candidates = (base + personal).distinct()
+        return candidates.asSequence()
+            .map { word ->
+                val distance = if (word.startsWith(prefix, ignoreCase = true)) 0
+                    else editDistance(prefix.lowercase(), word.lowercase())
+                word to distance
+            }
+            .filter { (word, distance) ->
+                word.startsWith(prefix, ignoreCase = true) ||
+                    (prefix.length >= 4 && distance <= 1 && kotlin.math.abs(word.length - prefix.length) <= 1)
+            }
+            .sortedWith(compareBy<Pair<String, Int>> { it.second }.thenBy { it.first.length })
+            .map { it.first }
             .take(3)
             .toList()
+    }
+
+    private fun editDistance(a: String, b: String): Int {
+        if (kotlin.math.abs(a.length - b.length) > 1) return 2
+        var previous = IntArray(b.length + 1) { it }
+        for (i in a.indices) {
+            val current = IntArray(b.length + 1)
+            current[0] = i + 1
+            for (j in b.indices) {
+                current[j + 1] = minOf(
+                    current[j] + 1,
+                    previous[j + 1] + 1,
+                    previous[j] + if (a[i] == b[j]) 0 else 1
+                )
+            }
+            previous = current
+        }
+        return previous[b.length]
     }
 
     private fun addT9Suggestions(root: LinearLayout) {
