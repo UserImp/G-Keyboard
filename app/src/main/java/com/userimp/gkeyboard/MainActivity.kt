@@ -126,6 +126,7 @@ class MainActivity : Activity() {
 
     private fun base(title: String) {
         homeVisible = false
+        if (::statusPanel.isInitialized) statusPanel.visibility = View.GONE
         content.setPadding(22, 22, 22, 12)
         window.statusBarColor = ink
         window.decorView.systemUiVisibility = 0
