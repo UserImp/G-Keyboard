@@ -29,11 +29,12 @@ class GKeyboardService : InputMethodService() {
     private var suspectId = ""
     private var activeSpecIsSender = true
     private var activeSpecId = ""
+    private var specReturnScreen = Screen.SPEC_ACTIVE
     private val backspaceHandler = Handler(Looper.getMainLooper())
     private var backspaceRunnable: Runnable? = null
 
     private enum class Screen {
-        KEYBOARD, ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
+        KEYBOARD, ADMIN, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
         REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES
     }
 
@@ -50,7 +51,8 @@ class GKeyboardService : InputMethodService() {
             root.removeAllViews()
             when (screen) {
                 Screen.KEYBOARD -> populateKeyboard(root)
-                Screen.ADMIN -> showAdmin(root)
+                Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
+                Screen.SPEC_ADMIN -> showAdmin(root, specReturnScreen)
                 Screen.TELEPORT -> showPlaceholder(root, "Телепорт", "Функции телепорта будут добавлены после согласования.")
                 Screen.SPEC_ID -> showIdPad(root, "Спек · введите ID", Screen.KEYBOARD)
                 Screen.SPEC_ACTIVE -> showSpecActive(root)
@@ -122,13 +124,13 @@ class GKeyboardService : InputMethodService() {
         root.addView(bottom)
     }
 
-    private fun showAdmin(root: LinearLayout) {
+    private fun showAdmin(root: LinearLayout, back: Screen) {
         addHeading(root, "Админ")
         addActionGrid(root, listOf(
             "Ответ на репорт" to { playerId = ""; screen = Screen.REPORT_ID; refreshKeyboard() },
             "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() }
         ))
-        addBack(root, Screen.KEYBOARD)
+        addBack(root, back)
     }
 
     private fun showIdPad(root: LinearLayout, heading: String, back: Screen) {
@@ -177,7 +179,19 @@ class GKeyboardService : InputMethodService() {
         addBack(root, back)
     }
 
+    private fun addSpecAdminBar(root: LinearLayout) {
+        val categories = horizontal()
+        categories.addView(actionTile("Админ") {
+            specReturnScreen = screen
+            screen = Screen.SPEC_ADMIN
+            refreshKeyboard()
+        }, weightedParams(1f, 34))
+        categories.addView(actionTile("Спек", true) { refreshKeyboard() }, weightedParams(1f, 34))
+        root.addView(categories)
+    }
+
     private fun showSpecActive(root: LinearLayout) {
+        addSpecAdminBar(root)
         addHeading(root, "Спек активен · ID $activeSpecId")
         if (activeSpecIsSender && suspectId.isNotBlank()) {
             addSpecTargetTile(root, "Следить за нарушителем", suspectId) {
@@ -233,6 +247,7 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showReportSpecChoices(root: LinearLayout) {
+        addSpecAdminBar(root)
         addHeading(root, "Выберите, за кем следить")
         addAction(root, "Следить за отправителем · ID $playerId", true) {
             activeSpecIsSender = true
