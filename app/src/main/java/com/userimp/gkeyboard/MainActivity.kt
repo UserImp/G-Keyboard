@@ -223,9 +223,14 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, 0, 1f))
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         val ourImeId = android.content.ComponentName(this, GKeyboardService::class.java).flattenToString()
-        val isEnabled = imm.enabledInputMethodList.any { it.id == ourImeId || it.id.endsWith("/" + GKeyboardService::class.java.name) }
+        val serviceName = GKeyboardService::class.java.name
+        val isEnabled = imm.enabledInputMethodList.any {
+            it.packageName == packageName && it.serviceInfo.name == serviceName
+        }
         val currentIme = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
-        val isSelected = currentIme == ourImeId || currentIme?.endsWith("/" + GKeyboardService::class.java.name) == true
+        val selectedComponent = android.content.ComponentName.unflattenFromString(currentIme ?: "")
+        val isSelected = selectedComponent?.packageName == packageName &&
+            selectedComponent.className == serviceName
         fun statusLine(label: String, ok: Boolean) {
             content.addView(TextView(this).apply {
                 text = (if (ok) "🟢 " else "🔴 ") + label
@@ -283,16 +288,24 @@ class MainActivity : Activity() {
         val items = QuickResponseStorage.load(this)
         if (items.isEmpty()) content.addView(TextView(this).apply { text = "Список пока пуст."; setTextColor(silver) })
         items.forEachIndexed { index, item ->
-            content.addView(TextView(this).apply { text = item.name + "\\n" + item.command + "\\n" + item.text; setTextColor(silver); setPadding(8, 8, 8, 4) })
+            val card = templateCard()
+            card.addView(TextView(this).apply {
+                text = "Название: ${item.name}\nКоманда: ${item.command.ifBlank { "—" }}\nТекст: ${item.text}"
+                textSize = 16f
+                setTextColor(Color.WHITE)
+                setPadding(4, 4, 4, 14)
+            })
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            row.addView(Button(this).apply { text = "Редактировать"; isAllCaps = false; setOnClickListener { editingQuickIndex = index; showQuickResponseEditor(item) } }, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(Button(this).apply { text = "Удалить"; isAllCaps = false; setOnClickListener {
+            row.addView(actionButton("Редактировать") { editingQuickIndex = index; showQuickResponseEditor(item) }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(actionButton("Удалить") {
                 val latest = QuickResponseStorage.load(this@MainActivity)
                 if (index in latest.indices) latest.removeAt(index)
                 QuickResponseStorage.save(this@MainActivity, latest)
                 showQuickResponseList()
-            } }, LinearLayout.LayoutParams(0, -2, 1f))
-            content.addView(row)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            card.addView(row)
+            val params = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 12) }
+            content.addView(card, params)
         }
         button("← Назад") { showQuickResponseMenu() }
     }
@@ -337,7 +350,7 @@ class MainActivity : Activity() {
             textSize = 17f
             setSingleLine(true)
             hint = label
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(255, 255, 255))
             setHintTextColor(Color.rgb(190, 170, 210))
             setPadding(14, 12, 14, 12)
             background = GradientDrawable().apply {
@@ -351,6 +364,32 @@ class MainActivity : Activity() {
         content.addView(input)
         return input
     }
+    private fun templateCard(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(14, 12, 14, 12)
+        background = GradientDrawable().apply {
+            cornerRadius = 18f
+            setColor(Color.rgb(34, 17, 52))
+            setStroke(2, Color.rgb(132, 73, 190))
+        }
+    }
+
+    private fun actionButton(label: String, action: () -> Unit): Button = Button(this).apply {
+        text = label
+        isAllCaps = false
+        textSize = 14f
+        typeface = Typeface.create("serif", Typeface.BOLD)
+        setTextColor(silver)
+        backgroundTintList = null
+        background = GradientDrawable().apply {
+            cornerRadius = 14f
+            setColor(Color.rgb(47, 24, 68))
+            setStroke(2, violet)
+        }
+        setPadding(6, 8, 6, 8)
+        setOnClickListener { action() }
+    }
+
     private fun showList() {
         base("Список · $selectedCategory")
         val items = PunishmentStorage.load(this)
@@ -362,25 +401,27 @@ class MainActivity : Activity() {
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             matching.forEach { indexed ->
                 val item = indexed.value
-                list.addView(TextView(this).apply {
-                    text = item.name + "\n" + item.command + "  " + item.time + "\n" + item.reason
-                    textSize = 15f; setTextColor(silver); setPadding(12, 12, 12, 8)
+                val card = templateCard()
+                card.addView(TextView(this).apply {
+                    text = "Название: ${item.name}\nКоманда: ${item.command}\nВремя: ${item.time.ifBlank { "—" }}\nПричина: ${item.reason.ifBlank { "—" }}"
+                    textSize = 16f
+                    setTextColor(Color.WHITE)
+                    setPadding(4, 4, 4, 14)
                 })
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                actions.addView(Button(this).apply {
-                    text = "Редактировать"; isAllCaps = false
-                    setOnClickListener { editingIndex = indexed.index; showEditor(item) }
+                actions.addView(actionButton("Редактировать") {
+                    editingIndex = indexed.index
+                    showEditor(item)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
-                actions.addView(Button(this).apply {
-                    text = "Удалить"; isAllCaps = false
-                    setOnClickListener {
-                        val latest = PunishmentStorage.load(this@MainActivity)
-                        if (indexed.index in latest.indices) latest.removeAt(indexed.index)
-                        PunishmentStorage.save(this@MainActivity, latest)
-                        showList()
-                    }
+                actions.addView(actionButton("Удалить") {
+                    val latest = PunishmentStorage.load(this@MainActivity)
+                    if (indexed.index in latest.indices) latest.removeAt(indexed.index)
+                    PunishmentStorage.save(this@MainActivity, latest)
+                    showList()
                 }, LinearLayout.LayoutParams(0, -2, 1f))
-                list.addView(actions)
+                card.addView(actions)
+                val params = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 12) }
+                list.addView(card, params)
             }
             scroll.addView(list)
             content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
