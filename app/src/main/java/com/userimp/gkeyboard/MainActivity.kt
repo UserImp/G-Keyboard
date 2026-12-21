@@ -281,7 +281,7 @@ class MainActivity : Activity() {
                         prefs.edit().putStringSet("t9_personal_words", current).apply()
                     }
                     showT9DictionarySettings()
-                }.show()
+                }.also { styleGothicDialog(it); it.show() }
         }
         button("Очистить личный словарь") {
             AlertDialog.Builder(this)
@@ -722,6 +722,28 @@ class MainActivity : Activity() {
             cornerRadius = 18f
             setColor(Color.rgb(34, 17, 52))
             setStroke(2, Color.rgb(132, 73, 190))
+        }
+    }
+
+    private fun styleGothicDialog(dialog: AlertDialog) {
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 22f
+                setColor(Color.rgb(22, 13, 34))
+                setStroke(2, Color.rgb(132, 73, 190))
+            })
+            dialog.findViewById<TextView>(android.R.id.alertTitle)?.apply {
+                setTextColor(silver)
+                typeface = Typeface.create("serif", Typeface.BOLD)
+            }
+            dialog.findViewById<TextView>(android.R.id.message)?.setTextColor(Color.rgb(218, 205, 235))
+            listOf(-1, -2, -3).forEach { id ->
+                dialog.getButton(id)?.apply {
+                    setTextColor(Color.rgb(205, 170, 244))
+                    typeface = Typeface.create("serif", Typeface.BOLD)
+                }
+            }
         }
     }
 
