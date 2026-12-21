@@ -550,7 +550,9 @@ class GKeyboardService : InputMethodService() {
         suggestions.forEach { suggestion ->
             row.addView(actionTile(suggestion) {
                 currentInputConnection?.deleteSurroundingText(word.length, 0)
-                currentInputConnection?.commitText(suggestion, 1)
+                val autoSpace = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+                    .getBoolean("t9_autospace", false)
+                currentInputConnection?.commitText(suggestion + if (autoSpace) " " else "", 1)
                 refreshKeyboard()
             }, weightedParams(1f, 28))
         }
