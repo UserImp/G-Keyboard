@@ -53,6 +53,8 @@ class MainActivity : Activity() {
     private var selectedCategory = "Деморган"
     private var editingIndex = -1
     private lateinit var root: LinearLayout
+    private lateinit var content: LinearLayout
+    private lateinit var navBar: LinearLayout
 
     private val ink = Color.rgb(15, 10, 24)
     private val violet = Color.rgb(174, 105, 255)
@@ -62,17 +64,23 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 22, 22, 22)
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.rgb(9, 7, 16), Color.rgb(28, 13, 43), Color.rgb(10, 8, 17)))
         }
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 22, 22, 12)
+        }
+        content.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        navBar = buildBottomNavigation()
+        root.addView(navBar, LinearLayout.LayoutParams(-1, -2))
         showHome()
         setContentView(root)
     }
     private fun base(title: String) {
         window.statusBarColor = ink
         window.decorView.systemUiVisibility = 0
-        root.removeAllViews()
+        content.removeAllViews()
         root.addView(TextView(this).apply {
             text = "KSG"
             textSize = 42f
@@ -120,12 +128,68 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
         })
     }
+    private fun buildBottomNavigation(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(4, 8, 4, 8)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(16, 9, 27))
+                setStroke(1, Color.rgb(104, 62, 145))
+            }
+            val items = listOf(
+                Triple("⌂", "Главная", { showHome() }),
+                Triple("⚖", "Наказания", { showCategories() }),
+                Triple("⌨", "Клавиатура", { showKeyboardPage() }),
+                Triple("⚙", "Настройки", { showSettingsPage() })
+            )
+            items.forEach { item ->
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(2, 5, 2, 5)
+                    isClickable = true
+                    isFocusable = true
+                    addView(TextView(this@MainActivity).apply {
+                        text = item.first
+                        textSize = 22f
+                        gravity = Gravity.CENTER
+                        setTextColor(Color.rgb(218, 185, 255))
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = item.second
+                        textSize = 10f
+                        gravity = Gravity.CENTER
+                        typeface = Typeface.create("serif", Typeface.BOLD)
+                        setTextColor(silver)
+                    })
+                    setOnClickListener { item.third() }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+        }
+    }
+    private fun showKeyboardPage() {
+        base("Клавиатура")
+        button("Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        button("Выбрать KSG KeyboarD") {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showInputMethodPicker()
+        }
+    }
+    private fun showSettingsPage() {
+        base("Настройки")
+        button("Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        button("Выбрать KSG KeyboarD") {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showInputMethodPicker()
+        }
+    }
     private fun showHome() {
         window.statusBarColor = Color.TRANSPARENT
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         root.removeAllViews()
-        root.setPadding(10, 0, 10, 16)
+        content.setPadding(10, 0, 10, 12)
         root.addView(ImageView(this).apply {
             setImageResource(R.drawable.ksg_hero)
             scaleType = ImageView.ScaleType.FIT_CENTER
