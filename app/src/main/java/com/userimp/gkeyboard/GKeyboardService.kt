@@ -181,7 +181,7 @@ class GKeyboardService : InputMethodService() {
             currentInputConnection?.commitText(" ", 1)
             updateT9Suggestions()
         }, weightedParams(3.2f))
-        bottom.addView(keyButton("↵") { pressEnter() }, weightedParams(1f))
+        bottom.addView(enterButton(), weightedParams(1f))
         root.addView(bottom)
     }
 
@@ -642,6 +642,17 @@ class GKeyboardService : InputMethodService() {
         }
         root.addView(row)
     }
+
+    private fun enterButton(): Button =
+        keyButton("↵") { pressEnter() }.apply {
+            setTextColor(Color.rgb(225, 247, 255))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8).toFloat()
+                setColor(Color.rgb(27, 65, 82))
+                setStroke(dp(1), Color.rgb(76, 190, 224))
+            }
+        }
 
     private fun backspaceButton(): Button {
         val button = keyButton("⌫") {
