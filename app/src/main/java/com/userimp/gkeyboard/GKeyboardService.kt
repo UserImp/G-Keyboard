@@ -55,7 +55,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
                 Screen.SPEC_ADMIN -> showAdmin(root, specReturnScreen)
                 Screen.TELEPORT -> showPlaceholder(root, "Телепорт", "Функции телепорта будут добавлены после согласования.")
-                Screen.SPEC_ID -> showIdPad(root, "Спек · введите ID", Screen.KEYBOARD)
+                Screen.SPEC_ID -> showIdPad(root, "Спек · введите ID", if (reportContextActive) Screen.REPORT_SPEC_CHOICES else Screen.KEYBOARD)
                 Screen.SPEC_ACTIVE -> showSpecActive(root)
                 Screen.REPORT_ID -> showIdPad(root, "Ответ на репорт", Screen.ADMIN)
                 Screen.REPORT_ACTIONS -> showReportActions(root)
@@ -192,7 +192,12 @@ class GKeyboardService : InputMethodService() {
             refreshKeyboard()
         }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 34))
         categories.addView(actionTile("Спек", true, action = {
-            screen = if (activeSpecId.isNotBlank()) Screen.SPEC_ACTIVE else Screen.REPORT_SPEC_CHOICES
+            if (activeSpecId.isNotBlank()) {
+                screen = Screen.SPEC_ACTIVE
+            } else {
+                playerId = ""
+                screen = Screen.SPEC_ID
+            }
             refreshKeyboard()
         }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 34))
         if (reportContextActive) {
