@@ -203,9 +203,11 @@ class GKeyboardService : InputMethodService() {
             textSize = 18f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            setPadding(dp(4), dp(2), dp(4), dp(2))
+            setPadding(dp(6), dp(5), dp(6), dp(5))
         }
-        root.addView(value, LinearLayout.LayoutParams(-1, dp(26)))
+        // A little extra vertical room prevents the entered ID from touching
+        // the heading or being clipped on tablets with different density/font scaling.
+        root.addView(value, LinearLayout.LayoutParams(-1, dp(34)))
         listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "Очистить")).forEach { line ->
             val row = horizontal()
             line.forEach { key ->
