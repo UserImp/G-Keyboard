@@ -300,7 +300,7 @@ class MainActivity : Activity() {
             if (n.isEmpty() || t.isEmpty()) {
                 if (n.isEmpty()) name.error = "Укажите название"
                 if (t.isEmpty()) message.error = "Укажите текст"
-                return@button
+                return@buttonIn
             }
             val items = QuickResponseStorage.load(this)
             val item = QuickResponse(n, cmd, t)
@@ -355,7 +355,7 @@ class MainActivity : Activity() {
             if (n.isEmpty() || c.isEmpty()) {
                 if (n.isEmpty()) name.error = "Укажите название"
                 if (c.isEmpty()) command.error = "Укажите команду"
-                return@button
+                return@buttonIn
             }
             val items = PunishmentStorage.load(this)
             val value = PunishmentTemplate(selectedCategory, n, c, time.text.toString().trim(), reason.text.toString().trim())
