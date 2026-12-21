@@ -48,6 +48,10 @@ class GKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (!restarting && screen == Screen.KEYBOARD) {
+            capsLocked = false
+            shiftOnce = true
+        }
         refreshKeyboard()
     }
 
