@@ -112,7 +112,7 @@ class GKeyboardService : InputMethodService() {
         val categories = horizontal()
         categories.addView(actionTile("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
         if (!reportContextActive) {
-            categories.addView(actionTile("Ответы", true) { playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 34))
+            categories.addView(actionTile("Ответы") { playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 34))
         }
         categories.addView(actionTile("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Спек", true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
@@ -647,6 +647,14 @@ class GKeyboardService : InputMethodService() {
         val button = keyButton("⌫") {
             deleteOneCharacter()
             updateT9Suggestions()
+        }.apply {
+            setTextColor(Color.rgb(255, 225, 230))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8).toFloat()
+                setColor(Color.rgb(92, 35, 48))
+                setStroke(dp(1), Color.rgb(190, 75, 95))
+            }
         }
         button.setOnLongClickListener {
             val repeatDelete = object : Runnable {
