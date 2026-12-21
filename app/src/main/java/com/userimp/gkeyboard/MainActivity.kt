@@ -726,13 +726,14 @@ class MainActivity : Activity() {
     }
 
     private fun styleGothicDialog(dialog: AlertDialog) {
+        // Apply the window background before show() to avoid the default white flash.
+        dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 22f
+            setColor(Color.rgb(22, 13, 34))
+            setStroke(2, Color.rgb(132, 73, 190))
+        })
         dialog.setOnShowListener {
-            dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 22f
-                setColor(Color.rgb(22, 13, 34))
-                setStroke(2, Color.rgb(132, 73, 190))
-            })
             fun styleTextViews(view: View, titleStyled: BooleanArray) {
                 if (view is EditText) {
                     view.setTextColor(Color.rgb(235, 225, 245))
