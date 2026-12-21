@@ -243,7 +243,7 @@ class MainActivity : Activity() {
         }
         toggle("t9_enabled", "T9", true)
         toggle("t9_predictions", "Предсказание слов", true)
-        toggle("t9_autocorrect", "Автозамена", false)
+        toggle("t9_autocorrect", "Автозамена", true)
         toggle("t9_autospace", "Автопробел", false)
         button("Языки и словарь") { showT9DictionarySettings() }
         button("← Назад") { showSettingsPage() }
