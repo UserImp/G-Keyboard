@@ -140,7 +140,9 @@ class GKeyboardService : InputMethodService() {
         } else {
             val rows = if (english) listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
                 else listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю")
-            rows.forEach { addCharacterRow(root, it) }
+            rows.forEachIndexed { index, value ->
+                addCharacterRow(root, value, includeBackspace = index == rows.lastIndex)
+            }
         }
         val bottom = horizontal()
         bottom.addView(keyButton(if (symbols) "ABC" else "?123") { symbols = !symbols; refreshKeyboard() }, weightedParams(1.2f))
@@ -165,8 +167,6 @@ class GKeyboardService : InputMethodService() {
             refreshKeyboard()
         }, weightedParams(0.9f))
         bottom.addView(keyButton(",") { currentInputConnection?.commitText(",", 1) }, weightedParams(0.65f))
-        bottom.addView(keyButton(".") { currentInputConnection?.commitText(".", 1) }, weightedParams(0.65f))
-        bottom.addView(backspaceButton(), weightedParams(1.1f))
         bottom.addView(spaceButton(if (english) "English" else "Русский") {
             val word = currentWord()
             val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
@@ -181,6 +181,7 @@ class GKeyboardService : InputMethodService() {
             currentInputConnection?.commitText(" ", 1)
             updateT9Suggestions()
         }, weightedParams(3.2f))
+        bottom.addView(keyButton(".") { currentInputConnection?.commitText(".", 1) }, weightedParams(0.65f))
         bottom.addView(enterButton(), weightedParams(1f))
         root.addView(bottom)
     }
@@ -626,7 +627,7 @@ class GKeyboardService : InputMethodService() {
         }
     }
 
-    private fun addCharacterRow(root: LinearLayout, characters: String) {
+    private fun addCharacterRow(root: LinearLayout, characters: String, includeBackspace: Boolean = false) {
         val row = horizontal()
         characters.forEach { char ->
             val upper = capsLocked || shiftOnce
@@ -639,6 +640,9 @@ class GKeyboardService : InputMethodService() {
                 }
                 updateT9Suggestions()
             }.also { button -> characterButtons.add(button to char) }, weightedParams(1f, 34))
+        }
+        if (includeBackspace) {
+            row.addView(backspaceButton(), weightedParams(1.1f, 34))
         }
         root.addView(row)
     }
