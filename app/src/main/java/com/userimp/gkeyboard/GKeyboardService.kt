@@ -3,6 +3,9 @@ package com.userimp.gkeyboard
 import android.inputmethodservice.InputMethodService
 import android.graphics.Color
 import android.view.Gravity
+import android.view.MotionEvent
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -18,6 +21,8 @@ class GKeyboardService : InputMethodService() {
     private var keyboardRoot: LinearLayout? = null
     private var screen = Screen.KEYBOARD
     private var playerId = ""
+    private val backspaceHandler = Handler(Looper.getMainLooper())
+    private var backspaceRunnable: Runnable? = null
 
     private enum class Screen {
         KEYBOARD, ADMIN, TELEPORT, REPORT_ID, REPORT_ACTIONS,
@@ -31,9 +36,7 @@ class GKeyboardService : InputMethodService() {
         screen = Screen.KEYBOARD
         playerId = ""
         symbols = false
-        caps = info?.let {
-            it.inputType and EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES != 0
-        } ?: false
+        caps = false
         refreshKeyboard()
     }
 
@@ -86,10 +89,8 @@ class GKeyboardService : InputMethodService() {
         bottom.addView(keyButton(if (english) "EN" else "RU") {
             english = !english; symbols = false; refreshKeyboard()
         }, weightedParams(1.1f))
-        bottom.addView(keyButton("⇧") { caps = !caps; refreshKeyboard() }, weightedParams(0.9f))
-        bottom.addView(keyButton("⌫") {
-            currentInputConnection?.deleteSurroundingText(1, 0)
-        }, weightedParams(1.1f))
+        bottom.addView(keyButton(if (caps) "⇧●" else "⇧") { caps = !caps; refreshKeyboard() }, weightedParams(0.9f))
+        bottom.addView(backspaceButton(), weightedParams(1.1f))
         bottom.addView(spaceButton(if (english) "English" else "Русский") {
             currentInputConnection?.commitText(" ", 1)
         }, weightedParams(3.2f))
@@ -213,10 +214,38 @@ class GKeyboardService : InputMethodService() {
             row.addView(keyButton(char.toString()) {
                 val value = if (caps) char.uppercase() else char.toString()
                 currentInputConnection?.commitText(value, 1)
-                if (caps) { caps = false; refreshKeyboard() }
             }, weightedParams(1f))
         }
         root.addView(row)
+    }
+
+
+    private fun backspaceButton(): Button {
+        val button = keyButton("⌫") { deleteOneCharacter() }
+        button.setOnLongClickListener {
+            val repeatDelete = object : Runnable {
+                override fun run() {
+                    deleteOneCharacter()
+                    backspaceHandler.postDelayed(this, 65)
+                }
+            }
+            backspaceRunnable = repeatDelete
+            deleteOneCharacter()
+            backspaceHandler.postDelayed(repeatDelete, 350)
+            true
+        }
+        button.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
+                backspaceRunnable?.let { backspaceHandler.removeCallbacks(it) }
+                backspaceRunnable = null
+            }
+            false
+        }
+        return button
+    }
+
+    private fun deleteOneCharacter() {
+        currentInputConnection?.deleteSurroundingText(1, 0)
     }
 
     private fun sendCommand(command: String) {
