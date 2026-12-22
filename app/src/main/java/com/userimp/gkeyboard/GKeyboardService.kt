@@ -449,7 +449,8 @@ class GKeyboardService : InputMethodService() {
             text = value
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)            setPadding(dp(2), dp(2), dp(2), dp(2))
+            setTextColor(Color.WHITE)
+            setPadding(dp(2), dp(2), dp(2), dp(2))
         }
         root.addView(heading, LinearLayout.LayoutParams(-1, dp(24)))
     }
