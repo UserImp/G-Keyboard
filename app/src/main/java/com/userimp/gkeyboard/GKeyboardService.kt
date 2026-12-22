@@ -708,10 +708,10 @@ class GKeyboardService : InputMethodService() {
 
     private fun addT9Suggestions(root: LinearLayout) {
         if (!t9Enabled() || !t9PredictionsEnabled() || symbols) return
-        val word = currentWord()
-        val suggestions = suggestionsFor(word)
-        if (suggestions.isEmpty()) return
+        // Create the suggestions row even when the input is empty. Otherwise
+        // suggestionsRow stays null and typing cannot make the row appear later.
         val row = horizontal()
+        row.visibility = View.GONE
         suggestionsRow = row
         root.addView(row)
         updateT9Suggestions()
