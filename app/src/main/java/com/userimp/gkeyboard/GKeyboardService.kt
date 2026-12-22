@@ -51,7 +51,7 @@ class GKeyboardService : InputMethodService() {
     private var clipboardPopup: PopupWindow? = null
     private var clipboardConfirmPopup: PopupWindow? = null
     private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
-    private var showingPinnedClipboard = false
+    private var showingPinnedClipboard = true
     private val clipboardPrefs by lazy { getSharedPreferences("ksg_clipboard", MODE_PRIVATE) }
     private val russianWords = """
         привет приветствую добрый доброе доброго здравствуйте спасибо пожалуйста сейчас хорошо
@@ -1060,7 +1060,7 @@ class GKeyboardService : InputMethodService() {
             return
         }
         clipboardPopup = null
-        showingPinnedClipboard = false
+        showingPinnedClipboard = true
         renderClipboardPopup()
     }
 
