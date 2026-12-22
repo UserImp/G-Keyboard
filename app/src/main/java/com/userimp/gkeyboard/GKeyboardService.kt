@@ -214,7 +214,23 @@ class GKeyboardService : InputMethodService() {
             if (isSuspectEntry) suspectId = value else playerId = value
         }
 
-        // Compact ID entry keeps the game visible while retaining all controls.
+        // Narrow centered ID panel leaves most of the game visible.
+        root.removeAllViews()
+        root.setPadding(0, 0, 0, 0)
+        root.background = null
+        root.gravity = Gravity.CENTER
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))
+            ).apply {
+                setStroke(dp(1), Color.rgb(104, 78, 132))
+                cornerRadius = dp(14).toFloat()
+            }
+        }
         val header = horizontal()
         val title = TextView(this).apply {
             text = heading
@@ -230,7 +246,7 @@ class GKeyboardService : InputMethodService() {
         }, LinearLayout.LayoutParams(dp(82), dp(28)).apply {
             setMargins(dp(2), dp(1), dp(2), dp(1))
         })
-        root.addView(header)
+        panel.addView(header)
 
         val value = TextView(this).apply {
             text = if (enteredId().isEmpty()) "Введите ID игрока" else enteredId()
