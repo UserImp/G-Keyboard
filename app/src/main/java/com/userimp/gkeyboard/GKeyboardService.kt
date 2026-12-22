@@ -52,6 +52,7 @@ class GKeyboardService : InputMethodService() {
     private var clipboardConfirmPopup: PopupWindow? = null
     private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var showingPinnedClipboard = true
+    private var clipboardScreenVisible = false
     private val clipboardPrefs by lazy { getSharedPreferences("ksg_clipboard", MODE_PRIVATE) }
     private val russianWords = """
         привет приветствую добрый доброе доброго здравствуйте спасибо пожалуйста сейчас хорошо
@@ -115,6 +116,7 @@ class GKeyboardService : InputMethodService() {
         stopClipboardMonitoring()
         clipboardPopup?.dismiss()
         clipboardPopup = null
+        clipboardScreenVisible = false
         super.onFinishInputView(finishingInput)
     }
 
@@ -136,6 +138,10 @@ class GKeyboardService : InputMethodService() {
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))
                 ).apply { setStroke(dp(1), Color.rgb(75, 54, 98)); cornerRadius = dp(14).toFloat() }
+            }
+            if (clipboardScreenVisible) {
+                renderClipboardPanel(root)
+                return@let
             }
             when (screen) {
                 Screen.KEYBOARD -> populateKeyboard(root)
@@ -1069,15 +1075,9 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showClipboardPopup() {
-        val current = clipboardPopup
-        if (current?.isShowing == true) {
-            current.dismiss()
-            clipboardPopup = null
-            return
-        }
-        clipboardPopup = null
-        showingPinnedClipboard = true
-        renderClipboardPopup()
+        clipboardScreenVisible = !clipboardScreenVisible
+        if (clipboardScreenVisible) showingPinnedClipboard = true
+        refreshKeyboard()
     }
 
     private fun showClipboardConfirmation(title: String, message: String, confirmLabel: String, onConfirm: () -> Unit) {
