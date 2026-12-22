@@ -121,7 +121,8 @@ class GKeyboardService : InputMethodService() {
         }
         categories.addView(actionTile("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Спек", true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
-        val chatModeButton = keyButton("◈") { showChatModeMenu(it) }.apply {
+        lateinit var chatModeButton: Button
+        chatModeButton = keyButton("◈") { showChatModeMenu(chatModeButton) }.apply {
             contentDescription = "Режим чата: ${chatMode.name}"
             textSize = 22f
             setTextColor(Color.rgb(255, 211, 105))
