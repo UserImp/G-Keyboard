@@ -1152,7 +1152,8 @@ class GKeyboardService : InputMethodService() {
             card.addView(TextView(this).apply {
                 text = entry.text
                 textSize = 12f
-                maxLines = 2
+                maxLines = 1
+                singleLine = true
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER_VERTICAL
