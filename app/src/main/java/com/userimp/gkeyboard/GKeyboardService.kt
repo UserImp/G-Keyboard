@@ -1103,9 +1103,8 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun renderClipboardPopup() {
-        // Tab changes rebuild the popup; dismiss the previous window first so it cannot remain underneath.
-        clipboardPopup?.dismiss()
-        clipboardPopup = null
+        // Keep the same PopupWindow while changing tabs to avoid a visible close/reopen flicker.
+        val existingPopup = clipboardPopup?.takeIf { it.isShowing }
 
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1199,21 +1198,26 @@ class GKeyboardService : InputMethodService() {
 
         val width = (resources.displayMetrics.widthPixels - dp(12)).coerceAtLeast(dp(240))
         val height = (resources.displayMetrics.heightPixels * 0.48f).toInt().coerceAtLeast(dp(220))
-        val popup = PopupWindow(panel, width, height, true).apply {
-            isOutsideTouchable = true
-            elevation = dp(10).toFloat()
-            setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
-            setTouchInterceptor { _, event ->
-                if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                    dismiss()
-                    true
-                } else {
-                    false
+        if (existingPopup != null) {
+            existingPopup.contentView = panel
+            existingPopup.update(width, height)
+        } else {
+            val popup = PopupWindow(panel, width, height, true).apply {
+                isOutsideTouchable = true
+                elevation = dp(10).toFloat()
+                setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
+                setTouchInterceptor { _, event ->
+                    if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                        dismiss()
+                        true
+                    } else {
+                        false
+                    }
                 }
             }
+            clipboardPopup = popup
+            popup.showAtLocation(keyboardRoot, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, dp(250))
         }
-        clipboardPopup = popup
-        popup.showAtLocation(keyboardRoot, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, dp(250))
     }
 
     private fun weightedParams(weight: Float, heightDp: Int = 34) =
