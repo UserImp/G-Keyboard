@@ -1042,7 +1042,7 @@ class GKeyboardService : InputMethodService() {
         clipboardPrefs.edit().putString("entries", array.toString()).apply()
     }
 
-    private fun capturePrimaryClip(manager: ClipboardManager) {
+    private fun capturePrimaryClip(manager: ClipboardManager, fromChange: Boolean = false) {
         try {
             val clip = manager.primaryClip ?: return
             val copied = mutableListOf<String>()
@@ -1051,6 +1051,16 @@ class GKeyboardService : InputMethodService() {
                 if (value.isNotBlank() && value !in copied) copied.add(value)
             }
             if (copied.isEmpty()) return
+            // Keep the stale system clipboard from restoring history after an explicit clear.
+            val snapshot = copied.joinToString("\u001f")
+            val ignoredSnapshot = clipboardPrefs.getString("cleared_clip_snapshot", null)
+            if (fromChange) {
+                clipboardPrefs.edit().remove("cleared_clip_snapshot").apply()
+            } else if (ignoredSnapshot != null && ignoredSnapshot == snapshot) {
+                return
+            } else if (ignoredSnapshot != null) {
+                clipboardPrefs.edit().remove("cleared_clip_snapshot").apply()
+            }
             val entries = loadClipboardEntries()
             val now = System.currentTimeMillis()
             copied.asReversed().forEach { value ->
@@ -1069,7 +1079,7 @@ class GKeyboardService : InputMethodService() {
         if (clipboardListener != null) return
         val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         capturePrimaryClip(manager)
-        val listener = ClipboardManager.OnPrimaryClipChangedListener { capturePrimaryClip(manager) }
+        val listener = ClipboardManager.OnPrimaryClipChangedListener { capturePrimaryClip(manager, fromChange = true) }
         clipboardListener = listener
         manager.addPrimaryClipChangedListener(listener)
     }
@@ -1197,7 +1207,18 @@ class GKeyboardService : InputMethodService() {
         panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val footer = horizontal()
         footer.addView(actionTile("Очистить историю", danger = true) { if (loadClipboardEntries().any { !it.pinned }) showClipboardConfirmation("Очистить историю?", "Все записи истории будут удалены. Закреплённые записи останутся.", "Очистить") { saveClipboardEntries(loadClipboardEntries().filter { it.pinned }); keyboardRoot?.let { renderClipboardPanel(it) } } }, LinearLayout.LayoutParams(0, dp(30), 1f))
-        footer.addView(actionTile("Удалить всё", danger = true) { if (loadClipboardEntries().isNotEmpty()) { showClipboardConfirmation("Удалить все записи?", "Будут удалены и история, и закреплённые записи.", "Удалить") { saveClipboardEntries(emptyList()); keyboardRoot?.let { renderClipboardPanel(it) } } } else { android.widget.Toast.makeText(this, "Буфер уже пуст", android.widget.Toast.LENGTH_SHORT).show() } }, LinearLayout.LayoutParams(0, dp(30), 1f))
+        footer.addView(actionTile("Удалить всё", danger = true) { if (loadClipboardEntries().isNotEmpty()) { showClipboardConfirmation("Удалить все записи?", "Будут удалены и история, и закреплённые записи.", "Удалить") {
+            val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = manager.primaryClip
+            val current = mutableListOf<String>()
+            if (clip != null) for (index in 0 until clip.itemCount) {
+                val value = clip.getItemAt(index).coerceToText(this)?.toString()?.trim().orEmpty()
+                if (value.isNotBlank() && value !in current) current.add(value)
+            }
+            clipboardPrefs.edit().putString("cleared_clip_snapshot", current.joinToString("\u001f")).apply()
+            saveClipboardEntries(emptyList())
+            keyboardRoot?.let { renderClipboardPanel(it) }
+        } } else { android.widget.Toast.makeText(this, "Буфер уже пуст", android.widget.Toast.LENGTH_SHORT).show() } }, LinearLayout.LayoutParams(0, dp(30), 1f))
         panel.addView(footer)
         if (panel.parent == null) root.addView(panel, LinearLayout.LayoutParams(-1, dp(200)))
     }
