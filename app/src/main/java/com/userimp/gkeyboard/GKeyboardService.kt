@@ -121,6 +121,22 @@ class GKeyboardService : InputMethodService() {
     private fun refreshKeyboard() {
         keyboardRoot?.let { root ->
             root.removeAllViews()
+            // ID-entry screens use a transparent outer root; restore the normal keyboard
+            // surface and layout whenever returning to any other screen.
+            if (screen == Screen.SPEC_ID || screen == Screen.REPORT_ID ||
+                screen == Screen.REPORT_SUSPECT_ID || screen == Screen.PUNISHMENT_ID ||
+                screen == Screen.QUICK_RESPONSE_ID) {
+                root.setPadding(0, 0, 0, 0)
+                root.background = null
+                root.gravity = Gravity.CENTER
+            } else {
+                root.setPadding(dp(3), dp(3), dp(3), dp(3))
+                root.gravity = Gravity.NO_GRAVITY
+                root.background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))
+                ).apply { setStroke(dp(1), Color.rgb(75, 54, 98)); cornerRadius = dp(14).toFloat() }
+            }
             when (screen) {
                 Screen.KEYBOARD -> populateKeyboard(root)
                 Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
@@ -1216,7 +1232,9 @@ class GKeyboardService : InputMethodService() {
                 renderClipboardPopup()
             }
         } else {
-            val popup = PopupWindow(panel, width, height, true).apply {
+            // A non-focusable popup stays inside the IME window lifecycle and avoids
+            // restarting/finishing the input view when the clipboard is opened.
+            val popup = PopupWindow(panel, width, height, false).apply {
                 isOutsideTouchable = true
                 elevation = dp(10).toFloat()
                 setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
