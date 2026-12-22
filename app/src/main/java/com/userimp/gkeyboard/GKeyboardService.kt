@@ -49,6 +49,7 @@ class GKeyboardService : InputMethodService() {
     private var chatModePopup: PopupWindow? = null
     private var modeIndicatorButton: Button? = null
     private var clipboardPopup: PopupWindow? = null
+    private var clipboardConfirmPopup: PopupWindow? = null
     private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var showingPinnedClipboard = false
     private val clipboardPrefs by lazy { getSharedPreferences("ksg_clipboard", MODE_PRIVATE) }
@@ -1057,6 +1058,44 @@ class GKeyboardService : InputMethodService() {
         renderClipboardPopup()
     }
 
+    private fun showClipboardConfirmation(title: String, message: String, confirmLabel: String, onConfirm: () -> Unit) {
+        clipboardConfirmPopup?.dismiss()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(13).toFloat()
+                setColor(Color.rgb(29, 18, 39))
+                setStroke(dp(1), Color.rgb(190, 65, 130))
+            }
+        }
+        panel.addView(TextView(this).apply {
+            text = title; textSize = 17f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.rgb(245, 225, 245))
+        })
+        panel.addView(TextView(this).apply {
+            text = message; textSize = 14f
+            setTextColor(Color.LTGRAY); setPadding(0, dp(9), 0, dp(14))
+        })
+        val buttons = horizontal()
+        buttons.addView(actionTile("Отмена") {
+            clipboardConfirmPopup?.dismiss(); clipboardConfirmPopup = null
+        }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { rightMargin = dp(5) })
+        buttons.addView(actionTile(confirmLabel, danger = true) {
+            clipboardConfirmPopup?.dismiss(); clipboardConfirmPopup = null
+            onConfirm()
+        }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(5) })
+        panel.addView(buttons)
+        val popup = PopupWindow(panel, (resources.displayMetrics.widthPixels - dp(40)).coerceAtLeast(dp(240)), -2, true).apply {
+            isOutsideTouchable = true
+            elevation = dp(12).toFloat()
+            setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
+        }
+        clipboardConfirmPopup = popup
+        popup.showAtLocation(keyboardRoot, Gravity.CENTER, 0, 0)
+    }
+
     private fun renderClipboardPopup() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1122,14 +1161,10 @@ class GKeyboardService : InputMethodService() {
                 saveClipboardEntries(latest); renderClipboardPopup()
             }, LinearLayout.LayoutParams(0, dp(29), 1f))
             actions.addView(actionTile("Удалить", danger = true) {
-                AlertDialog.Builder(this)
-                    .setTitle("Удалить запись?")
-                    .setMessage("Эта запись будет удалена из буфера обмена.")
-                    .setNegativeButton("Отмена", null)
-                    .setPositiveButton("Удалить") { _, _ ->
-                        saveClipboardEntries(loadClipboardEntries().filterNot { it.text == entry.text })
-                        renderClipboardPopup()
-                    }.show()
+                showClipboardConfirmation("Удалить запись?", "Эта запись будет удалена из буфера обмена.", "Удалить") {
+                    saveClipboardEntries(loadClipboardEntries().filterNot { it.text == entry.text })
+                    renderClipboardPopup()
+                }
             }, LinearLayout.LayoutParams(0, dp(29), 1f))
             card.addView(actions)
             list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
@@ -1138,23 +1173,16 @@ class GKeyboardService : InputMethodService() {
         panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val footer = horizontal()
         footer.addView(actionTile("Очистить историю", danger = true) {
-            AlertDialog.Builder(this)
-                .setTitle("Очистить историю?")
-                .setMessage("Все записи истории будут удалены. Закреплённые записи останутся.")
-                .setNegativeButton("Отмена", null)
-                .setPositiveButton("Очистить") { _, _ ->
-                    saveClipboardEntries(loadClipboardEntries().filter { it.pinned })
-                    renderClipboardPopup()
-                }.show()
+            val history = loadClipboardEntries().filterNot { it.pinned }
+            if (history.isNotEmpty()) showClipboardConfirmation("Очистить историю?", "Все записи истории будут удалены. Закреплённые записи останутся.", "Очистить") {
+                saveClipboardEntries(loadClipboardEntries().filter { it.pinned })
+                renderClipboardPopup()
+            }
         }, LinearLayout.LayoutParams(0, dp(36), 1f))
         footer.addView(actionTile("Удалить всё", danger = true) {
-            AlertDialog.Builder(this)
-                .setTitle("Удалить все записи?")
-                .setMessage("Будут удалены и история, и закреплённые записи.")
-                .setNegativeButton("Отмена", null)
-                .setPositiveButton("Удалить") { _, _ ->
-                    saveClipboardEntries(emptyList()); renderClipboardPopup()
-                }.show()
+            if (loadClipboardEntries().isNotEmpty()) showClipboardConfirmation("Удалить все записи?", "Будут удалены и история, и закреплённые записи.", "Удалить") {
+                saveClipboardEntries(emptyList()); renderClipboardPopup()
+            }
         }, LinearLayout.LayoutParams(0, dp(36), 1f))
         panel.addView(footer)
 
