@@ -349,7 +349,79 @@ class MainActivity : Activity() {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         }
+        button("Администратор") { showAdministratorSettings() }
         button("Импорт и экспорт") { showImportExportMenu() }
+    }
+
+    private fun showAdministratorSettings() {
+        base("Администратор")
+        val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        val level = prefs.getInt("admin_personal_level", 1).coerceIn(1, 5)
+        val gender = prefs.getString("admin_gender", "М") ?: "М"
+
+        content.addView(TextView(this).apply {
+            text = "Уровень администратора"
+            textSize = 18f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setPadding(4, 8, 4, 6)
+        })
+        button("Уровень: $level") {
+            val choices = (1..5).map { "Уровень $it" }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("Уровень администратора")
+                .setSingleChoiceItems(choices, level - 1) { dialog, which ->
+                    prefs.edit().putInt("admin_personal_level", which + 1).apply()
+                    dialog.dismiss()
+                    showAdministratorSettings()
+                }
+                .setNegativeButton("Отмена", null)
+                .create().also { styleGothicDialog(it); it.show() }
+        }
+
+        content.addView(TextView(this).apply {
+            text = "Пол"
+            textSize = 16f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setPadding(4, 12, 4, 5)
+        })
+        val genderRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun genderTile(value: String, label: String, color: Int) {
+            val selected = gender == value
+            genderRow.addView(actionButton((if (selected) "✓ " else "") + label) {
+                prefs.edit().putString("admin_gender", value).apply()
+                showAdministratorSettings()
+            }.apply {
+                setTextColor(color)
+                background = GradientDrawable().apply {
+                    cornerRadius = 16f
+                    setColor(if (selected) Color.rgb(54, 35, 72) else Color.rgb(30, 19, 42))
+                    setStroke(if (selected) 3 else 1, color)
+                }
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(4, 3, 4, 3) })
+        }
+        genderTile("М", "М", Color.rgb(100, 190, 255))
+        genderTile("Ж", "Ж", Color.rgb(255, 125, 190))
+        content.addView(genderRow)
+
+        content.addView(TextView(this).apply {
+            text = "Команды"
+            textSize = 18f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setPadding(4, 18, 4, 6)
+        })
+        content.addView(TextView(this).apply {
+            text = "Здесь будут команды и настройка минимального уровня администратора для каждой. Список команд и описания добавим позже."
+            textSize = 14f
+            setTextColor(Color.rgb(205, 190, 220))
+            setPadding(6, 4, 6, 12)
+        })
+        button("← Назад") { showSettingsPage() }
     }
 
     private fun showImportExportMenu() {
