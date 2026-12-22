@@ -1185,7 +1185,7 @@ class GKeyboardService : InputMethodService() {
                 setOnClickListener {
                     currentInputConnection?.commitText(entry.text, 1)
                     clipboardScreenVisible = false
-                    keyboardRoot?.let { renderClipboardPanel(it) }
+                    refreshKeyboard()
                 }
             }, LinearLayout.LayoutParams(0, -2, 1f))
             card.addView(actionTile(if (entry.pinned) "◆" else "◇") {
