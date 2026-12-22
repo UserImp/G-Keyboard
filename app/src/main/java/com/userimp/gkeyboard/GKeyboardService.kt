@@ -1042,27 +1042,34 @@ class GKeyboardService : InputMethodService() {
         clipboardPrefs.edit().putString("entries", array.toString()).apply()
     }
 
+    private fun capturePrimaryClip(manager: ClipboardManager) {
+        try {
+            val clip = manager.primaryClip ?: return
+            val copied = mutableListOf<String>()
+            for (index in 0 until clip.itemCount) {
+                val value = clip.getItemAt(index).coerceToText(this)?.toString()?.trim().orEmpty()
+                if (value.isNotBlank() && value !in copied) copied.add(value)
+            }
+            if (copied.isEmpty()) return
+            val entries = loadClipboardEntries()
+            val now = System.currentTimeMillis()
+            copied.asReversed().forEach { value ->
+                val pinned = entries.any { it.text == value && it.pinned }
+                entries.removeAll { it.text == value }
+                entries.add(0, ClipboardEntry(value, pinned, now))
+            }
+            val pinnedEntries = entries.filter { it.pinned }.distinctBy { it.text }
+            val recentEntries = entries.filterNot { it.pinned }.distinctBy { it.text }.take(50)
+            saveClipboardEntries(pinnedEntries + recentEntries)
+        } catch (_: SecurityException) { }
+          catch (_: Exception) { }
+    }
+
     private fun startClipboardMonitoring() {
         if (clipboardListener != null) return
         val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        val listener = ClipboardManager.OnPrimaryClipChangedListener {
-            try {
-                val clip = manager.primaryClip
-                val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this).toString().trim() else ""
-                if (text.isNotBlank()) {
-                    val entries = loadClipboardEntries()
-                    if (entries.firstOrNull()?.text != text) {
-                        entries.removeAll { it.text == text && !it.pinned }
-                        entries.add(0, ClipboardEntry(text, false, System.currentTimeMillis()))
-                        saveClipboardEntries(entries.sortedByDescending { it.timestamp }.let { sorted ->
-                            val pinned = sorted.filter { it.pinned }
-                            val recent = sorted.filterNot { it.pinned }.take(50)
-                            (pinned + recent).distinctBy { it.text }
-                        })
-                    }
-                }
-            } catch (_: SecurityException) { }
-        }
+        capturePrimaryClip(manager)
+        val listener = ClipboardManager.OnPrimaryClipChangedListener { capturePrimaryClip(manager) }
         clipboardListener = listener
         manager.addPrimaryClipChangedListener(listener)
     }
@@ -1119,15 +1126,20 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun renderClipboardPanel(root: LinearLayout) {
-        root.removeAllViews()
+        
         root.orientation = LinearLayout.VERTICAL
         root.setPadding(dp(7), dp(7), dp(7), dp(7))
         root.gravity = Gravity.NO_GRAVITY
         root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))).apply { setStroke(dp(1), Color.rgb(75, 54, 98)); cornerRadius = dp(14).toFloat() }
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(5), dp(3), dp(5), dp(3)); background = GradientDrawable().apply { cornerRadius = dp(11).toFloat(); setColor(Color.rgb(19, 13, 29)); setStroke(dp(1), Color.rgb(155, 91, 211)) } }
+        val panel = (root.getChildAt(0) as? LinearLayout) ?: LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(5), dp(3), dp(5), dp(3))
+            background = GradientDrawable().apply { cornerRadius = dp(11).toFloat(); setColor(Color.rgb(19, 13, 29)); setStroke(dp(1), Color.rgb(155, 91, 211)) }
+        }
+        panel.removeAllViews()
         val header = horizontal()
         header.addView(TextView(this).apply { text = "▤  Буфер обмена"; textSize = 15f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(Color.rgb(231, 218, 248)); gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, dp(32), 1f))
-        header.addView(actionTile("✕") { clipboardScreenVisible = false; keyboardRoot?.let { renderClipboardPanel(it) } }, LinearLayout.LayoutParams(dp(42), dp(30)))
+        header.addView(actionTile("✕") { clipboardScreenVisible = false; refreshKeyboard() }, LinearLayout.LayoutParams(dp(42), dp(30)))
         panel.addView(header)
         val tabs = horizontal()
         tabs.addView(actionTile("История") { showingPinnedClipboard = false; keyboardRoot?.let { renderClipboardPanel(it) } }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
@@ -1184,7 +1196,7 @@ class GKeyboardService : InputMethodService() {
         footer.addView(actionTile("Очистить историю", danger = true) { if (loadClipboardEntries().any { !it.pinned }) showClipboardConfirmation("Очистить историю?", "Все записи истории будут удалены. Закреплённые записи останутся.", "Очистить") { saveClipboardEntries(loadClipboardEntries().filter { it.pinned }); keyboardRoot?.let { renderClipboardPanel(it) } } }, LinearLayout.LayoutParams(0, dp(30), 1f))
         footer.addView(actionTile("Удалить всё", danger = true) { if (loadClipboardEntries().isNotEmpty()) showClipboardConfirmation("Удалить все записи?", "Будут удалены и история, и закреплённые записи.", "Удалить") { saveClipboardEntries(emptyList()); keyboardRoot?.let { renderClipboardPanel(it) } } }, LinearLayout.LayoutParams(0, dp(30), 1f))
         panel.addView(footer)
-        root.addView(panel, LinearLayout.LayoutParams(-1, dp(200)))
+        if (panel.parent == null) root.addView(panel, LinearLayout.LayoutParams(-1, dp(200)))
     }
 
     private fun weightedParams(weight: Float, heightDp: Int = 34) =
