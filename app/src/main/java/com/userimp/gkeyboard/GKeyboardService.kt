@@ -1156,7 +1156,7 @@ class GKeyboardService : InputMethodService() {
         panel.addView(header)
         val tabs = horizontal()
         tabs.addView(actionTile("История") { showingPinnedClipboard = false; keyboardRoot?.let { renderClipboardPanel(it) } }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
-        tabs.addView(actionTile("Закреплённые") { clipboardScreenVisible = false; refreshKeyboard() }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
+        tabs.addView(actionTile("Закреплённые") { showingPinnedClipboard = true; keyboardRoot?.let { renderClipboardPanel(it) } }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
         panel.addView(tabs)
         val all = loadClipboardEntries()
         val entries = if (showingPinnedClipboard) all.filter { it.pinned } else all.filterNot { it.pinned }
