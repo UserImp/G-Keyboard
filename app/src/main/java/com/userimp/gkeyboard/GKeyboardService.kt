@@ -241,15 +241,10 @@ class GKeyboardService : InputMethodService() {
             setPadding(dp(8), 0, dp(4), 0)
         }
         header.addView(title, LinearLayout.LayoutParams(0, dp(28), 1f))
-        header.addView(actionTile(if (isSuspectEntry) "Вернуться к клавиатуре" else "← Назад") {
-            if (isSuspectEntry) {
-                reportReturnScreen = Screen.REPORT_SPEC_CHOICES
-                screen = Screen.KEYBOARD
-            } else {
-                screen = back
-            }
+        header.addView(actionTile("← Назад") {
+            screen = back
             refreshKeyboard()
-        }, LinearLayout.LayoutParams(dp(if (isSuspectEntry) 132 else 82), dp(28)).apply {
+        }, LinearLayout.LayoutParams(dp(82), dp(28)).apply {
             setMargins(dp(2), dp(1), dp(2), dp(1))
         })
         panel.addView(header)
