@@ -1,6 +1,11 @@
 package com.userimp.gkeyboard
 
 import android.inputmethodservice.InputMethodService
+import android.content.ClipboardManager
+import android.content.ClipData
+import android.app.AlertDialog
+import org.json.JSONArray
+import org.json.JSONObject
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -17,7 +22,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.PopupWindow
 
-/** G Keyboard with base typing and the first agreed admin workflows. */
+data class ClipboardEntry(val text: String, val pinned: Boolean, val timestamp: Long)
+
+/** KSG Keyboard with base typing and the first agreed admin workflows. */
 class GKeyboardService : InputMethodService() {
     private var english = false
     private var symbols = false
@@ -41,6 +48,10 @@ class GKeyboardService : InputMethodService() {
     private var idModeIndicator = false
     private var chatModePopup: PopupWindow? = null
     private var modeIndicatorButton: Button? = null
+    private var clipboardPopup: PopupWindow? = null
+    private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
+    private var showingPinnedClipboard = false
+    private val clipboardPrefs by lazy { getSharedPreferences("ksg_clipboard", MODE_PRIVATE) }
     private val russianWords = """
         привет приветствую добрый доброе доброго здравствуйте спасибо пожалуйста сейчас хорошо
         понял сделаю готово можно нужно будет если почему потому тогда время игрок жалоба нарушение
@@ -95,7 +106,15 @@ class GKeyboardService : InputMethodService() {
             capsLocked = false
             shiftOnce = true
         }
+        startClipboardMonitoring()
         refreshKeyboard()
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        stopClipboardMonitoring()
+        clipboardPopup?.dismiss()
+        clipboardPopup = null
+        super.onFinishInputView(finishingInput)
     }
 
     private fun refreshKeyboard() {
@@ -188,7 +207,8 @@ class GKeyboardService : InputMethodService() {
         }
         val bottom = horizontal()
         bottom.addView(keyButton(if (symbols) "ABC" else "?123") { symbols = !symbols; refreshKeyboard() }, weightedParams(1.2f))
-        bottom.addView(keyButton(if (english) "EN" else "RU") { english = !english; symbols = false; refreshKeyboard() }, weightedParams(1.1f))
+        bottom.addView(keyButton(if (english) "EN" else "RU") { english = !english; symbols = false; refreshKeyboard() }, weightedParams(1.0f))
+        bottom.addView(keyButton("▤") { showClipboardPopup() }.apply { contentDescription = "Буфер обмена"; setTextColor(Color.rgb(210, 166, 255)) }, weightedParams(0.8f))
         bottom.addView(keyButton(if (capsLocked) "⇧●" else if (shiftOnce) "⇧↑" else "⇧") {
             val now = SystemClock.uptimeMillis()
             if (capsLocked) {
@@ -973,6 +993,180 @@ class GKeyboardService : InputMethodService() {
         val location = IntArray(2)
         anchor.getLocationOnScreen(location)
         popup.showAsDropDown(anchor, -dp(5), -popup.height - anchor.height)
+    }
+
+
+    private fun loadClipboardEntries(): MutableList<ClipboardEntry> {
+        val raw = clipboardPrefs.getString("entries", "[]") ?: "[]"
+        val result = mutableListOf<ClipboardEntry>()
+        try {
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                result.add(ClipboardEntry(item.optString("text"), item.optBoolean("pinned"), item.optLong("timestamp")))
+            }
+        } catch (_: Exception) { }
+        return result
+    }
+
+    private fun saveClipboardEntries(entries: List<ClipboardEntry>) {
+        val array = JSONArray()
+        entries.forEach { entry ->
+            array.put(JSONObject().apply {
+                put("text", entry.text); put("pinned", entry.pinned); put("timestamp", entry.timestamp)
+            })
+        }
+        clipboardPrefs.edit().putString("entries", array.toString()).apply()
+    }
+
+    private fun startClipboardMonitoring() {
+        if (clipboardListener != null) return
+        val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        val listener = ClipboardManager.OnPrimaryClipChangedListener {
+            try {
+                val clip = manager.primaryClip
+                val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this).toString().trim() else ""
+                if (text.isNotBlank()) {
+                    val entries = loadClipboardEntries()
+                    if (entries.firstOrNull()?.text != text) {
+                        entries.removeAll { it.text == text && !it.pinned }
+                        entries.add(0, ClipboardEntry(text, false, System.currentTimeMillis()))
+                        saveClipboardEntries(entries.sortedByDescending { it.timestamp }.let { sorted ->
+                            val pinned = sorted.filter { it.pinned }
+                            val recent = sorted.filterNot { it.pinned }.take(50)
+                            (pinned + recent).distinctBy { it.text }
+                        })
+                    }
+                }
+            } catch (_: SecurityException) { }
+        }
+        clipboardListener = listener
+        manager.addPrimaryClipChangedListener(listener)
+    }
+
+    private fun stopClipboardMonitoring() {
+        val listener = clipboardListener ?: return
+        val manager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        try { manager.removePrimaryClipChangedListener(listener) } catch (_: Exception) { }
+        clipboardListener = null
+    }
+
+    private fun showClipboardPopup() {
+        clipboardPopup?.dismiss()
+        showingPinnedClipboard = false
+        renderClipboardPopup()
+    }
+
+    private fun renderClipboardPopup() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(9), dp(8), dp(9), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.rgb(19, 13, 29))
+                setStroke(dp(1), Color.rgb(155, 91, 211))
+            }
+        }
+        val header = horizontal()
+        header.addView(TextView(this).apply {
+            text = "▤  Буфер обмена"
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.rgb(231, 218, 248))
+            gravity = Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        header.addView(actionTile("✕") { clipboardPopup?.dismiss(); clipboardPopup = null },
+            LinearLayout.LayoutParams(dp(42), dp(34)))
+        panel.addView(header)
+
+        val tabs = horizontal()
+        tabs.addView(actionTile("История") { showingPinnedClipboard = false; renderClipboardPopup() },
+            LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
+        tabs.addView(actionTile("Закреплённые") { showingPinnedClipboard = true; renderClipboardPopup() },
+            LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
+        panel.addView(tabs)
+
+        val all = loadClipboardEntries()
+        val entries = if (showingPinnedClipboard) all.filter { it.pinned } else all.filterNot { it.pinned }
+        val scroll = android.widget.ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (entries.isEmpty()) {
+            list.addView(TextView(this).apply {
+                text = if (showingPinnedClipboard) "Закреплённых записей пока нет." else "История пока пуста. Скопируйте текст."
+                textSize = 13f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; setPadding(dp(8), dp(20), dp(8), dp(20))
+            })
+        } else entries.forEach { entry ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(9), dp(7), dp(7), dp(7))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(9).toFloat(); setColor(Color.rgb(39, 29, 51))
+                    setStroke(dp(1), Color.rgb(83, 61, 108))
+                }
+            }
+            val line = horizontal()
+            line.addView(TextView(this).apply {
+                text = entry.text; textSize = 13f; maxLines = 3
+                setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            line.addView(actionTile("Вставить", true) {
+                currentInputConnection?.commitText(entry.text, 1)
+                clipboardPopup?.dismiss(); clipboardPopup = null
+            }, LinearLayout.LayoutParams(dp(76), dp(32)))
+            card.addView(line)
+            val actions = horizontal()
+            actions.addView(actionTile(if (entry.pinned) "Открепить" else "Закрепить") {
+                val latest = loadClipboardEntries()
+                val index = latest.indexOfFirst { it.text == entry.text }
+                if (index >= 0) latest[index] = latest[index].copy(pinned = !entry.pinned)
+                saveClipboardEntries(latest); renderClipboardPopup()
+            }, LinearLayout.LayoutParams(0, dp(29), 1f))
+            actions.addView(actionTile("Удалить", danger = true) {
+                AlertDialog.Builder(this)
+                    .setTitle("Удалить запись?")
+                    .setMessage("Эта запись будет удалена из буфера обмена.")
+                    .setNegativeButton("Отмена", null)
+                    .setPositiveButton("Удалить") { _, _ ->
+                        saveClipboardEntries(loadClipboardEntries().filterNot { it.text == entry.text })
+                        renderClipboardPopup()
+                    }.show()
+            }, LinearLayout.LayoutParams(0, dp(29), 1f))
+            card.addView(actions)
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
+        }
+        scroll.addView(list)
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val footer = horizontal()
+        footer.addView(actionTile("Очистить историю", danger = true) {
+            AlertDialog.Builder(this)
+                .setTitle("Очистить историю?")
+                .setMessage("Все записи истории будут удалены. Закреплённые записи останутся.")
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Очистить") { _, _ ->
+                    saveClipboardEntries(loadClipboardEntries().filter { it.pinned })
+                    renderClipboardPopup()
+                }.show()
+        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        footer.addView(actionTile("Удалить всё", danger = true) {
+            AlertDialog.Builder(this)
+                .setTitle("Удалить все записи?")
+                .setMessage("Будут удалены и история, и закреплённые записи.")
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Удалить") { _, _ ->
+                    saveClipboardEntries(emptyList()); renderClipboardPopup()
+                }.show()
+        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        panel.addView(footer)
+
+        val width = (resources.displayMetrics.widthPixels - dp(12)).coerceAtLeast(dp(240))
+        val height = (resources.displayMetrics.heightPixels * 0.48f).toInt().coerceAtLeast(dp(220))
+        val popup = PopupWindow(panel, width, height, true).apply {
+            isOutsideTouchable = true
+            elevation = dp(10).toFloat()
+            setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
+        }
+        clipboardPopup = popup
+        popup.showAtLocation(keyboardRoot, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, dp(250))
     }
 
     private fun weightedParams(weight: Float, heightDp: Int = 34) =
