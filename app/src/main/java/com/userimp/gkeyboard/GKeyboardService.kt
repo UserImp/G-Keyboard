@@ -1184,7 +1184,7 @@ class GKeyboardService : InputMethodService() {
         footer.addView(actionTile("Очистить историю", danger = true) { if (loadClipboardEntries().any { !it.pinned }) showClipboardConfirmation("Очистить историю?", "Все записи истории будут удалены. Закреплённые записи останутся.", "Очистить") { saveClipboardEntries(loadClipboardEntries().filter { it.pinned }); refreshKeyboard() } }, LinearLayout.LayoutParams(0, dp(30), 1f))
         footer.addView(actionTile("Удалить всё", danger = true) { if (loadClipboardEntries().isNotEmpty()) showClipboardConfirmation("Удалить все записи?", "Будут удалены и история, и закреплённые записи.", "Удалить") { saveClipboardEntries(emptyList()); refreshKeyboard() } }, LinearLayout.LayoutParams(0, dp(30), 1f))
         panel.addView(footer)
-        root.addView(panel, LinearLayout.LayoutParams(-1, dp(250)))
+        root.addView(panel, LinearLayout.LayoutParams(-1, dp(200)))
     }
 
     private fun weightedParams(weight: Float, heightDp: Int = 34) =
