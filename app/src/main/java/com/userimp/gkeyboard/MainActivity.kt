@@ -80,6 +80,8 @@ class MainActivity : Activity() {
     private var homeVisible = false
     private val REQUEST_EXPORT_SETTINGS = 7201
     private val REQUEST_IMPORT_SETTINGS = 7202
+    private val REQUEST_IMPORT_T9_WORDS = 7203
+    private val REQUEST_EXPORT_T9_WORDS = 7204
 
     private val ink = Color.rgb(15, 10, 24)
     private val violet = Color.rgb(174, 105, 255)
@@ -253,74 +255,93 @@ class MainActivity : Activity() {
         button("← Назад") { showSettingsPage() }
     }
 
+    private fun personalT9Words(): MutableSet<String> =
+        getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+            .getStringSet("t9_personal_words", emptySet()).orEmpty()
+            .map { it.trim().lowercase() }.filter { it.isNotBlank() && it.all(Char::isLetter) }.toMutableSet()
+
+    private fun savePersonalT9Words(words: Set<String>) {
+        getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).edit()
+            .putStringSet("t9_personal_words", words.toSet()).apply()
+    }
+
     private fun showT9DictionarySettings() {
         base("Языки и словарь")
         val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
         val ru = prefs.getBoolean("t9_russian", true)
         val en = prefs.getBoolean("t9_english", true)
         button("Русский: " + if (ru) "Включён" else "Выключен") {
-            prefs.edit().putBoolean("t9_russian", !ru).apply()
-            showT9DictionarySettings()
+            prefs.edit().putBoolean("t9_russian", !ru).apply(); showT9DictionarySettings()
         }
         button("English: " + if (en) "Включён" else "Выключен") {
-            prefs.edit().putBoolean("t9_english", !en).apply()
-            showT9DictionarySettings()
+            prefs.edit().putBoolean("t9_english", !en).apply(); showT9DictionarySettings()
         }
-        button("Добавить слово в личный словарь") {
-            val input = EditText(this).apply {
-                hint = "Новое слово"
-                setTextColor(silver)
-                setHintTextColor(Color.LTGRAY)
-                setSingleLine(true)
-            }
-            // Не даём IME изменять размер основного окна: иначе фоновая иллюстрация
-            // пересчитывает CENTER_CROP и визуально «прыгает» при показе/скрытии клавиатуры.
-            window.setSoftInputMode(
-                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
-                    android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-            )
-            AlertDialog.Builder(this)
-                .setTitle("Личный словарь")
-                .setView(input)
-                .setNegativeButton("Отмена", null)
-                .setPositiveButton("Добавить") { _, _ ->
-                    val word = input.text.toString().trim()
-                    if (word.isNotEmpty()) {
-                        val current = prefs.getStringSet("t9_personal_words", emptySet())?.toMutableSet() ?: mutableSetOf()
-                        current.add(word.lowercase())
-                        prefs.edit().putStringSet("t9_personal_words", current).apply()
-                    }
-                    showT9DictionarySettings()
-                }.create().also {
-                    styleGothicDialog(it)
-                    it.window?.setSoftInputMode(
-                        android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
-                            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-                    )
-                    it.setOnDismissListener {
-                        // Keep ADJUST_NOTHING after closing the dialog. Restoring RESIZE
-                        // here causes the activity background to be laid out again and jump.
-                        input.clearFocus()
-                    }
-                    it.show()
-                }
+        button("Добавить слово") { showT9WordEditor("") }
+        button("Мой словарь · ${personalT9Words().size} слов") { showT9WordList() }
+        settingsTile("Импорт слов", "TXT-файл, одно слово на строку") {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type = "text/plain"
+            }, REQUEST_IMPORT_T9_WORDS)
+        }
+        settingsTile("Экспорт слов", "Сохранить личный словарь в TXT") {
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type = "text/plain"
+                putExtra(Intent.EXTRA_TITLE, "GKeyboard-личный-словарь.txt")
+            }, REQUEST_EXPORT_T9_WORDS)
         }
         button("Очистить личный словарь") {
-            AlertDialog.Builder(this)
-                .setTitle("Очистить личный словарь?")
+            AlertDialog.Builder(this).setTitle("Очистить личный словарь?")
                 .setMessage("Все добавленные слова будут удалены.")
                 .setNegativeButton("Отмена", null)
-                .setPositiveButton("Очистить") {
-                    _, _ -> prefs.edit().remove("t9_personal_words").apply(); showT9DictionarySettings()
-                }.create().also { styleGothicDialog(it); it.show() }
+                .setPositiveButton("Очистить") { _, _ -> savePersonalT9Words(emptySet()); showT9DictionarySettings() }
+                .create().also { styleGothicDialog(it); it.show() }
         }
         button("← Назад") {
-            window.setSoftInputMode(
-                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
-                    android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-            )
+            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
             showKeyboardPage()
         }
+    }
+
+    private fun showT9WordEditor(existing: String) {
+        val input = EditText(this).apply {
+            hint = "Слово на русском или английском"; setText(existing)
+            setTextColor(silver); setHintTextColor(Color.LTGRAY); setSingleLine(true)
+        }
+        AlertDialog.Builder(this).setTitle(if (existing.isBlank()) "Добавить слово" else "Изменить слово")
+            .setView(input).setNegativeButton("Отмена", null)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val word = input.text.toString().trim().lowercase()
+                if (word.isNotEmpty() && word.all(Char::isLetter)) {
+                    val words = personalT9Words()
+                    if (existing.isNotBlank()) words.remove(existing)
+                    words.add(word); savePersonalT9Words(words)
+                }
+                showT9WordList()
+            }.create().also { styleGothicDialog(it); it.show() }
+    }
+
+    private fun showT9WordList() {
+        base("Личный словарь")
+        val words = personalT9Words().sorted()
+        if (words.isEmpty()) content.addView(TextView(this).apply {
+            text = "Словарь пока пуст."; setTextColor(silver); setPadding(8, 14, 8, 14)
+        }) else {
+            val scroll = ScrollView(this)
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            words.forEach { word ->
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                row.addView(TextView(this).apply { text = word; textSize = 17f; setTextColor(Color.WHITE) },
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(actionButton("Изменить") { showT9WordEditor(word) }, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(actionButton("Удалить") {
+                    val latest = personalT9Words(); latest.remove(word); savePersonalT9Words(latest); showT9WordList()
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                list.addView(row)
+            }
+            scroll.addView(list); content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        button("← Назад") { showT9DictionarySettings() }
     }
     private fun showSettingsPage() {
         base("Настройки")
@@ -390,6 +411,20 @@ class MainActivity : Activity() {
         val uri = data?.data ?: return
         try {
             when (requestCode) {
+                REQUEST_EXPORT_T9_WORDS -> {
+                    val words = personalT9Words().sorted().joinToString("\n")
+                    contentResolver.openOutputStream(uri)?.use { it.write((if (words.isEmpty()) "" else "$words\n").toByteArray(Charsets.UTF_8)) }
+                        ?: throw IllegalStateException("Не удалось сохранить файл")
+                    showT9DictionarySettings(); return
+                }
+                REQUEST_IMPORT_T9_WORDS -> {
+                    val raw = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: throw IllegalStateException("Не удалось прочитать файл")
+                    val imported = raw.lineSequence().map { it.trim().lowercase() }
+                        .filter { it.isNotBlank() && it.all(Char::isLetter) }.toSet()
+                    val merged = personalT9Words().apply { addAll(imported) }
+                    savePersonalT9Words(merged); showT9DictionarySettings(); return
+                }
                 REQUEST_EXPORT_SETTINGS -> {
                     val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).all
                     val json = JSONObject()
