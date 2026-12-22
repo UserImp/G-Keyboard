@@ -1153,7 +1153,6 @@ class GKeyboardService : InputMethodService() {
                 text = entry.text
                 textSize = 12f
                 maxLines = 1
-                singleLine = true
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER_VERTICAL
