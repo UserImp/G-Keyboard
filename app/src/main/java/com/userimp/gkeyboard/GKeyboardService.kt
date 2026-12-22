@@ -34,6 +34,7 @@ class GKeyboardService : InputMethodService() {
     private var activeSpecId = ""
     private var specReturnScreen = Screen.SPEC_ACTIVE
     private var reportContextActive = false
+    private var reportReturnScreen = Screen.REPORT_ACTIONS
     private var punishmentReturnScreen = Screen.PUNISHMENT_ID
     private var selectedPunishmentCategory = "Деморган"
     private var chatMode = ChatMode.OFF
@@ -106,7 +107,7 @@ class GKeyboardService : InputMethodService() {
         if (reportContextActive) {
             val reportBar = horizontal()
             reportBar.addView(actionTile("Вернуться к репорту", true) {
-                screen = Screen.REPORT_SPEC_CHOICES
+                screen = reportReturnScreen
                 refreshKeyboard()
             }, weightedParams(2f, 34))
             reportBar.addView(actionTile("Закончил") {
@@ -294,6 +295,7 @@ class GKeyboardService : InputMethodService() {
                     }
                     heading == "Ответ на репорт" -> {
                         reportContextActive = true
+                        reportReturnScreen = Screen.REPORT_ACTIONS
                         Screen.REPORT_ACTIONS
                     }
                     heading.startsWith("Быстрый ответ") -> Screen.QUICK_RESPONSE_TEMPLATES
@@ -398,7 +400,11 @@ class GKeyboardService : InputMethodService() {
             },
             "Указать ID нарушителя" to { suspectId = ""; screen = Screen.REPORT_SUSPECT_ID; refreshKeyboard() }
         ))
-        addBack(root, Screen.REPORT_ID)
+        addAction(root, "Вернуться к клавиатуре") {
+            reportReturnScreen = Screen.REPORT_ACTIONS
+            screen = Screen.KEYBOARD
+            refreshKeyboard()
+        }
     }
 
     private fun showReportSpecChoices(root: LinearLayout) {
