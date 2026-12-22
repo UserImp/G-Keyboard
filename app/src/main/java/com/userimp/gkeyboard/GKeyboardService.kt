@@ -1140,12 +1140,42 @@ class GKeyboardService : InputMethodService() {
         if (entries.isEmpty()) {
             list.addView(TextView(this).apply { text = if (showingPinnedClipboard) "Закреплённых записей пока нет." else "История пока пуста. Скопируйте текст."; textSize = 13f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; setPadding(dp(8), dp(12), dp(8), dp(12)) })
         } else entries.forEach { entry ->
-            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(7), dp(4), dp(7), dp(4)); background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(Color.rgb(39, 29, 51)); setStroke(dp(1), Color.rgb(83, 61, 108)) } }
-            card.addView(TextView(this).apply { text = entry.text; textSize = 12f; maxLines = 2; setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(3), dp(4), dp(3)); setOnClickListener { currentInputConnection?.commitText(entry.text, 1); clipboardScreenVisible = false; refreshKeyboard() } }, LinearLayout.LayoutParams(-1, -2))
-            val actions = horizontal()
-            actions.addView(actionTile(if (entry.pinned) "Открепить" else "Закрепить") { val latest = loadClipboardEntries(); val index = latest.indexOfFirst { it.text == entry.text }; if (index >= 0) latest[index] = latest[index].copy(pinned = !entry.pinned); saveClipboardEntries(latest); refreshKeyboard() }, LinearLayout.LayoutParams(0, dp(26), 1f))
-            actions.addView(actionTile("Удалить", danger = true) { showClipboardConfirmation("Удалить запись?", "Эта запись будет удалена из буфера обмена.", "Удалить") { saveClipboardEntries(loadClipboardEntries().filterNot { it.text == entry.text }); refreshKeyboard() } }, LinearLayout.LayoutParams(0, dp(26), 1f))
-            card.addView(actions)
+            val card = horizontal().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(5), dp(2), dp(3), dp(2))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(7).toFloat()
+                    setColor(Color.rgb(39, 29, 51))
+                    setStroke(dp(1), Color.rgb(83, 61, 108))
+                }
+            }
+            card.addView(TextView(this).apply {
+                text = entry.text
+                textSize = 12f
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(3), dp(2), dp(5), dp(2))
+                setOnClickListener {
+                    currentInputConnection?.commitText(entry.text, 1)
+                    clipboardScreenVisible = false
+                    refreshKeyboard()
+                }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            card.addView(actionTile(if (entry.pinned) "◆" else "◇") {
+                val latest = loadClipboardEntries()
+                val index = latest.indexOfFirst { it.text == entry.text }
+                if (index >= 0) latest[index] = latest[index].copy(pinned = !entry.pinned)
+                saveClipboardEntries(latest)
+                refreshKeyboard()
+            }, LinearLayout.LayoutParams(dp(34), dp(28)))
+            card.addView(actionTile("×", danger = true) {
+                showClipboardConfirmation("Удалить запись?", "Эта запись будет удалена из буфера обмена.", "Удалить") {
+                    saveClipboardEntries(loadClipboardEntries().filterNot { it.text == entry.text })
+                    refreshKeyboard()
+                }
+            }, LinearLayout.LayoutParams(dp(34), dp(28)))
             list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
         }
         scroll.addView(list)
