@@ -39,6 +39,7 @@ class GKeyboardService : InputMethodService() {
     private var chatMode = ChatMode.OFF
     private var idModeIndicator = false
     private var chatModePopup: PopupWindow? = null
+    private var modeIndicatorButton: Button? = null
     private val russianWords = listOf("привет", "приветствую", "добрый", "доброе", "доброго", "здравствуйте", "спасибо", "пожалуйста", "сейчас", "хорошо", "понял", "сделаю", "готово", "можно", "нужно", "будет", "если", "почему", "потому", "тогда", "время", "игрок", "жалоба", "нарушение", "наказание", "администратор", "проверка", "наблюдаю", "ожидайте", "минуту", "секунду", "вердикт", "отказано", "одобрено", "доказательства", "предоставьте", "уточните", "рассмотрено", "закрыто", "работает", "ошибка")
     private val englishWords = listOf("hello", "hi", "thanks", "thank", "please", "sorry", "yes", "no", "okay", "good", "morning", "evening", "night", "player", "admin", "report", "done", "wait", "check", "ready", "welcome", "understand")
     private val backspaceHandler = Handler(Looper.getMainLooper())
@@ -136,6 +137,7 @@ class GKeyboardService : InputMethodService() {
                 setStroke(dp(1), Color.rgb(215, 157, 48))
             }
         }
+        modeIndicatorButton = chatModeButton
         categories.addView(chatModeButton, weightedParams(0.48f, 34))
         root.addView(categories)
         characterButtons.clear()
@@ -447,8 +449,7 @@ class GKeyboardService : InputMethodService() {
             text = value
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setPadding(dp(2), dp(2), dp(2), dp(2))
+            setTextColor(Color.WHITE)            setPadding(dp(2), dp(2), dp(2), dp(2))
         }
         root.addView(heading, LinearLayout.LayoutParams(-1, dp(24)))
     }
@@ -798,6 +799,14 @@ class GKeyboardService : InputMethodService() {
         }
     }
 
+    private fun updateModeIndicator() {
+        modeIndicatorButton?.let { button ->
+            val label = if (idModeIndicator) "ID" else chatMode.name
+            button.text = label
+            button.contentDescription = "Режим чата: $label"
+        }
+    }
+
     private fun showChatModeMenu(anchor: View) {
         chatModePopup?.dismiss()
         val menu = LinearLayout(this).apply {
@@ -828,15 +837,16 @@ class GKeyboardService : InputMethodService() {
         }
         addMode("ID") {
             idModeIndicator = true
+            updateModeIndicator()
             currentInputConnection?.commitText("/id ", 1)
             english = true
             symbols = false
             shiftOnce = false
             refreshKeyboard()
         }
-        addMode("A") { idModeIndicator = false; chatMode = ChatMode.A; refreshKeyboard() }
-        addMode("N") { idModeIndicator = false; chatMode = ChatMode.N; refreshKeyboard() }
-        addMode("Off") { idModeIndicator = false; chatMode = ChatMode.OFF; refreshKeyboard() }
+        addMode("A") { idModeIndicator = false; chatMode = ChatMode.A; updateModeIndicator() }
+        addMode("N") { idModeIndicator = false; chatMode = ChatMode.N; updateModeIndicator() }
+        addMode("Off") { idModeIndicator = false; chatMode = ChatMode.OFF; updateModeIndicator() }
         val popup = PopupWindow(menu, dp(92), dp(4 * 38 + 12), true).apply {
             isOutsideTouchable = true
             elevation = dp(8).toFloat()
@@ -847,7 +857,7 @@ class GKeyboardService : InputMethodService() {
         chatModePopup = popup
         val location = IntArray(2)
         anchor.getLocationOnScreen(location)
-        popup.showAtLocation(anchor, Gravity.TOP or Gravity.LEFT, location[0] - dp(5), location[1] - dp(4 * 38 + 12))
+        popup.showAsDropDown(anchor, -dp(5), -popup.height - anchor.height)
     }
 
     private fun weightedParams(weight: Float, heightDp: Int = 34) =
