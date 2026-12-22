@@ -37,6 +37,7 @@ class GKeyboardService : InputMethodService() {
     private var punishmentReturnScreen = Screen.PUNISHMENT_ID
     private var selectedPunishmentCategory = "Деморган"
     private var chatMode = ChatMode.OFF
+    private var idModeIndicator = false
     private var chatModePopup: PopupWindow? = null
     private val russianWords = listOf("привет", "приветствую", "добрый", "доброе", "доброго", "здравствуйте", "спасибо", "пожалуйста", "сейчас", "хорошо", "понял", "сделаю", "готово", "можно", "нужно", "будет", "если", "почему", "потому", "тогда", "время", "игрок", "жалоба", "нарушение", "наказание", "администратор", "проверка", "наблюдаю", "ожидайте", "минуту", "секунду", "вердикт", "отказано", "одобрено", "доказательства", "предоставьте", "уточните", "рассмотрено", "закрыто", "работает", "ошибка")
     private val englishWords = listOf("hello", "hi", "thanks", "thank", "please", "sorry", "yes", "no", "okay", "good", "morning", "evening", "night", "player", "admin", "report", "done", "wait", "check", "ready", "welcome", "understand")
@@ -123,7 +124,9 @@ class GKeyboardService : InputMethodService() {
         categories.addView(actionTile("Спек", true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
         lateinit var chatModeButton: Button
         chatModeButton = keyButton("◈") { showChatModeMenu(chatModeButton) }.apply {
-            contentDescription = "Режим чата: ${chatMode.name}"
+            text = if (idModeIndicator) "ID" else chatMode.name
+            textSize = 13f
+            contentDescription = "Режим чата: ${if (idModeIndicator) "ID" else chatMode.name}"
             textSize = 22f
             setTextColor(Color.rgb(255, 211, 105))
             background = GradientDrawable().apply {
@@ -760,9 +763,17 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun pressEnter() {
-        applyChatModePrefix()
-        currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-        currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        val connection = currentInputConnection
+        val before = connection?.getTextBeforeCursor(4096, 0)?.toString().orEmpty()
+        val after = connection?.getTextAfterCursor(4096, 0)?.toString().orEmpty()
+        val isCommand = (before + after).trimStart().startsWith("/")
+        if (!isCommand) applyChatModePrefix()
+        connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        if (idModeIndicator && isCommand) {
+            idModeIndicator = false
+            refreshKeyboard()
+        }
     }
 
     private fun applyChatModePrefix() {
@@ -775,7 +786,9 @@ class GKeyboardService : InputMethodService() {
         val before = connection.getTextBeforeCursor(4096, 0)?.toString() ?: return
         val after = connection.getTextAfterCursor(4096, 0)?.toString() ?: ""
         val fullText = before + after
-        if (fullText.isBlank() || fullText.startsWith(prefix)) return
+        // Slash commands (including /ans, /sp, /id and custom admin commands)
+        // must never receive the selected chat-mode prefix.
+        if (fullText.isBlank() || fullText.trimStart().startsWith("/") || fullText.startsWith(prefix)) return
         connection.beginBatchEdit()
         try {
             connection.deleteSurroundingText(before.length, after.length)
@@ -814,15 +827,16 @@ class GKeyboardService : InputMethodService() {
             }, LinearLayout.LayoutParams(dp(82), dp(35)).apply { bottomMargin = dp(3) })
         }
         addMode("ID") {
+            idModeIndicator = true
             currentInputConnection?.commitText("/id ", 1)
             english = true
             symbols = false
             shiftOnce = false
             refreshKeyboard()
         }
-        addMode("A") { chatMode = ChatMode.A; refreshKeyboard() }
-        addMode("N") { chatMode = ChatMode.N; refreshKeyboard() }
-        addMode("Off") { chatMode = ChatMode.OFF; refreshKeyboard() }
+        addMode("A") { idModeIndicator = false; chatMode = ChatMode.A; refreshKeyboard() }
+        addMode("N") { idModeIndicator = false; chatMode = ChatMode.N; refreshKeyboard() }
+        addMode("Off") { idModeIndicator = false; chatMode = ChatMode.OFF; refreshKeyboard() }
         val popup = PopupWindow(menu, dp(92), dp(4 * 38 + 12), true).apply {
             isOutsideTouchable = true
             elevation = dp(8).toFloat()
