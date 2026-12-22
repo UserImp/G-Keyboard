@@ -1127,11 +1127,11 @@ class GKeyboardService : InputMethodService() {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(5), dp(3), dp(5), dp(3)); background = GradientDrawable().apply { cornerRadius = dp(11).toFloat(); setColor(Color.rgb(19, 13, 29)); setStroke(dp(1), Color.rgb(155, 91, 211)) } }
         val header = horizontal()
         header.addView(TextView(this).apply { text = "▤  Буфер обмена"; textSize = 15f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(Color.rgb(231, 218, 248)); gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, dp(32), 1f))
-        header.addView(actionTile("✕") { clipboardScreenVisible = false; refreshKeyboard() }, LinearLayout.LayoutParams(dp(42), dp(30)))
+        header.addView(actionTile("✕") { clipboardScreenVisible = false; keyboardRoot?.let { renderClipboardPanel(it) } }, LinearLayout.LayoutParams(dp(42), dp(30)))
         panel.addView(header)
         val tabs = horizontal()
-        tabs.addView(actionTile("История") { showingPinnedClipboard = false; refreshKeyboard() }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
-        tabs.addView(actionTile("Закреплённые") { showingPinnedClipboard = true; refreshKeyboard() }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
+        tabs.addView(actionTile("История") { showingPinnedClipboard = false; keyboardRoot?.let { renderClipboardPanel(it) } }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
+        tabs.addView(actionTile("Закреплённые") { showingPinnedClipboard = true; keyboardRoot?.let { renderClipboardPanel(it) } }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
         panel.addView(tabs)
         val all = loadClipboardEntries()
         val entries = if (showingPinnedClipboard) all.filter { it.pinned } else all.filterNot { it.pinned }
@@ -1160,7 +1160,7 @@ class GKeyboardService : InputMethodService() {
                 setOnClickListener {
                     currentInputConnection?.commitText(entry.text, 1)
                     clipboardScreenVisible = false
-                    refreshKeyboard()
+                    keyboardRoot?.let { renderClipboardPanel(it) }
                 }
             }, LinearLayout.LayoutParams(0, -2, 1f))
             card.addView(actionTile(if (entry.pinned) "◆" else "◇") {
@@ -1168,12 +1168,12 @@ class GKeyboardService : InputMethodService() {
                 val index = latest.indexOfFirst { it.text == entry.text }
                 if (index >= 0) latest[index] = latest[index].copy(pinned = !entry.pinned)
                 saveClipboardEntries(latest)
-                refreshKeyboard()
+                keyboardRoot?.let { renderClipboardPanel(it) }
             }, LinearLayout.LayoutParams(dp(34), dp(28)))
             card.addView(actionTile("×", danger = true) {
                 showClipboardConfirmation("Удалить запись?", "Эта запись будет удалена из буфера обмена.", "Удалить") {
                     saveClipboardEntries(loadClipboardEntries().filterNot { it.text == entry.text })
-                    refreshKeyboard()
+                    keyboardRoot?.let { renderClipboardPanel(it) }
                 }
             }, LinearLayout.LayoutParams(dp(34), dp(28)))
             list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
@@ -1181,8 +1181,8 @@ class GKeyboardService : InputMethodService() {
         scroll.addView(list)
         panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val footer = horizontal()
-        footer.addView(actionTile("Очистить историю", danger = true) { if (loadClipboardEntries().any { !it.pinned }) showClipboardConfirmation("Очистить историю?", "Все записи истории будут удалены. Закреплённые записи останутся.", "Очистить") { saveClipboardEntries(loadClipboardEntries().filter { it.pinned }); refreshKeyboard() } }, LinearLayout.LayoutParams(0, dp(30), 1f))
-        footer.addView(actionTile("Удалить всё", danger = true) { if (loadClipboardEntries().isNotEmpty()) showClipboardConfirmation("Удалить все записи?", "Будут удалены и история, и закреплённые записи.", "Удалить") { saveClipboardEntries(emptyList()); refreshKeyboard() } }, LinearLayout.LayoutParams(0, dp(30), 1f))
+        footer.addView(actionTile("Очистить историю", danger = true) { if (loadClipboardEntries().any { !it.pinned }) showClipboardConfirmation("Очистить историю?", "Все записи истории будут удалены. Закреплённые записи останутся.", "Очистить") { saveClipboardEntries(loadClipboardEntries().filter { it.pinned }); keyboardRoot?.let { renderClipboardPanel(it) } } }, LinearLayout.LayoutParams(0, dp(30), 1f))
+        footer.addView(actionTile("Удалить всё", danger = true) { if (loadClipboardEntries().isNotEmpty()) showClipboardConfirmation("Удалить все записи?", "Будут удалены и история, и закреплённые записи.", "Удалить") { saveClipboardEntries(emptyList()); keyboardRoot?.let { renderClipboardPanel(it) } } }, LinearLayout.LayoutParams(0, dp(30), 1f))
         panel.addView(footer)
         root.addView(panel, LinearLayout.LayoutParams(-1, dp(200)))
     }
