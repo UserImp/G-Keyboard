@@ -538,7 +538,7 @@ class GKeyboardService : InputMethodService() {
         })
     }
     private fun addAction(root: LinearLayout, label: String, azure: Boolean = false, action: () -> Unit) {
-        root.addView(actionTile(label, azure, action), LinearLayout.LayoutParams(-1, dp(34)).apply {
+        root.addView(actionTile(label, azure, false, action), LinearLayout.LayoutParams(-1, dp(34)).apply {
             setMargins(dp(2), dp(2), dp(2), dp(2))
         })
     }
