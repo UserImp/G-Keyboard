@@ -261,7 +261,7 @@ class GKeyboardService : InputMethodService() {
                 setStroke(dp(1), Color.rgb(104, 78, 132))
             }
         }
-        root.addView(value, LinearLayout.LayoutParams(-1, dp(40)).apply {
+        panel.addView(value, LinearLayout.LayoutParams(-1, dp(40)).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
 
@@ -273,7 +273,7 @@ class GKeyboardService : InputMethodService() {
                     refreshKeyboard()
                 }, weightedParams(1f, 36))
             }
-            root.addView(row)
+            panel.addView(row)
         }
 
         val actions = horizontal()
@@ -305,7 +305,11 @@ class GKeyboardService : InputMethodService() {
                 refreshKeyboard()
             }
         }, weightedParams(1.35f, 36))
-        root.addView(actions)
+        panel.addView(actions)
+        root.addView(panel, LinearLayout.LayoutParams(
+            (resources.displayMetrics.widthPixels * 0.62f).toInt(),
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { gravity = Gravity.CENTER })
     }
 
     private fun addSpecAdminBar(root: LinearLayout) {
