@@ -1053,7 +1053,13 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showClipboardPopup() {
-        clipboardPopup?.dismiss()
+        val current = clipboardPopup
+        if (current?.isShowing == true) {
+            current.dismiss()
+            clipboardPopup = null
+            return
+        }
+        clipboardPopup = null
         showingPinnedClipboard = false
         renderClipboardPopup()
     }
@@ -1193,6 +1199,14 @@ class GKeyboardService : InputMethodService() {
             isOutsideTouchable = true
             elevation = dp(10).toFloat()
             setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
+            setTouchInterceptor { _, event ->
+                if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                    dismiss()
+                    true
+                } else {
+                    false
+                }
+            }
         }
         clipboardPopup = popup
         popup.showAtLocation(keyboardRoot, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, dp(250))
