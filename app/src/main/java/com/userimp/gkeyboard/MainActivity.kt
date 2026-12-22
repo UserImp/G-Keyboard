@@ -252,7 +252,6 @@ class MainActivity : Activity() {
         toggle("t9_autocorrect", "Автозамена", true)
         toggle("t9_autospace", "Автопробел", false)
         button("Языки и словарь") { showT9DictionarySettings() }
-        button("← Назад") { showSettingsPage() }
     }
 
     private fun personalT9Words(): MutableSet<String> =
@@ -278,12 +277,12 @@ class MainActivity : Activity() {
         }
         button("Добавить слово") { showT9WordEditor("") }
         button("Мой словарь · ${personalT9Words().size} слов") { showT9WordList() }
-        settingsTile("Импорт слов", "TXT-файл, одно слово на строку") {
+        settingsTile("Импорт слов", "TXT-файл, одно слово на строку", centerText = true) {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE); type = "text/plain"
             }, REQUEST_IMPORT_T9_WORDS)
         }
-        settingsTile("Экспорт слов", "Сохранить личный словарь в TXT") {
+        settingsTile("Экспорт слов", "Сохранить личный словарь в TXT", centerText = true) {
             startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE); type = "text/plain"
                 putExtra(Intent.EXTRA_TITLE, "GKeyboard-личный-словарь.txt")
@@ -373,10 +372,10 @@ class MainActivity : Activity() {
         button("← Назад") { showSettingsPage() }
     }
 
-    private fun settingsTile(title: String, description: String, action: () -> Unit) {
+    private fun settingsTile(title: String, description: String, centerText: Boolean = false, action: () -> Unit) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = if (centerText) Gravity.CENTER else Gravity.CENTER_VERTICAL
             isClickable = true
             isFocusable = true
             setPadding(18, 14, 18, 14)
@@ -389,12 +388,14 @@ class MainActivity : Activity() {
             addView(TextView(this@MainActivity).apply {
                 text = title
                 textSize = 18f
+                gravity = if (centerText) Gravity.CENTER else Gravity.START
                 typeface = Typeface.create("serif", Typeface.BOLD)
                 setTextColor(silver)
             })
             addView(TextView(this@MainActivity).apply {
                 text = description
                 textSize = 13f
+                gravity = if (centerText) Gravity.CENTER else Gravity.START
                 setTextColor(Color.rgb(205, 190, 225))
                 setPadding(0, 4, 0, 0)
             })
@@ -509,7 +510,6 @@ class MainActivity : Activity() {
         base("Наказания и ответы")
         button("Список наказаний") { showPunishmentCategories() }
         button("Ответы") { showQuickResponseMenu() }
-        button("← Назад") { showHome() }
     }
     private fun showPunishmentCategories() {
         base("Наказания")
