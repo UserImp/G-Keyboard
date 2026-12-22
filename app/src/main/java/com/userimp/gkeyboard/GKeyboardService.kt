@@ -1053,7 +1053,11 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showClipboardPopup() {
-        clipboardPopup?.dismiss()
+        if (clipboardPopup?.isShowing == true) {
+            clipboardPopup?.dismiss()
+            clipboardPopup = null
+            return
+        }
         showingPinnedClipboard = false
         renderClipboardPopup()
     }
@@ -1114,8 +1118,6 @@ class GKeyboardService : InputMethodService() {
             setTextColor(Color.rgb(231, 218, 248))
             gravity = Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(0, dp(38), 1f))
-        header.addView(actionTile("✕") { clipboardPopup?.dismiss(); clipboardPopup = null },
-            LinearLayout.LayoutParams(dp(42), dp(34)))
         panel.addView(header)
 
         val tabs = horizontal()
