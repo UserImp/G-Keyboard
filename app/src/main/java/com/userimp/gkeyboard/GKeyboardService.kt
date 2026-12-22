@@ -1116,7 +1116,10 @@ class GKeyboardService : InputMethodService() {
             onConfirm()
         }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(5) })
         panel.addView(buttons)
-        val popup = PopupWindow(panel, (resources.displayMetrics.widthPixels - dp(40)).coerceAtLeast(dp(240)), -2, true).apply {
+        val popup = PopupWindow(panel, (resources.displayMetrics.widthPixels - dp(40)).coerceAtLeast(dp(240)), -2, false).apply {
+            // Keep the IME window focused; a focusable confirmation popup makes Android
+            // briefly hide and recreate the keyboard when the popup is dismissed.
+            isFocusable = false
             isOutsideTouchable = true
             elevation = dp(12).toFloat()
             setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
