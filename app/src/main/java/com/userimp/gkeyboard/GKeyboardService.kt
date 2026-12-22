@@ -1103,6 +1103,10 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun renderClipboardPopup() {
+        // Tab changes rebuild the popup; dismiss the previous window first so it cannot remain underneath.
+        clipboardPopup?.dismiss()
+        clipboardPopup = null
+
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(9), dp(8), dp(9), dp(8))
