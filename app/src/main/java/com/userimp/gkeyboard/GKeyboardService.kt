@@ -1197,7 +1197,7 @@ class GKeyboardService : InputMethodService() {
         panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val footer = horizontal()
         footer.addView(actionTile("Очистить историю", danger = true) { if (loadClipboardEntries().any { !it.pinned }) showClipboardConfirmation("Очистить историю?", "Все записи истории будут удалены. Закреплённые записи останутся.", "Очистить") { saveClipboardEntries(loadClipboardEntries().filter { it.pinned }); keyboardRoot?.let { renderClipboardPanel(it) } } }, LinearLayout.LayoutParams(0, dp(30), 1f))
-        footer.addView(actionTile("Удалить всё", danger = true) { if (loadClipboardEntries().isNotEmpty()) showClipboardConfirmation("Удалить все записи?", "Будут удалены и история, и закреплённые записи.", "Удалить") { saveClipboardEntries(emptyList()); keyboardRoot?.let { renderClipboardPanel(it) } } }, LinearLayout.LayoutParams(0, dp(30), 1f))
+        footer.addView(actionTile("Удалить всё", danger = true) { if (loadClipboardEntries().isNotEmpty()) { showClipboardConfirmation("Удалить все записи?", "Будут удалены и история, и закреплённые записи.", "Удалить") { saveClipboardEntries(emptyList()); keyboardRoot?.let { renderClipboardPanel(it) } } } else { android.widget.Toast.makeText(this, "Буфер уже пуст", android.widget.Toast.LENGTH_SHORT).show() } }, LinearLayout.LayoutParams(0, dp(30), 1f))
         panel.addView(footer)
         if (panel.parent == null) root.addView(panel, LinearLayout.LayoutParams(-1, dp(200)))
     }
