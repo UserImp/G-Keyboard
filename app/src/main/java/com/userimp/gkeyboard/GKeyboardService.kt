@@ -277,7 +277,7 @@ class GKeyboardService : InputMethodService() {
         }
 
         val actions = horizontal()
-        actions.addView(actionTile("⌫") {
+        actions.addView(actionTile("⌫", danger = true) {
             if (enteredId().isNotEmpty()) updateEnteredId(enteredId().dropLast(1))
             refreshKeyboard()
         }, weightedParams(1f, 36))
@@ -562,19 +562,19 @@ class GKeyboardService : InputMethodService() {
     }
 
     // Compact dark-purple tiles with a subtle violet shell, matching the G Keyboard theme.
-    private fun actionTile(label: String, azure: Boolean = false, action: () -> Unit): Button =
+    private fun actionTile(label: String, azure: Boolean = false, danger: Boolean = false, action: () -> Unit): Button =
         Button(this).apply {
             text = label
             textSize = 11f
             isAllCaps = false
             minHeight = 0
             minimumHeight = 0
-            setTextColor(if (azure) Color.rgb(220, 248, 255) else Color.rgb(239, 232, 255))
+            setTextColor(when { azure -> Color.rgb(220, 248, 255); danger -> Color.rgb(255, 224, 241); else -> Color.rgb(239, 232, 255) })
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(9).toFloat()
-                setColor(if (azure) Color.rgb(27, 65, 82) else Color.rgb(48, 37, 62))
-                setStroke(dp(1), if (azure) Color.rgb(76, 190, 224) else Color.rgb(139, 92, 190))
+                setColor(when { azure -> Color.rgb(27, 65, 82); danger -> Color.rgb(67, 20, 45); else -> Color.rgb(48, 37, 62) })
+                setStroke(dp(1), when { azure -> Color.rgb(76, 190, 224); danger -> Color.rgb(207, 35, 117); else -> Color.rgb(139, 92, 190) })
             }
             elevation = dp(1).toFloat()
             setPadding(dp(4), 0, dp(4), 0)
