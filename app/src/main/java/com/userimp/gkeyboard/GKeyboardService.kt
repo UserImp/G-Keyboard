@@ -1053,11 +1053,7 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showClipboardPopup() {
-        if (clipboardPopup?.isShowing == true) {
-            clipboardPopup?.dismiss()
-            clipboardPopup = null
-            return
-        }
+        clipboardPopup?.dismiss()
         showingPinnedClipboard = false
         renderClipboardPopup()
     }
@@ -1149,11 +1145,14 @@ class GKeyboardService : InputMethodService() {
             line.addView(TextView(this).apply {
                 text = entry.text; textSize = 13f; maxLines = 3
                 setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            line.addView(actionTile("Вставить", true) {
-                currentInputConnection?.commitText(entry.text, 1)
-                clipboardPopup?.dismiss(); clipboardPopup = null
-            }, LinearLayout.LayoutParams(dp(76), dp(32)))
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(4), dp(6), dp(8), dp(6))
+                setOnClickListener {
+                    currentInputConnection?.commitText(entry.text, 1)
+                    clipboardPopup?.dismiss(); clipboardPopup = null
+                }
+            }, LinearLayout.LayoutParams(-1, -2))
             card.addView(line)
             val actions = horizontal()
             actions.addView(actionTile(if (entry.pinned) "Открепить" else "Закрепить") {
