@@ -1118,138 +1118,43 @@ class GKeyboardService : InputMethodService() {
         popup.showAtLocation(keyboardRoot, Gravity.CENTER, 0, 0)
     }
 
-    private fun renderClipboardPopup() {
-        // Keep the same PopupWindow while changing tabs to avoid a visible close/reopen flicker.
-        val existingPopup = clipboardPopup?.takeIf { it.isShowing }
-
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(9), dp(8), dp(9), dp(8))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
-                setColor(Color.rgb(19, 13, 29))
-                setStroke(dp(1), Color.rgb(155, 91, 211))
-            }
-        }
+    private fun renderClipboardPanel(root: LinearLayout) {
+        root.removeAllViews()
+        root.orientation = LinearLayout.VERTICAL
+        root.setPadding(dp(7), dp(7), dp(7), dp(7))
+        root.gravity = Gravity.NO_GRAVITY
+        root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))).apply { setStroke(dp(1), Color.rgb(75, 54, 98)); cornerRadius = dp(14).toFloat() }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(5), dp(3), dp(5), dp(3)); background = GradientDrawable().apply { cornerRadius = dp(11).toFloat(); setColor(Color.rgb(19, 13, 29)); setStroke(dp(1), Color.rgb(155, 91, 211)) } }
         val header = horizontal()
-        header.addView(TextView(this).apply {
-            text = "▤  Буфер обмена"
-            textSize = 16f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(Color.rgb(231, 218, 248))
-            gravity = Gravity.CENTER_VERTICAL
-        }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        header.addView(TextView(this).apply { text = "▤  Буфер обмена"; textSize = 15f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(Color.rgb(231, 218, 248)); gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, dp(32), 1f))
+        header.addView(actionTile("✕") { clipboardScreenVisible = false; refreshKeyboard() }, LinearLayout.LayoutParams(dp(42), dp(30)))
         panel.addView(header)
-
         val tabs = horizontal()
-        tabs.addView(actionTile("История") { showingPinnedClipboard = false; renderClipboardPopup() },
-            LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
-        tabs.addView(actionTile("Закреплённые") { showingPinnedClipboard = true; renderClipboardPopup() },
-            LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
+        tabs.addView(actionTile("История") { showingPinnedClipboard = false; refreshKeyboard() }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
+        tabs.addView(actionTile("Закреплённые") { showingPinnedClipboard = true; refreshKeyboard() }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(3)) })
         panel.addView(tabs)
-
         val all = loadClipboardEntries()
         val entries = if (showingPinnedClipboard) all.filter { it.pinned } else all.filterNot { it.pinned }
         val scroll = android.widget.ScrollView(this)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         if (entries.isEmpty()) {
-            list.addView(TextView(this).apply {
-                text = if (showingPinnedClipboard) "Закреплённых записей пока нет." else "История пока пуста. Скопируйте текст."
-                textSize = 13f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; setPadding(dp(8), dp(20), dp(8), dp(20))
-            })
+            list.addView(TextView(this).apply { text = if (showingPinnedClipboard) "Закреплённых записей пока нет." else "История пока пуста. Скопируйте текст."; textSize = 13f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; setPadding(dp(8), dp(12), dp(8), dp(12)) })
         } else entries.forEach { entry ->
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(9), dp(7), dp(7), dp(7))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(9).toFloat(); setColor(Color.rgb(39, 29, 51))
-                    setStroke(dp(1), Color.rgb(83, 61, 108))
-                }
-            }
-            val line = horizontal()
-            line.addView(TextView(this).apply {
-                text = entry.text; textSize = 13f; maxLines = 3
-                setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL
-                isClickable = true
-                isFocusable = true
-                setPadding(dp(4), dp(6), dp(8), dp(6))
-                setOnClickListener {
-                    currentInputConnection?.commitText(entry.text, 1)
-                    clipboardPopup?.dismiss(); clipboardPopup = null
-                }
-            }, LinearLayout.LayoutParams(-1, -2))
-            card.addView(line)
+            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(7), dp(4), dp(7), dp(4)); background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(Color.rgb(39, 29, 51)); setStroke(dp(1), Color.rgb(83, 61, 108)) } }
+            card.addView(TextView(this).apply { text = entry.text; textSize = 12f; maxLines = 2; setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(3), dp(4), dp(3)); setOnClickListener { currentInputConnection?.commitText(entry.text, 1); clipboardScreenVisible = false; refreshKeyboard() } }, LinearLayout.LayoutParams(-1, -2))
             val actions = horizontal()
-            actions.addView(actionTile(if (entry.pinned) "Открепить" else "Закрепить") {
-                val latest = loadClipboardEntries()
-                val index = latest.indexOfFirst { it.text == entry.text }
-                if (index >= 0) latest[index] = latest[index].copy(pinned = !entry.pinned)
-                saveClipboardEntries(latest); renderClipboardPopup()
-            }, LinearLayout.LayoutParams(0, dp(29), 1f))
-            actions.addView(actionTile("Удалить", danger = true) {
-                showClipboardConfirmation("Удалить запись?", "Эта запись будет удалена из буфера обмена.", "Удалить") {
-                    saveClipboardEntries(loadClipboardEntries().filterNot { it.text == entry.text })
-                    renderClipboardPopup()
-                }
-            }, LinearLayout.LayoutParams(0, dp(29), 1f))
+            actions.addView(actionTile(if (entry.pinned) "Открепить" else "Закрепить") { val latest = loadClipboardEntries(); val index = latest.indexOfFirst { it.text == entry.text }; if (index >= 0) latest[index] = latest[index].copy(pinned = !entry.pinned); saveClipboardEntries(latest); refreshKeyboard() }, LinearLayout.LayoutParams(0, dp(26), 1f))
+            actions.addView(actionTile("Удалить", danger = true) { showClipboardConfirmation("Удалить запись?", "Эта запись будет удалена из буфера обмена.", "Удалить") { saveClipboardEntries(loadClipboardEntries().filterNot { it.text == entry.text }); refreshKeyboard() } }, LinearLayout.LayoutParams(0, dp(26), 1f))
             card.addView(actions)
-            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
         }
         scroll.addView(list)
         panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val footer = horizontal()
-        footer.addView(actionTile("Очистить историю", danger = true) {
-            val history = loadClipboardEntries().filterNot { it.pinned }
-            if (history.isNotEmpty()) showClipboardConfirmation("Очистить историю?", "Все записи истории будут удалены. Закреплённые записи останутся.", "Очистить") {
-                saveClipboardEntries(loadClipboardEntries().filter { it.pinned })
-                renderClipboardPopup()
-            }
-        }, LinearLayout.LayoutParams(0, dp(36), 1f))
-        footer.addView(actionTile("Удалить всё", danger = true) {
-            if (loadClipboardEntries().isNotEmpty()) showClipboardConfirmation("Удалить все записи?", "Будут удалены и история, и закреплённые записи.", "Удалить") {
-                saveClipboardEntries(emptyList()); renderClipboardPopup()
-            }
-        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        footer.addView(actionTile("Очистить историю", danger = true) { if (loadClipboardEntries().any { !it.pinned }) showClipboardConfirmation("Очистить историю?", "Все записи истории будут удалены. Закреплённые записи останутся.", "Очистить") { saveClipboardEntries(loadClipboardEntries().filter { it.pinned }); refreshKeyboard() } }, LinearLayout.LayoutParams(0, dp(30), 1f))
+        footer.addView(actionTile("Удалить всё", danger = true) { if (loadClipboardEntries().isNotEmpty()) showClipboardConfirmation("Удалить все записи?", "Будут удалены и история, и закреплённые записи.", "Удалить") { saveClipboardEntries(emptyList()); refreshKeyboard() } }, LinearLayout.LayoutParams(0, dp(30), 1f))
         panel.addView(footer)
-
-        val width = (resources.displayMetrics.widthPixels - dp(12)).coerceAtLeast(dp(240))
-        val height = (resources.displayMetrics.heightPixels * 0.48f).toInt().coerceAtLeast(dp(220))
-        if (existingPopup != null) {
-            // Keep the PopupWindow's original content root attached; replace only its children.
-            // Setting contentView while a PopupWindow is showing does not reliably refresh its visible decor.
-            val root = existingPopup.contentView as? LinearLayout
-            if (root != null) {
-                root.removeAllViews()
-                while (panel.childCount > 0) {
-                    val child = panel.getChildAt(0)
-                    panel.removeViewAt(0)
-                    root.addView(child)
-                }
-                existingPopup.update(width, height)
-            } else {
-                existingPopup.dismiss()
-                clipboardPopup = null
-                renderClipboardPopup()
-            }
-        } else {
-            // A non-focusable popup stays inside the IME window lifecycle and avoids
-            // restarting/finishing the input view when the clipboard is opened.
-            val popup = PopupWindow(panel, width, height, false).apply {
-                isOutsideTouchable = true
-                elevation = dp(10).toFloat()
-                setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
-                setTouchInterceptor { _, event ->
-                    if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                        dismiss()
-                        true
-                    } else {
-                        false
-                    }
-                }
-            }
-            clipboardPopup = popup
-            popup.showAtLocation(keyboardRoot, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, dp(250))
-        }
+        root.addView(panel, LinearLayout.LayoutParams(-1, 0, 1f))
     }
 
     private fun weightedParams(weight: Float, heightDp: Int = 34) =
