@@ -197,7 +197,7 @@ class GKeyboardService : InputMethodService() {
     private fun showAdmin(root: LinearLayout, back: Screen) {
         addHeading(root, "Админ")
         addActionGrid(root, listOf(
-            "Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = true; screen = Screen.REPORT_ID; refreshKeyboard() },
+            "Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = false; screen = Screen.REPORT_ID; refreshKeyboard() },
             "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() }
         ))
         if (back == Screen.KEYBOARD) {
@@ -292,7 +292,10 @@ class GKeyboardService : InputMethodService() {
                         sendCommand("/ans $playerId Доброго времени суток. Вы указали игрока с ID: $suspectId. Наблюдаю.")
                         Screen.REPORT_SPEC_CHOICES
                     }
-                    heading == "Ответ на репорт" -> Screen.REPORT_ACTIONS
+                    heading == "Ответ на репорт" -> {
+                        reportContextActive = true
+                        Screen.REPORT_ACTIONS
+                    }
                     heading.startsWith("Быстрый ответ") -> Screen.QUICK_RESPONSE_TEMPLATES
                     heading.startsWith("Спек") -> {
                         activeSpecId = playerId
