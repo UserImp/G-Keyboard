@@ -41,8 +41,41 @@ class GKeyboardService : InputMethodService() {
     private var idModeIndicator = false
     private var chatModePopup: PopupWindow? = null
     private var modeIndicatorButton: Button? = null
-    private val russianWords = listOf("привет", "приветствую", "добрый", "доброе", "доброго", "здравствуйте", "спасибо", "пожалуйста", "сейчас", "хорошо", "понял", "сделаю", "готово", "можно", "нужно", "будет", "если", "почему", "потому", "тогда", "время", "игрок", "жалоба", "нарушение", "наказание", "администратор", "проверка", "наблюдаю", "ожидайте", "минуту", "секунду", "вердикт", "отказано", "одобрено", "доказательства", "предоставьте", "уточните", "рассмотрено", "закрыто", "работает", "ошибка")
-    private val englishWords = listOf("hello", "hi", "thanks", "thank", "please", "sorry", "yes", "no", "okay", "good", "morning", "evening", "night", "player", "admin", "report", "done", "wait", "check", "ready", "welcome", "understand")
+    private val russianWords = """
+        привет приветствую добрый доброе доброго здравствуйте спасибо пожалуйста сейчас хорошо
+        понял сделаю готово можно нужно будет если почему потому тогда время игрок жалоба нарушение
+        наказание администратор проверка наблюдаю ожидайте минуту секунду вердикт отказано одобрено
+        доказательства предоставьте уточните рассмотрено закрыто работает ошибка аккуратно активно
+        администрация админы адрес автомобиль автоматически абсолютно анализ апелляция архив баг баланс
+        бан бесплатно быстрый будьте важно ваш ваша ваше ваши верно вернуться вечер вместе внимание
+        вопрос возможно войти выйти всё всегда временно восстановить встреча выбор вывод гарантия готов
+        господи государственный доказательство добавить дополнительно доступ доверие жалобы жалобщик завтра
+        здесь изменить информация исправить исправление история каждый календарь качество клавиатура
+        команда комментарий конечно контроль корректно красиво личный лучше максимум мороз Москва набрать
+        написать необходимо нельзя новый номер нормально обновить обновление одобрено ожидание ожидайте
+        окончательно описание ответ ответы отправитель отправить оставить отлично открыть отказ очередь
+        полностью повторно подтвердить подтверждение понятно правильно предоставить проверить проверка
+        проблема продолжить просмотр прошу работает работа результат русский сегодня согласен сообщение
+        сообщить состояние спокойно срок сроки сразу старший статус стараюсь сейчас сделать сделано следить
+        следующий случай список тогда только точно требование требуется уточнить хорошо хранитель через
+        частично человек число чтобы шаг это
+    """.split(Regex("\\s+")).filter { it.isNotBlank() }
+    private val englishWords = """
+        hello hi thanks thank please sorry yes no okay good morning evening night player admin report done
+        wait check ready welcome understand about above accept account action active actually administrator
+        after again against all allow already also always answer any app application around ask available back
+        because before begin better between build button can change choose clear click close code command
+        complete confirm connect continue correct current date day default delete detail different download
+        edit end error every example file find first fix follow form from function game get give go great had
+        has have help here hold how import input install into item keyboard know language last later launch
+        leave let like list load local long look made make manage many may message more most move much name
+        need new next now number off on one online only open order other page pass people personal phone press
+        preview problem process profile provide quick read receive remove reply request reset restart result
+        return save screen search see select send service settings should show sign simple start status stop
+        success support switch system take tell test text than that their them then there these they thing
+        think this time today together tool try turn type under update upload use user using version want was
+        way we welcome well what when where which who why will with without word work working write your
+    """.split(Regex("\\s+")).filter { it.isNotBlank() }
     private val backspaceHandler = Handler(Looper.getMainLooper())
     private var backspaceRunnable: Runnable? = null
 
@@ -612,26 +645,47 @@ class GKeyboardService : InputMethodService() {
         return before.takeLastWhile { it.isLetter() }
     }
 
+    @Volatile private var personalWordsCache: Set<String> = emptySet()
+    @Volatile private var russianIndex: List<String> = russianWords
+    @Volatile private var englishIndex: List<String> = englishWords
+    private val t9Prefs by lazy { getSharedPreferences("gkeyboard_settings", MODE_PRIVATE) }
+    private val t9Listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "t9_personal_words") reloadT9Cache()
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        t9Prefs.registerOnSharedPreferenceChangeListener(t9Listener)
+        reloadT9Cache()
+    }
+
+    override fun onDestroy() {
+        t9Prefs.unregisterOnSharedPreferenceChangeListener(t9Listener)
+        super.onDestroy()
+    }
+
+    private fun reloadT9Cache() {
+        personalWordsCache = t9Prefs.getStringSet("t9_personal_words", emptySet()).orEmpty()
+            .map { it.trim().lowercase() }
+            .filter { it.isNotBlank() && it.all(Char::isLetter) }.toSet()
+        russianIndex = (russianWords + personalWordsCache.filter { it.any { ch -> ch in 'а'..'я' || ch == 'ё' } }).distinct()
+        englishIndex = (englishWords + personalWordsCache.filter { it.all { ch -> ch in 'a'..'z' } }).distinct()
+    }
+
     private fun suggestionsFor(prefix: String): List<String> {
         if (prefix.length < 2 || !prefix.all { it.isLetter() }) return emptyList()
-        val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
-        val base = if (english) englishWords else russianWords
-        val personal = prefs.getStringSet("t9_personal_words", emptySet()).orEmpty()
-        val candidates = (base + personal).distinct()
-        return candidates.asSequence()
-            .map { word ->
-                val distance = if (word.startsWith(prefix, ignoreCase = true)) 0
-                    else editDistance(prefix.lowercase(), word.lowercase())
-                word to distance
-            }
-            .filter { (word, distance) ->
-                word.startsWith(prefix, ignoreCase = true) ||
-                    (prefix.length >= 4 && distance <= 1 && kotlin.math.abs(word.length - prefix.length) <= 1)
-            }
-            .sortedWith(compareBy<Pair<String, Int>> { it.second }.thenBy { it.first.length })
-            .map { it.first }
-            .take(3)
-            .toList()
+        val normalized = prefix.lowercase()
+        val candidates = if (english) englishIndex else russianIndex
+        return candidates.asSequence().map { word ->
+            val distance = if (word.startsWith(normalized)) 0
+                else if (normalized.length >= 4 && kotlin.math.abs(word.length - normalized.length) <= 1)
+                    editDistance(normalized, word.lowercase()) else 2
+            word to distance
+        }.filter { (word, distance) ->
+            word.startsWith(normalized) ||
+                (normalized.length >= 4 && distance == 1 && kotlin.math.abs(word.length - normalized.length) <= 1)
+        }.sortedWith(compareBy<Pair<String, Int>> { it.second }.thenBy { it.first.length })
+            .map { it.first }.take(3).toList()
     }
 
     private fun editDistance(a: String, b: String): Int {
