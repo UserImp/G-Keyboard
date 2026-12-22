@@ -15,6 +15,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.PopupWindow
 
 /** G Keyboard with base typing and the first agreed admin workflows. */
 class GKeyboardService : InputMethodService() {
@@ -35,10 +36,14 @@ class GKeyboardService : InputMethodService() {
     private var reportContextActive = false
     private var punishmentReturnScreen = Screen.PUNISHMENT_ID
     private var selectedPunishmentCategory = "Деморган"
+    private var chatMode = ChatMode.OFF
+    private var chatModePopup: PopupWindow? = null
     private val russianWords = listOf("привет", "приветствую", "добрый", "доброе", "доброго", "здравствуйте", "спасибо", "пожалуйста", "сейчас", "хорошо", "понял", "сделаю", "готово", "можно", "нужно", "будет", "если", "почему", "потому", "тогда", "время", "игрок", "жалоба", "нарушение", "наказание", "администратор", "проверка", "наблюдаю", "ожидайте", "минуту", "секунду", "вердикт", "отказано", "одобрено", "доказательства", "предоставьте", "уточните", "рассмотрено", "закрыто", "работает", "ошибка")
     private val englishWords = listOf("hello", "hi", "thanks", "thank", "please", "sorry", "yes", "no", "okay", "good", "morning", "evening", "night", "player", "admin", "report", "done", "wait", "check", "ready", "welcome", "understand")
     private val backspaceHandler = Handler(Looper.getMainLooper())
     private var backspaceRunnable: Runnable? = null
+
+    private enum class ChatMode { OFF, A, N }
 
     private enum class Screen {
         KEYBOARD, ADMIN, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
@@ -116,21 +121,18 @@ class GKeyboardService : InputMethodService() {
         }
         categories.addView(actionTile("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(actionTile("Спек", true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
-        categories.addView(actionTile("ID") {
-            currentInputConnection?.commitText("/id ", 1)
-            english = true
-            symbols = false
-            shiftOnce = false
-            refreshKeyboard()
-        }.apply {
-            setTextColor(Color.rgb(255, 238, 174))
+        val chatModeButton = keyButton("◈") { showChatModeMenu(it) }.apply {
+            contentDescription = "Режим чата: ${chatMode.name}"
+            textSize = 22f
+            setTextColor(Color.rgb(255, 211, 105))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(9).toFloat()
-                setColor(Color.rgb(75, 51, 17))
-                setStroke(dp(1), Color.rgb(235, 174, 48))
+                setColor(Color.rgb(55, 39, 18))
+                setStroke(dp(1), Color.rgb(215, 157, 48))
             }
-        }, weightedParams(0.62f, 34))
+        }
+        categories.addView(chatModeButton, weightedParams(0.48f, 34))
         root.addView(categories)
         characterButtons.clear()
         suggestionsRow = null
@@ -757,8 +759,80 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun pressEnter() {
+        applyChatModePrefix()
         currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
         currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+    }
+
+    private fun applyChatModePrefix() {
+        val prefix = when (chatMode) {
+            ChatMode.OFF -> return
+            ChatMode.A -> "/a "
+            ChatMode.N -> "/n [Admin]: "
+        }
+        val connection = currentInputConnection ?: return
+        val before = connection.getTextBeforeCursor(4096, 0)?.toString() ?: return
+        val after = connection.getTextAfterCursor(4096, 0)?.toString() ?: ""
+        val fullText = before + after
+        if (fullText.isBlank() || fullText.startsWith(prefix)) return
+        connection.beginBatchEdit()
+        try {
+            connection.deleteSurroundingText(before.length, after.length)
+            connection.commitText(prefix + fullText, 1)
+        } finally {
+            connection.endBatchEdit()
+        }
+    }
+
+    private fun showChatModeMenu(anchor: View) {
+        chatModePopup?.dismiss()
+        val menu = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(11).toFloat()
+                setColor(Color.rgb(35, 29, 43))
+                setStroke(dp(1), Color.rgb(194, 145, 62))
+            }
+        }
+        fun addMode(label: String, action: () -> Unit) {
+            menu.addView(keyButton(label) {
+                chatModePopup?.dismiss()
+                chatModePopup = null
+                action()
+            }.apply {
+                textSize = 15f
+                setTextColor(if (label == chatMode.name) Color.rgb(255, 211, 105) else Color.rgb(239, 235, 248))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(7).toFloat()
+                    setColor(if (label == chatMode.name) Color.rgb(74, 51, 20) else Color.rgb(43, 36, 52))
+                    setStroke(dp(1), if (label == chatMode.name) Color.rgb(215, 157, 48) else Color.rgb(75, 63, 88))
+                }
+            }, LinearLayout.LayoutParams(dp(82), dp(35)).apply { bottomMargin = dp(3) })
+        }
+        addMode("ID") {
+            currentInputConnection?.commitText("/id ", 1)
+            english = true
+            symbols = false
+            shiftOnce = false
+            refreshKeyboard()
+        }
+        addMode("A") { chatMode = ChatMode.A; refreshKeyboard() }
+        addMode("N") { chatMode = ChatMode.N; refreshKeyboard() }
+        addMode("Off") { chatMode = ChatMode.OFF; refreshKeyboard() }
+        val popup = PopupWindow(menu, dp(92), dp(4 * 38 + 12), true).apply {
+            isOutsideTouchable = true
+            elevation = dp(8).toFloat()
+            setBackgroundDrawable(GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+            })
+        }
+        chatModePopup = popup
+        val location = IntArray(2)
+        anchor.getLocationOnScreen(location)
+        popup.showAtLocation(anchor, Gravity.TOP or Gravity.LEFT, location[0] - dp(5), location[1] - dp(4 * 38 + 12))
     }
 
     private fun weightedParams(weight: Float, heightDp: Int = 34) =
