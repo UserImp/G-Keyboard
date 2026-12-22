@@ -213,32 +213,63 @@ class GKeyboardService : InputMethodService() {
         fun updateEnteredId(value: String) {
             if (isSuspectEntry) suspectId = value else playerId = value
         }
-        addHeading(root, heading)
+
+        // Compact ID entry keeps the game visible while retaining all controls.
+        val header = horizontal()
+        val title = TextView(this).apply {
+            text = heading
+            textSize = 14f
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(Color.WHITE)
+            setPadding(dp(8), 0, dp(4), 0)
+        }
+        header.addView(title, LinearLayout.LayoutParams(0, dp(28), 1f))
+        header.addView(actionTile("← Назад") {
+            screen = back
+            refreshKeyboard()
+        }, LinearLayout.LayoutParams(dp(82), dp(28)).apply {
+            setMargins(dp(2), dp(1), dp(2), dp(1))
+        })
+        root.addView(header)
+
         val value = TextView(this).apply {
             text = if (enteredId().isEmpty()) "Введите ID игрока" else enteredId()
-            textSize = 18f
+            textSize = 23f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            setPadding(dp(6), dp(5), dp(6), dp(5))
+            setPadding(dp(6), dp(2), dp(6), dp(2))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(9).toFloat()
+                setColor(Color.rgb(27, 23, 37))
+                setStroke(dp(1), Color.rgb(104, 78, 132))
+            }
         }
-        // A little extra vertical room prevents the entered ID from touching
-        // the heading or being clipped on tablets with different density/font scaling.
-        root.addView(value, LinearLayout.LayoutParams(-1, dp(34)))
-        listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "Очистить")).forEach { line ->
+        root.addView(value, LinearLayout.LayoutParams(-1, dp(40)).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(3))
+        })
+
+        listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0").chunked(5).forEach { digits ->
             val row = horizontal()
-            line.forEach { key ->
-                row.addView(actionTile(key) {
-                    when (key) {
-                        "⌫" -> if (enteredId().isNotEmpty()) updateEnteredId(enteredId().dropLast(1))
-                        "Очистить" -> updateEnteredId("")
-                        else -> if (enteredId().length < 10) updateEnteredId(enteredId() + key)
-                    }
+            digits.forEach { digit ->
+                row.addView(actionTile(digit) {
+                    if (enteredId().length < 10) updateEnteredId(enteredId() + digit)
                     refreshKeyboard()
-                }, weightedParams(1f, 34))
+                }, weightedParams(1f, 36))
             }
             root.addView(row)
         }
-        addAction(root, "Ввод") {
+
+        val actions = horizontal()
+        actions.addView(actionTile("⌫") {
+            if (enteredId().isNotEmpty()) updateEnteredId(enteredId().dropLast(1))
+            refreshKeyboard()
+        }, weightedParams(1f, 36))
+        actions.addView(actionTile("Очистить") {
+            updateEnteredId("")
+            refreshKeyboard()
+        }, weightedParams(1.35f, 36))
+        actions.addView(actionTile("Ввод", true) {
             if (enteredId().isNotBlank()) {
                 screen = when {
                     isSuspectEntry -> {
@@ -246,12 +277,8 @@ class GKeyboardService : InputMethodService() {
                         Screen.REPORT_SPEC_CHOICES
                     }
                     heading == "Ответ на репорт" -> Screen.REPORT_ACTIONS
-                    heading.startsWith("Быстрый ответ") -> {
-                        screen = Screen.QUICK_RESPONSE_TEMPLATES
-                        Screen.QUICK_RESPONSE_TEMPLATES
-                    }
+                    heading.startsWith("Быстрый ответ") -> Screen.QUICK_RESPONSE_TEMPLATES
                     heading.startsWith("Спек") -> {
-                        // Keep the freshly entered standalone spec ID as the punishment target.
                         activeSpecId = playerId
                         activeSpecIsSender = true
                         sendCommand("/sp $playerId")
@@ -261,8 +288,8 @@ class GKeyboardService : InputMethodService() {
                 }
                 refreshKeyboard()
             }
-        }
-        addBack(root, back)
+        }, weightedParams(1.35f, 36))
+        root.addView(actions)
     }
 
     private fun addSpecAdminBar(root: LinearLayout) {
