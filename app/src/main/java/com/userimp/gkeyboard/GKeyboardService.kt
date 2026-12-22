@@ -1199,8 +1199,22 @@ class GKeyboardService : InputMethodService() {
         val width = (resources.displayMetrics.widthPixels - dp(12)).coerceAtLeast(dp(240))
         val height = (resources.displayMetrics.heightPixels * 0.48f).toInt().coerceAtLeast(dp(220))
         if (existingPopup != null) {
-            existingPopup.contentView = panel
-            existingPopup.update(width, height)
+            // Keep the PopupWindow's original content root attached; replace only its children.
+            // Setting contentView while a PopupWindow is showing does not reliably refresh its visible decor.
+            val root = existingPopup.contentView as? LinearLayout
+            if (root != null) {
+                root.removeAllViews()
+                while (panel.childCount > 0) {
+                    val child = panel.getChildAt(0)
+                    panel.removeViewAt(0)
+                    root.addView(child)
+                }
+                existingPopup.update(width, height)
+            } else {
+                existingPopup.dismiss()
+                clipboardPopup = null
+                renderClipboardPopup()
+            }
         } else {
             val popup = PopupWindow(panel, width, height, true).apply {
                 isOutsideTouchable = true
