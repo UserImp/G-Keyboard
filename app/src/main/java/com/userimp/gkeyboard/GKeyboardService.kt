@@ -37,6 +37,15 @@ class GKeyboardService : InputMethodService() {
     private var screen = Screen.KEYBOARD
     private var playerId = ""
     private var adminHelpId = ""
+    private var commandInputTitle = ""
+    private var commandInputHint = ""
+    private var commandInputNumeric = false
+    private var commandInputValue = ""
+    private var commandInputSecondHint: String? = null
+    private var commandInputSecondValue = ""
+    private var commandInputStep = 0
+    private var commandInputSubmit: ((String) -> Unit)? = null
+    private var commandInputSubmitTwo: ((String, String) -> Unit)? = null
     private var suspectId = ""
     private var activeSpecIsSender = true
     private var activeSpecId = ""
@@ -96,7 +105,7 @@ class GKeyboardService : InputMethodService() {
     private enum class ChatMode { OFF, A, N }
 
     private enum class Screen {
-        KEYBOARD, ADMIN, ADMIN_COMMANDS, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
+        KEYBOARD, ADMIN, ADMIN_COMMANDS, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
         REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES
     }
 
@@ -148,6 +157,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.KEYBOARD -> populateKeyboard(root)
                 Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
                 Screen.ADMIN_COMMANDS -> showAdminCommands(root)
+                Screen.COMMAND_INPUT -> showCommandInputPanel(root)
                 Screen.SPEC_ADMIN -> showAdmin(root, specReturnScreen)
                 Screen.TELEPORT -> showPlaceholder(root, "Телепорт", "Функции телепорта будут добавлены после согласования.")
                 Screen.SPEC_ID -> showIdPad(root, "Спек · введите ID", if (reportContextActive) Screen.REPORT_SPEC_CHOICES else Screen.KEYBOARD)
@@ -293,7 +303,7 @@ class GKeyboardService : InputMethodService() {
             commandItems += label to action
         }
         fun idCommand(title: String, command: String) {
-            tile(title) { showCommandInput(title, "ID игрока", false) { value -> sendCommand("$command $value") } }
+            tile(title) { beginCommandInput(title, "ID игрока", false) { value -> sendCommand("$command $value") } }
         }
         tile("Заспавнить ТС в радиусе") {
             showCommandInput("Заспавнить ТС в радиусе", "Количество (1–3)", true) { value ->
@@ -310,7 +320,7 @@ class GKeyboardService : InputMethodService() {
         idCommand("Заспавнить", "/spawn")
         idCommand("Статистика", "/stats")
         tile("Заправить ТС") {
-            showTwoCommandInputs("Заправить ТС", "ID транспорта", "Бензин (0–150)") { id, fuel ->
+            beginTwoCommandInputs("Заправить ТС", "ID транспорта", "Бензин (0–150)") { id, fuel ->
                 val amount = fuel.toIntOrNull()
                 if (amount in 0..150) sendCommand("/setfuel $id $amount")
                 else android.widget.Toast.makeText(this, "Количество бензина: от 0 до 150", android.widget.Toast.LENGTH_SHORT).show()
@@ -355,75 +365,170 @@ class GKeyboardService : InputMethodService() {
         addBack(root, Screen.ADMIN)
     }
 
-    /**
-     * Attach dialogs created by the IME service to the active keyboard window.
-     */
-    private fun showImeDialog(dialog: AlertDialog) {
-        val imeToken = window.window?.decorView?.windowToken
-        val dialogWindow = dialog.window
-        if (imeToken == null || dialogWindow == null) {
-            android.widget.Toast.makeText(this, "Не удалось открыть окно. Повторите после появления клавиатуры.", android.widget.Toast.LENGTH_SHORT).show()
-            return
-        }
-        dialogWindow.setType(android.view.WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG)
-        dialogWindow.attributes = dialogWindow.attributes.apply { token = imeToken }
-        dialog.show()
-    }
-    private fun showCommandInput(title: String, hint: String, numeric: Boolean, onSubmit: (String) -> Unit) {
-        val input = android.widget.EditText(this).apply {
-            this.hint = hint
-            inputType = if (numeric) android.text.InputType.TYPE_CLASS_NUMBER else android.text.InputType.TYPE_CLASS_TEXT
-            setSingleLine(true)
-            setTextColor(Color.WHITE)
-        }
-        val dialog = AlertDialog.Builder(this).setTitle(title).setView(input)
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Продолжить", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val value = input.text.toString().trim()
-                if (value.isBlank()) input.error = "Заполните поле"
-                else { dialog.dismiss(); onSubmit(value) }
-            }
-        }
-        showImeDialog(dialog)
+    private fun beginCommandInput(title: String, hint: String, numeric: Boolean, onSubmit: (String) -> Unit) {
+        commandInputTitle = title
+        commandInputHint = hint
+        commandInputNumeric = numeric
+        commandInputValue = ""
+        commandInputSecondHint = null
+        commandInputSecondValue = ""
+        commandInputStep = 0
+        commandInputSubmit = onSubmit
+        commandInputSubmitTwo = null
+        screen = Screen.COMMAND_INPUT
+        refreshKeyboard()
     }
 
-    private fun showTwoCommandInputs(title: String, firstHint: String, secondHint: String, onSubmit: (String, String) -> Unit) {
-        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(4), dp(20), 0) }
-        val first = android.widget.EditText(this).apply { hint = firstHint; setSingleLine(true); setTextColor(Color.WHITE) }
-        val second = android.widget.EditText(this).apply { hint = secondHint; inputType = android.text.InputType.TYPE_CLASS_NUMBER; setSingleLine(true); setTextColor(Color.WHITE) }
-        form.addView(first); form.addView(second)
-        val dialog = AlertDialog.Builder(this).setTitle(title).setView(form).setNegativeButton("Отмена", null).setPositiveButton("Отправить", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val a = first.text.toString().trim(); val b = second.text.toString().trim()
-                if (a.isBlank()) first.error = "Заполните поле"
-                else if (b.isBlank()) second.error = "Заполните поле"
-                else { dialog.dismiss(); onSubmit(a, b) }
+    private fun beginTwoCommandInputs(title: String, firstHint: String, secondHint: String, onSubmit: (String, String) -> Unit) {
+        commandInputTitle = title
+        commandInputHint = firstHint
+        commandInputNumeric = false
+        commandInputValue = ""
+        commandInputSecondHint = secondHint
+        commandInputSecondValue = ""
+        commandInputStep = 0
+        commandInputSubmit = null
+        commandInputSubmitTwo = onSubmit
+        screen = Screen.COMMAND_INPUT
+        refreshKeyboard()
+    }
+
+    private fun showCommandInputPanel(root: LinearLayout) {
+        root.removeAllViews()
+        root.setPadding(0, 0, 0, 0)
+        root.background = null
+        root.gravity = Gravity.CENTER
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))).apply {
+                setStroke(dp(1), Color.rgb(104, 78, 132)); cornerRadius = dp(14).toFloat()
             }
         }
-        showImeDialog(dialog)
+        val header = horizontal()
+        header.addView(TextView(this).apply {
+            text = if (commandInputSecondHint != null && commandInputStep == 1) "$commandInputTitle · 2/2" else commandInputTitle
+            textSize = 14f; gravity = Gravity.CENTER_VERTICAL; setTextColor(Color.WHITE)
+            setPadding(dp(8), 0, dp(4), 0)
+        }, LinearLayout.LayoutParams(0, dp(30), 1f))
+        header.addView(actionTile("← Назад") {
+            if (commandInputSecondHint != null && commandInputStep == 1) {
+                commandInputStep = 0; commandInputValue = commandInputValue
+            } else { screen = Screen.ADMIN_COMMANDS }
+            refreshKeyboard()
+        }, LinearLayout.LayoutParams(dp(82), dp(30)))
+        panel.addView(header)
+
+        val current = if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondValue else commandInputValue
+        val display = TextView(this).apply {
+            text = if (current.isBlank()) {
+                if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondHint else commandInputHint
+            } else current
+            textSize = 22f; gravity = Gravity.CENTER; setTextColor(if (current.isBlank()) Color.LTGRAY else Color.WHITE)
+            setPadding(dp(6), dp(3), dp(6), dp(3))
+            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(27,23,37)); setStroke(dp(1), Color.rgb(104,78,132)) }
+        }
+        panel.addView(display, LinearLayout.LayoutParams(-1, dp(42)).apply { setMargins(dp(2), dp(3), dp(2), dp(4)) })
+
+        if (commandInputNumeric) {
+            listOf("1","2","3","4","5","6","7","8","9","0").chunked(5).forEach { digits ->
+                val row = horizontal()
+                digits.forEach { digit -> row.addView(actionTile(digit) {
+                    if (commandInputStep == 1) commandInputSecondValue += digit else commandInputValue += digit
+                    refreshKeyboard()
+                }, weightedParams(1f, 36)) }
+                panel.addView(row)
+            }
+            val actions = horizontal()
+            actions.addView(actionTile("⌫", danger = true) {
+                if (commandInputStep == 1) commandInputSecondValue = commandInputSecondValue.dropLast(1)
+                else commandInputValue = commandInputValue.dropLast(1)
+                refreshKeyboard()
+            }, weightedParams(1f, 36))
+            actions.addView(actionTile("Очистить") {
+                if (commandInputStep == 1) commandInputSecondValue = "" else commandInputValue = ""
+                refreshKeyboard()
+            }, weightedParams(1.35f, 36))
+            actions.addView(actionTile(if (commandInputSecondHint != null && commandInputStep == 0) "Далее" else "Ввод", true) {
+                submitCommandInput()
+            }, weightedParams(1.35f, 36))
+            panel.addView(actions)
+        } else {
+            val input = android.widget.EditText(this).apply {
+                hint = if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondHint else commandInputHint
+                setSingleLine(false); minLines = 1; maxLines = 3
+                setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
+                setText(current)
+                textSize = 16f
+                background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(27,23,37)); setStroke(dp(1), Color.rgb(104,78,132)) }
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+            }
+            panel.addView(input, LinearLayout.LayoutParams(-1, dp(52)).apply { setMargins(dp(2), dp(3), dp(2), dp(4)) })
+            input.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    if (commandInputStep == 1) commandInputSecondValue = s?.toString() ?: "" else commandInputValue = s?.toString() ?: ""
+                }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+            input.requestFocus()
+            input.post { (getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) }
+            val actions = horizontal()
+            actions.addView(actionTile("Очистить") { input.setText(""); if (commandInputStep == 1) commandInputSecondValue = "" else commandInputValue = "" }, weightedParams(1f, 36))
+            actions.addView(actionTile(if (commandInputSecondHint != null && commandInputStep == 0) "Далее" else "Отправить", true) {
+                if (commandInputStep == 1) commandInputSecondValue = input.text.toString() else commandInputValue = input.text.toString()
+                submitCommandInput()
+            }, weightedParams(1.35f, 36))
+            panel.addView(actions)
+        }
+        root.addView(panel, LinearLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.72f).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER })
+    }
+
+    private fun submitCommandInput() {
+        val first = commandInputValue.trim()
+        val second = commandInputSecondValue.trim()
+        if (commandInputStep == 0 && first.isBlank()) {
+            android.widget.Toast.makeText(this, "Заполните поле", android.widget.Toast.LENGTH_SHORT).show(); return
+        }
+        if (commandInputSecondHint != null && commandInputStep == 0) {
+            commandInputStep = 1; refreshKeyboard(); return
+        }
+        if (commandInputSecondHint != null && second.isBlank()) {
+            android.widget.Toast.makeText(this, "Заполните второе поле", android.widget.Toast.LENGTH_SHORT).show(); return
+        }
+        val one = commandInputSubmit
+        val two = commandInputSubmitTwo
+        screen = Screen.ADMIN_COMMANDS
+        refreshKeyboard()
+        if (two != null) two(first, second) else one?.invoke(first)
     }
 
     private fun showAdminHelpIdDialog() {
-        showCommandInput("Нужна помощь", "ID игрока", true) { id ->
-            adminHelpId = id
-            val choices = arrayOf("Вода", "Игрок и машина в воде", "Не вижу ТС", "Пропустить")
-            AlertDialog.Builder(this).setTitle("Выберите ситуацию").setItems(choices) { _, which ->
-                val text = when (which) {
-                    0 -> "Игроку с ID: $id нужна помощь! Находится в воде."
-                    1 -> "Игроку с ID: $id нужна помощь! Он и ТС находятся в воде."
-                    2 -> {
-                        val gender = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getString("admin_gender", "М") ?: "М"
-                        if (gender == "Ж") "Игроку с ID: $id нужна помощь! Не смогла найти его ТС."
-                        else "Игроку с ID: $id нужна помощь! Не смог найти его ТС."
-                    }
-                    else -> "Игроку с ID: $id нужна помощь! Давайте же поможем!"
-                }
-                sendCommand("/a $text")
-            }.create().also { showImeDialog(it) }
+        beginCommandInput("Нужна помощь", "ID игрока", true) { id ->
+            val choices = listOf(
+                "Вода" to "Игроку с ID: $id нужна помощь! Находится в воде.",
+                "Игрок и машина в воде" to "Игроку с ID: $id нужна помощь! Он и ТС находятся в воде.",
+                "Не вижу ТС" to (if (getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getString("admin_gender", "М") == "Ж")
+                    "Игроку с ID: $id нужна помощь! Не смогла найти его ТС."
+                    else "Игроку с ID: $id нужна помощь! Не смог найти его ТС."),
+                "Пропустить" to "Игроку с ID: $id нужна помощь! Давайте же поможем!"
+            )
+            screen = Screen.ADMIN_COMMANDS
+            refreshKeyboard()
+            showAdminHelpChoices(choices)
         }
+    }
+
+    private fun showAdminHelpChoices(choices: List<Pair<String, String>>) {
+        val root = keyboardRoot ?: return
+        root.removeAllViews()
+        root.setPadding(dp(5), dp(5), dp(5), dp(5))
+        root.background = GradientDrawable().apply { setColor(Color.rgb(19,15,26)); setStroke(dp(1), Color.rgb(104,78,132)); cornerRadius = dp(14).toFloat() }
+        addHeading(root, "Выберите ситуацию")
+        choices.forEach { (label, message) -> root.addView(actionTile(label) { sendCommand("/a $message"); screen = Screen.ADMIN_COMMANDS; refreshKeyboard() }, LinearLayout.LayoutParams(-1, dp(38)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }) }
+        addBack(root, Screen.ADMIN_COMMANDS)
     }
 
     private fun showIdPad(root: LinearLayout, heading: String, back: Screen) {
