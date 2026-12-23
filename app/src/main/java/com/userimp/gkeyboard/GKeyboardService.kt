@@ -1389,6 +1389,7 @@ class GKeyboardService : InputMethodService() {
     }
 
     // Compact dark-purple tiles with a subtle violet shell, matching the G Keyboard theme.
+    // Shared compact tile for the illustrated category resources.
     private fun iconActionTile(label: String, iconRes: Int, azure: Boolean = false, action: () -> Unit): Button =
         actionTile(label, azure = azure, action = action).apply {
             textSize = 9.5f
