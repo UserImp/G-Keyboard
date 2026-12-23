@@ -674,12 +674,12 @@ class GKeyboardService : InputMethodService() {
             isAllCaps = false
             minHeight = 0
             minimumHeight = 0
-            setTextColor(when { azure -> Color.rgb(220, 248, 255); danger -> Color.rgb(255, 224, 241); else -> Color.rgb(239, 232, 255) })
+            setTextColor(when { danger -> Color.rgb(255, 224, 241); azure -> Color.rgb(220, 248, 255); else -> Color.rgb(239, 232, 255) })
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(9).toFloat()
-                setColor(when { azure -> Color.rgb(27, 65, 82); danger -> Color.rgb(67, 20, 45); else -> Color.rgb(48, 37, 62) })
-                setStroke(dp(1), when { azure -> Color.rgb(76, 190, 224); danger -> Color.rgb(207, 35, 117); else -> Color.rgb(139, 92, 190) })
+                setColor(when { danger -> Color.rgb(83, 31, 48); azure -> Color.rgb(27, 65, 82); else -> Color.rgb(48, 37, 62) })
+                setStroke(dp(1), when { danger -> Color.rgb(207, 82, 112); azure -> Color.rgb(76, 190, 224); else -> Color.rgb(139, 92, 190) })
             }
             elevation = dp(1).toFloat()
             setPadding(dp(4), 0, dp(4), 0)
