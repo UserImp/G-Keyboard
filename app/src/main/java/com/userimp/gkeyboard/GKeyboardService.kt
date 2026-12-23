@@ -838,7 +838,7 @@ class GKeyboardService : InputMethodService() {
                 row.addView(actionTile(digit) {
                     if (enteredId().length < 10) updateEnteredId(enteredId() + digit)
                     refreshKeyboard()
-                }, weightedParams(1f, 36))
+                }, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
             }
             panel.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
         }
@@ -851,7 +851,7 @@ class GKeyboardService : InputMethodService() {
         actions.addView(actionTile("Очистить") {
             updateEnteredId("")
             refreshKeyboard()
-        }, weightedParams(1.35f, 36))
+        }, LinearLayout.LayoutParams(0, -1, 1.35f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
         actions.addView(actionTile("Ввод", true) {
             if (enteredId().isNotBlank()) {
                 screen = when {
