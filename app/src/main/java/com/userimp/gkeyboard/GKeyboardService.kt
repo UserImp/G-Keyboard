@@ -1277,9 +1277,13 @@ class GKeyboardService : InputMethodService() {
         // Create the suggestions row even when the input is empty. Otherwise
         // suggestionsRow stays null and typing cannot make the row appear later.
         val row = horizontal()
-        row.visibility = View.GONE
+        // Reserve the suggestion strip's height from the first layout pass.
+        // Showing predictions must not push the letter rows downward.
+        row.visibility = View.INVISIBLE
         suggestionsRow = row
-        root.addView(row)
+        root.addView(row, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(28)
+        ))
         updateT9Suggestions()
     }
 
@@ -1287,13 +1291,13 @@ class GKeyboardService : InputMethodService() {
         val row = suggestionsRow ?: return
         row.removeAllViews()
         if (!t9Enabled() || !t9PredictionsEnabled() || symbols) {
-            row.visibility = View.GONE
+            row.visibility = View.INVISIBLE
             return
         }
         val word = currentWord()
         val suggestions = suggestionsFor(word)
         if (suggestions.isEmpty()) {
-            row.visibility = View.GONE
+            row.visibility = View.INVISIBLE
             return
         }
         row.visibility = View.VISIBLE
