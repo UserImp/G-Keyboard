@@ -241,12 +241,12 @@ class GKeyboardService : InputMethodService() {
             root.addView(reportBar)
         }
         val categories = horizontal()
-        categories.addView(actionTile("♜ Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(iconActionTile("Админ", R.drawable.ic_admin) { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
         if (!reportContextActive) {
-            categories.addView(actionTile("☏ Ответы") { playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 34))
+            categories.addView(iconActionTile("Ответы", R.drawable.ic_responses) { playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 34))
         }
-        categories.addView(actionTile("◉ Наблюдатель") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
-        categories.addView(actionTile("♧ Спек", true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(iconActionTile("Наблюдатель", R.drawable.ic_observer) { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(iconActionTile("Спек", R.drawable.ic_spec, true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
         lateinit var chatModeButton: Button
         chatModeButton = keyButton("◈") { showChatModeMenu(chatModeButton) }.apply {
             text = if (idModeIndicator) "ID" else chatMode.name
@@ -322,14 +322,22 @@ class GKeyboardService : InputMethodService() {
     private fun showAdmin(root: LinearLayout, back: Screen) {
         // The shared panel layout already anchors this content group.
         addHeading(root, "Админ")
-        addActionGrid(root, listOf(
-            "⌘ Команды" to { screen = Screen.ADMIN_COMMANDS; refreshKeyboard() },
-            "☏ Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = false; screen = Screen.REPORT_ID; refreshKeyboard() },
-            "⚒ Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() },
-            "✥ Перемещения" to { screen = Screen.MOVEMENT; refreshKeyboard() },
-            "◎ Телепорты" to { screen = Screen.TELEPORTS; refreshKeyboard() },
-            "⚒ Утилиты" to { screen = Screen.UTILITIES; refreshKeyboard() }
-        ))
+        val adminTiles = listOf(
+            Triple("Команды", R.drawable.ic_commands) { screen = Screen.ADMIN_COMMANDS; refreshKeyboard() },
+            Triple("Ответ на репорт", R.drawable.ic_report) { playerId = ""; suspectId = ""; reportContextActive = false; screen = Screen.REPORT_ID; refreshKeyboard() },
+            Triple("Наказание игроку", R.drawable.ic_punishment) { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() },
+            Triple("Перемещения", R.drawable.ic_movement) { screen = Screen.MOVEMENT; refreshKeyboard() },
+            Triple("Телепорты", R.drawable.ic_teleports) { screen = Screen.TELEPORTS; refreshKeyboard() },
+            Triple("Утилиты", R.drawable.ic_utilities) { screen = Screen.UTILITIES; refreshKeyboard() }
+        )
+        adminTiles.chunked(2).forEach { group ->
+            val row = horizontal()
+            group.forEach { (label, icon, action) ->
+                row.addView(iconActionTile(label, icon, action = action), weightedParams(1f, 40))
+            }
+            if (group.size == 1) row.addView(View(this), weightedParams(1f, 40))
+            root.addView(row)
+        }
         if (back == Screen.KEYBOARD) addBack(root, back)
         else addAction(root, "Вернуться к репорту") { screen = back; refreshKeyboard() }
     }
@@ -1381,6 +1389,17 @@ class GKeyboardService : InputMethodService() {
     }
 
     // Compact dark-purple tiles with a subtle violet shell, matching the G Keyboard theme.
+    private fun iconActionTile(label: String, iconRes: Int, azure: Boolean = false, action: () -> Unit): Button =
+        actionTile(label, azure = azure, action = action).apply {
+            textSize = 9.5f
+            gravity = Gravity.CENTER
+            val icon = getDrawable(iconRes)?.mutate()
+            icon?.setBounds(0, 0, dp(19), dp(19))
+            setCompoundDrawables(icon, null, null, null)
+            compoundDrawablePadding = dp(2)
+            contentDescription = label
+        }
+
     private fun actionTile(label: String, azure: Boolean = false, danger: Boolean = false, action: () -> Unit): Button =
         Button(this).apply {
             text = label
