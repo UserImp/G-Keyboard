@@ -143,9 +143,19 @@ class GKeyboardService : InputMethodService() {
                 lastKeyboardHeightPx = root.height
             }
             if (lastKeyboardHeightPx > 0) {
+                // Keep the normal keyboard at its measured height, but give
+                // command/input panels extra vertical room above the same bottom edge.
+                val targetHeight = if (screen == Screen.KEYBOARD) {
+                    lastKeyboardHeightPx
+                } else {
+                    minOf(
+                        lastKeyboardHeightPx + dp(55),
+                        (resources.displayMetrics.heightPixels * 0.72f).toInt()
+                    )
+                }
                 root.layoutParams = (root.layoutParams ?: ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, lastKeyboardHeightPx
-                )).apply { height = lastKeyboardHeightPx }
+                    ViewGroup.LayoutParams.MATCH_PARENT, targetHeight
+                )).apply { height = targetHeight }
             }
             root.removeAllViews()
             // Keep the keyboard surface opaque on every screen so the game image
