@@ -366,17 +366,25 @@ class GKeyboardService : InputMethodService() {
         tile("Нужна помощь") { showAdminHelpIdDialog() }
         tile("Админы") { sendCommand("/admins") }
         tile("Лидеры") { sendCommand("/leaders") }
-        commandItems.chunked(5).forEach { group ->
-            val row = horizontal().apply { weightSum = 5f }
+        // Adaptive compact grid: more columns make each command tile narrower;
+        // fewer rows give each tile a little more vertical room.
+        val availableWidthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+        val columns = when {
+            availableWidthDp >= 520f -> 6
+            availableWidthDp >= 410f -> 5
+            else -> 4
+        }
+        commandItems.chunked(columns).forEach { group ->
+            val row = horizontal().apply { weightSum = columns.toFloat() }
             group.forEach { (label, action) ->
                 row.addView(commandTile(label, commandIcon(label), action),
                     LinearLayout.LayoutParams(0, -1, 1f).apply {
-                        setMargins(dp(2), dp(2), dp(2), dp(2))
+                        setMargins(dp(2), dp(3), dp(2), dp(3))
                     })
             }
-            repeat(5 - group.size) {
+            repeat(columns - group.size) {
                 row.addView(View(this), LinearLayout.LayoutParams(0, -1, 1f).apply {
-                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
                 })
             }
             list.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -493,7 +501,7 @@ class GKeyboardService : InputMethodService() {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), dp(2), dp(6), dp(2))
+            setPadding(dp(3), dp(3), dp(3), dp(3))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(8).toFloat()
