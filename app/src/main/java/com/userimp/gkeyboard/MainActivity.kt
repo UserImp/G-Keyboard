@@ -151,6 +151,7 @@ class MainActivity : Activity() {
     private var selectedCategory = "Деморган"
     private var editingIndex = -1
     private var editingQuickIndex = -1
+    private var adminCommandScrollY = 0
     private lateinit var root: FrameLayout
     private lateinit var content: LinearLayout
     private lateinit var navBar: LinearLayout
@@ -431,7 +432,7 @@ class MainActivity : Activity() {
         button("Импорт и экспорт") { showImportExportMenu() }
     }
 
-    private fun showAdministratorSettings() {
+    private fun showAdministratorSettings(restoreCommandScrollY: Int = 0) {
         base("Администратор")
         val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
         val level = prefs.getInt("admin_personal_level", 1).coerceIn(1, 5)
@@ -493,11 +494,11 @@ class MainActivity : Activity() {
             setTextColor(silver)
             setPadding(4, 18, 4, 6)
         })
-        showAdminCommandList()
+        showAdminCommandList(restoreCommandScrollY)
         button("← Назад") { showSettingsPage() }
     }
 
-    private fun showAdminCommandList() {
+    private fun showAdminCommandList(restoreScrollY: Int = adminCommandScrollY) {
         val items = AdminCommandStorage.load(this)
         val scroll = ScrollView(this)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -515,11 +516,14 @@ class MainActivity : Activity() {
             list.addView(card, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,3,0,3) })
         }
         scroll.addView(list)
+        scroll.setOnScrollChangeListener { _, _, scrollY, _, _ -> adminCommandScrollY = scrollY }
         content.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
+        scroll.post { scroll.scrollTo(0, restoreScrollY.coerceAtLeast(0)) }
         content.addView(actionButton("+") { showAdminCommandEditor() }, LinearLayout.LayoutParams(-1,-2))
     }
 
     private fun showAdminCommandLevelEditor(item: AdminCommand) {
+        val restoreScrollY = adminCommandScrollY
         val latest = AdminCommandStorage.load(this)
         val index = latest.indexOfFirst { it.command.equals(item.command, true) }
         if (index < 0) return
@@ -527,7 +531,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Уровень команды " + item.command)
             .setSingleChoiceItems(options.toTypedArray(), item.level) { dialog, which ->
                 latest[index] = latest[index].copy(level = which)
-                AdminCommandStorage.save(this, latest); dialog.dismiss(); showAdministratorSettings()
+                AdminCommandStorage.save(this, latest); dialog.dismiss(); showAdministratorSettings(restoreScrollY)
             }.setNegativeButton("Отмена", null).create().also { styleGothicDialog(it); it.show() }
     }
 
@@ -563,11 +567,17 @@ class MainActivity : Activity() {
             }
             addView(row)
         }
-        val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "Добавить команду" else "Редактировать команду")
+        val dialogTitle = TextView(this).apply {
+            text = if (existing == null) "Добавить команду" else "Редактировать команду"
+            textSize = 20f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(Color.rgb(235, 215, 255))
+            setPadding(dp(24), dp(18), dp(24), dp(10))
+        }
+        val dialog = AlertDialog.Builder(this).setCustomTitle(dialogTitle)
             .setView(form).setNegativeButton("Отмена", null).setPositiveButton(if (existing == null) "Добавить" else "Сохранить", null).create()
         styleGothicDialog(dialog)
         dialog.setOnShowListener {
-            dialog.findViewById<TextView>(android.R.id.title)?.setTextColor(Color.rgb(225, 195, 250))
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.rgb(190, 150, 235))
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(190, 150, 235))
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
