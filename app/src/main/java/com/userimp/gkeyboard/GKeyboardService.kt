@@ -399,6 +399,7 @@ class GKeyboardService : InputMethodService() {
                 ) { id, value -> sendCommand("/arm $id $value") }
             },
             "ID Транспорта" to 32 to { sendCommand("/dl") },
+            "Маска" to 35 to { sendCommand("/clist") },
             "Анти-экзорцист" to 33 to { sendCommand("/headmove") },
             "Модный приговор" to 34 to {
                 beginTwoCommandInputs(
@@ -635,6 +636,11 @@ class GKeyboardService : InputMethodService() {
                 }
                 34 -> { // Shirt.
                     poly(8f, 4f, 12f, 6f, 16f, 4f, 21f, 8f, 18f, 12f, 16f, 10f, 16f, 21f, 8f, 21f, 8f, 10f, 6f, 12f, 3f, 8f, 8f, 4f)
+                }
+                35 -> { // Mask.
+                    oval(4f, 5f, 20f, 19f)
+                    line(8f, 10f, 10f, 10f); line(14f, 10f, 16f, 10f)
+                    poly(9f, 14f, 12f, 16f, 15f, 14f)
                 }
 
             }
