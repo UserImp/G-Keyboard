@@ -148,9 +148,7 @@ class GKeyboardService : InputMethodService() {
                 // extra room above the on-screen text keyboard.
                 val targetHeight = when (screen) {
                     Screen.KEYBOARD -> lastKeyboardHeightPx
-                    Screen.ADMIN_COMMANDS, Screen.COMMAND_INPUT,
-                    Screen.SPEC_ID, Screen.REPORT_ID, Screen.REPORT_SUSPECT_ID,
-                    Screen.PUNISHMENT_ID, Screen.QUICK_RESPONSE_ID -> minOf(
+                    Screen.ADMIN_COMMANDS, Screen.COMMAND_INPUT -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
@@ -902,8 +900,14 @@ class GKeyboardService : InputMethodService() {
                 refreshKeyboard()
             }
         }, weightedParams(1.35f, 36))
-        panel.addView(actions, LinearLayout.LayoutParams(-1, 0, 1.15f))
-        root.addView(panel, LinearLayout.LayoutParams(-1, -1).apply {
+        // Keep the ID window content-sized: fixed-height keypad rows remain
+        // comfortable to tap, while unused vertical space is removed.
+        actions.getChildAt(1).layoutParams = LinearLayout.LayoutParams(0, dp(36), 1.35f).apply {
+            setMargins(dp(1), dp(1), dp(1), dp(1))
+        }
+        panel.addView(actions, LinearLayout.LayoutParams(-1, dp(40)))
+        root.gravity = Gravity.TOP
+        root.addView(panel, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             setMargins(dp(2), dp(2), dp(2), dp(2))
         })
     }
