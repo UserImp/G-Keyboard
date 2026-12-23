@@ -147,11 +147,14 @@ class GKeyboardService : InputMethodService() {
                 // Expanded panels: Commands and text-entry input, which needs
                 // extra room above the on-screen text keyboard.
                 val targetHeight = when (screen) {
+                    Screen.KEYBOARD -> lastKeyboardHeightPx
                     Screen.ADMIN_COMMANDS, Screen.COMMAND_INPUT -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
-                    else -> lastKeyboardHeightPx
+                    // Ordinary panels wrap their content instead of inheriting
+                    // the full keyboard height, eliminating unused bottom space.
+                    else -> ViewGroup.LayoutParams.WRAP_CONTENT
                 }
                 root.layoutParams = (root.layoutParams ?: ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, targetHeight
