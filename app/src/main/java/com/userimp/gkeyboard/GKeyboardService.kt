@@ -353,16 +353,16 @@ class GKeyboardService : InputMethodService() {
             val row = horizontal().apply { weightSum = 5f }
             group.forEach { (label, action) ->
                 row.addView(commandTile(label, commandIcon(label), action),
-                    LinearLayout.LayoutParams(0, dp(47), 1f).apply {
+                    LinearLayout.LayoutParams(0, -1, 1f).apply {
                         setMargins(dp(2), dp(2), dp(2), dp(2))
                     })
             }
             repeat(5 - group.size) {
-                row.addView(View(this), LinearLayout.LayoutParams(0, dp(47), 1f).apply {
+                row.addView(View(this), LinearLayout.LayoutParams(0, -1, 1f).apply {
                     setMargins(dp(2), dp(2), dp(2), dp(2))
                 })
             }
-            list.addView(row)
+            list.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         addAction(root, "Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
@@ -371,11 +371,12 @@ class GKeyboardService : InputMethodService() {
     private fun commandIcon(label: String): Int = when {
         label.contains("Починить") -> 1
         label.contains("Перевернуть") -> 2
-        label.contains("Заправить") -> 0
+        label.contains("Заспавнить ТС") -> 21
+        label == "Заспавнить" -> 22
+        label.contains("Заправить") -> 23
         label.contains("ТС") -> 0
         label == "Госволна" -> 3
         label == "Подкинуть" -> 4
-        label == "Заспавнить" -> 5
         label == "Статистика" -> 6
         label == "Лицензии" -> 7
         label.contains("Заморозить") -> 8
@@ -445,6 +446,21 @@ class GKeyboardService : InputMethodService() {
                 18 -> { circle(12f, 12f, 9f); poly(9f, 9f, 9f, 7f, 12f, 5f, 15f, 7f, 15f, 10f, 12f, 13f, 12f, 15f); circle(12f, 18f, 0.7f) }
                 19 -> { circle(12f, 8f, 3.5f); poly(5f, 20f, 6f, 16f, 9f, 14f, 15f, 14f, 18f, 16f, 19f, 20f); line(4f, 5f, 2f, 8f); line(20f, 5f, 22f, 8f) }
                 20 -> { poly(3f, 20f, 12f, 3f, 21f, 20f, 3f, 20f); line(7f, 15f, 17f, 15f); line(9f, 11f, 15f, 11f); circle(12f, 7f, 1.5f) }
+                21 -> { // Tow truck: cab, recovery bed and raised hook.
+                    rect(2f, 10f, 10f, 17f, 1.5f); poly(10f, 12f, 15f, 12f, 18f, 15f, 18f, 17f, 10f, 17f)
+                    circle(6f, 18f, 2f); circle(15f, 18f, 2f); line(3f, 9f, 9f, 9f)
+                    line(13f, 10f, 17f, 5f); line(17f, 5f, 20f, 7f); canvas.drawArc(17f, 6f, 22f, 12f, 270f, 180f, false, paint)
+                }
+                22 -> { // Teleport: portal ring with a directional jump arrow.
+                    oval(3f, 3f, 18f, 21f); canvas.drawArc(6f, 5f, 21f, 19f, 250f, 220f, false, paint)
+                    poly(14f, 4f, 21f, 4f, 21f, 11f); line(14f, 4f, 20f, 10f)
+                    circle(7f, 12f, 1f)
+                }
+                23 -> { // Fuel pump.
+                    rect(4f, 3f, 15f, 21f, 1.5f); rect(6f, 5f, 13f, 11f, 1f)
+                    line(15f, 7f, 19f, 10f); line(19f, 10f, 19f, 17f); line(19f, 17f, 21f, 17f)
+                    line(7f, 15f, 12f, 15f); line(7f, 18f, 12f, 18f)
+                }
             }
             canvas.restoreToCount(save)
         }
