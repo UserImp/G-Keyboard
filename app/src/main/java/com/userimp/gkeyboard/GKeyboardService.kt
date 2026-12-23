@@ -397,6 +397,7 @@ class GKeyboardService : InputMethodService() {
         label == "Статистика" -> 6
         label == "Лицензии" -> 7
         label.contains("Заморозить") -> 8
+        label == "Забрать оружие" -> 24
         label.contains("Оружие") -> 9
         label.contains("наручники") -> 10
         label.contains("мешок") -> 11
@@ -478,6 +479,11 @@ class GKeyboardService : InputMethodService() {
                     line(15f, 7f, 19f, 10f); line(19f, 10f, 19f, 17f); line(19f, 17f, 21f, 17f)
                     line(7f, 15f, 12f, 15f); line(7f, 18f, 12f, 18f)
                 }
+                24 -> { // Weapon pickup: crossed pistol and cartridge.
+                    line(3f, 9f, 12f, 9f); line(12f, 9f, 16f, 6f); line(16f, 6f, 21f, 8f)
+                    line(8f, 9f, 8f, 14f); line(8f, 14f, 12f, 14f); line(12f, 14f, 14f, 11f)
+                    rect(16f, 13f, 20f, 21f, 1f); line(18f, 15f, 18f, 19f)
+                }
             }
             canvas.restoreToCount(save)
         }
@@ -485,9 +491,9 @@ class GKeyboardService : InputMethodService() {
 
     private fun commandTile(label: String, iconKind: Int, action: () -> Unit): View {
         val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(2), dp(2), dp(2), dp(2))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(2), dp(6), dp(2))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(8).toFloat()
@@ -498,16 +504,18 @@ class GKeyboardService : InputMethodService() {
             isFocusable = true
             setOnClickListener { action() }
         }
-        tile.addView(commandIconView(iconKind), LinearLayout.LayoutParams(-1, dp(22)))
+        tile.addView(commandIconView(iconKind), LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+            rightMargin = dp(5)
+        })
         tile.addView(TextView(this).apply {
             text = label.replace("\\n", " ")
-            textSize = 8.5f
-            gravity = Gravity.CENTER
+            textSize = 9.5f
+            gravity = Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL
             setTextColor(Color.rgb(239, 232, 255))
             maxLines = 2
             includeFontPadding = false
-            setLineSpacing(0f, 0.92f)
-        }, LinearLayout.LayoutParams(-1, 0, 1f))
+            setLineSpacing(0f, 0.95f)
+        }, LinearLayout.LayoutParams(0, -1, 1f))
         return tile
     }
 
