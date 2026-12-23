@@ -36,6 +36,7 @@ class GKeyboardService : InputMethodService() {
     private val characterButtons = mutableListOf<Pair<Button, Char>>()
     private var screen = Screen.KEYBOARD
     private var playerId = ""
+    private var adminHelpId = ""
     private var suspectId = ""
     private var activeSpecIsSender = true
     private var activeSpecId = ""
@@ -95,7 +96,7 @@ class GKeyboardService : InputMethodService() {
     private enum class ChatMode { OFF, A, N }
 
     private enum class Screen {
-        KEYBOARD, ADMIN, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
+        KEYBOARD, ADMIN, ADMIN_COMMANDS, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
         REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES
     }
 
@@ -146,6 +147,7 @@ class GKeyboardService : InputMethodService() {
             when (screen) {
                 Screen.KEYBOARD -> populateKeyboard(root)
                 Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
+                Screen.ADMIN_COMMANDS -> showAdminCommands(root)
                 Screen.SPEC_ADMIN -> showAdmin(root, specReturnScreen)
                 Screen.TELEPORT -> showPlaceholder(root, "Телепорт", "Функции телепорта будут добавлены после согласования.")
                 Screen.SPEC_ID -> showIdPad(root, "Спек · введите ID", if (reportContextActive) Screen.REPORT_SPEC_CHOICES else Screen.KEYBOARD)
@@ -274,13 +276,124 @@ class GKeyboardService : InputMethodService() {
     private fun showAdmin(root: LinearLayout, back: Screen) {
         addHeading(root, "Админ")
         addActionGrid(root, listOf(
+            "Команды" to { screen = Screen.ADMIN_COMMANDS; refreshKeyboard() },
             "Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = false; screen = Screen.REPORT_ID; refreshKeyboard() },
             "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() }
         ))
-        if (back == Screen.KEYBOARD) {
-            addBack(root, back)
-        } else {
-            addAction(root, "Вернуться к репорту") { screen = back; refreshKeyboard() }
+        if (back == Screen.KEYBOARD) addBack(root, back)
+        else addAction(root, "Вернуться к репорту") { screen = back; refreshKeyboard() }
+    }
+
+    private fun showAdminCommands(root: LinearLayout) {
+        addHeading(root, "Команды")
+        val scroll = android.widget.ScrollView(this).apply { isFillViewport = false }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun tile(label: String, action: () -> Unit) {
+            addAction(list, label, action = action)
+        }
+        fun idCommand(title: String, command: String) {
+            tile(title) { showCommandInput(title, "ID игрока", false) { value -> sendCommand("$command $value") } }
+        }
+        tile("Заспавнить ТС в радиусе") {
+            showCommandInput("Заспавнить ТС в радиусе", "Количество (1–3)", true) { value ->
+                val n = value.toIntOrNull()
+                if (n in 1..3) sendCommand("/spcars $n")
+                else android.widget.Toast.makeText(this, "Введите число от 1 до 3", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        tile("Заспавнить ТС") { showCommandInput("Заспавнить ТС", "ID автомобиля", true) { sendCommand("/spcar $it") } }
+        idCommand("Починить ТС", "/fixcar")
+        idCommand("Перевернуть ТС", "/flip")
+        tile("Госволна") { sendCommand("/acceptgnews") }
+        idCommand("Подкинуть", "/slap")
+        idCommand("Заспавнить", "/spawn")
+        idCommand("Статистика", "/stats")
+        tile("Заправить ТС") {
+            showTwoCommandInputs("Заправить ТС", "ID транспорта", "Бензин (0–150)") { id, fuel ->
+                val amount = fuel.toIntOrNull()
+                if (amount in 0..150) sendCommand("/setfuel $id $amount")
+                else android.widget.Toast.makeText(this, "Количество бензина: от 0 до 150", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        idCommand("Лицензии", "/alic")
+        tile("Заморозить\nРазморозить") { sendCommand("/freeze") }
+        idCommand("Оружие игрока", "/weap")
+        idCommand("Забрать оружие", "/rgun")
+        idCommand("Снять наручники", "/uncuff")
+        idCommand("Снять мешок", "/untie")
+        tile("История наказаний") {
+            showTwoCommandInputs("История наказаний", "ID игрока или никнейм", "Количество дней") { target, days ->
+                if (days.toIntOrNull()?.let { it > 0 } == true) sendCommand("/checkpunish $target $days")
+                else android.widget.Toast.makeText(this, "Укажите количество дней", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        idCommand("Активные наказания", "/getinfo")
+        idCommand("Поднять игрока", "/heal")
+        idCommand("Deaths игрока", "/deadlist")
+        tile("Сообщение в радиусе") { showCommandInput("Сообщение в радиусе", "Текст сообщения", false) { sendCommand("/as $it") } }
+        tile("Инвайт") { sendCommand("/tempfrac") }
+        tile("Нужна помощь") { showAdminHelpIdDialog() }
+        tile("Админы") { sendCommand("/admins") }
+        tile("Лидеры") { sendCommand("/leaders") }
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        addBack(root, Screen.ADMIN)
+    }
+
+    private fun showCommandInput(title: String, hint: String, numeric: Boolean, onSubmit: (String) -> Unit) {
+        val input = android.widget.EditText(this).apply {
+            this.hint = hint
+            inputType = if (numeric) android.text.InputType.TYPE_CLASS_NUMBER else android.text.InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+        }
+        val dialog = AlertDialog.Builder(this).setTitle(title).setView(input)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Продолжить", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = input.text.toString().trim()
+                if (value.isBlank()) input.error = "Заполните поле"
+                else { dialog.dismiss(); onSubmit(value) }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showTwoCommandInputs(title: String, firstHint: String, secondHint: String, onSubmit: (String, String) -> Unit) {
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(4), dp(20), 0) }
+        val first = android.widget.EditText(this).apply { hint = firstHint; setSingleLine(true); setTextColor(Color.WHITE) }
+        val second = android.widget.EditText(this).apply { hint = secondHint; inputType = android.text.InputType.TYPE_CLASS_NUMBER; setSingleLine(true); setTextColor(Color.WHITE) }
+        form.addView(first); form.addView(second)
+        val dialog = AlertDialog.Builder(this).setTitle(title).setView(form).setNegativeButton("Отмена", null).setPositiveButton("Отправить", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val a = first.text.toString().trim(); val b = second.text.toString().trim()
+                if (a.isBlank()) first.error = "Заполните поле"
+                else if (b.isBlank()) second.error = "Заполните поле"
+                else { dialog.dismiss(); onSubmit(a, b) }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showAdminHelpIdDialog() {
+        showCommandInput("Нужна помощь", "ID игрока", true) { id ->
+            adminHelpId = id
+            val choices = arrayOf("Вода", "Игрок и машина в воде", "Не вижу ТС", "Пропустить")
+            AlertDialog.Builder(this).setTitle("Выберите ситуацию").setItems(choices) { _, which ->
+                val text = when (which) {
+                    0 -> "Игроку с ID: $id нужна помощь! Находится в воде."
+                    1 -> "Игроку с ID: $id нужна помощь! Он и ТС находятся в воде."
+                    2 -> {
+                        val gender = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getString("admin_gender", "М") ?: "М"
+                        if (gender == "Ж") "Игроку с ID: $id нужна помощь! Не смогла найти его ТС."
+                        else "Игроку с ID: $id нужна помощь! Не смог найти его ТС."
+                    }
+                    else -> "Игроку с ID: $id нужна помощь! Давайте же поможем!"
+                }
+                sendCommand("/a $text")
+            }.create().also { it.show() }
         }
     }
 
