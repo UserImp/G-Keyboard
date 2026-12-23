@@ -306,7 +306,7 @@ class GKeyboardService : InputMethodService() {
             tile(title) { beginCommandInput(title, "ID игрока", true) { value -> sendCommand("$command $value") } }
         }
         tile("Заспавнить ТС в радиусе") {
-            showCommandInput("Заспавнить ТС в радиусе", "Количество (1–3)", true) { value ->
+            beginCommandInput("Заспавнить ТС в радиусе", "Количество (1–3)", true) { value ->
                 val n = value.toIntOrNull()
                 if (n in 1..3) sendCommand("/spcars $n")
                 else android.widget.Toast.makeText(this, "Введите число от 1 до 3", android.widget.Toast.LENGTH_SHORT).show()
@@ -333,7 +333,7 @@ class GKeyboardService : InputMethodService() {
         idCommand("Снять наручники", "/uncuff")
         idCommand("Снять мешок", "/untie")
         tile("История наказаний") {
-            showTwoCommandInputs("История наказаний", "ID игрока или никнейм", "Количество дней") { target, days ->
+            beginTwoCommandInputs("История наказаний", "ID игрока или никнейм", "Количество дней") { target, days ->
                 if (days.toIntOrNull()?.let { it > 0 } == true) sendCommand("/checkpunish $target $days")
                 else android.widget.Toast.makeText(this, "Укажите количество дней", android.widget.Toast.LENGTH_SHORT).show()
             }
