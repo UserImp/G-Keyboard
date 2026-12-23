@@ -368,32 +368,88 @@ class GKeyboardService : InputMethodService() {
         addAction(root, "Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
     }
 
-    private fun commandIcon(label: String): String = when {
-        label.contains("ТС") || label.contains("Заправить") -> "◇"
-        label.contains("Починить") -> "⚒"
-        label.contains("Перевернуть") -> "↻"
-        label == "Госволна" -> "≋"
-        label == "Подкинуть" -> "↟"
-        label == "Заспавнить" -> "✧"
-        label == "Статистика" -> "▥"
-        label == "Лицензии" -> "▤"
-        label.contains("Заморозить") -> "❄"
-        label.contains("Оружие") -> "⚔"
-        label.contains("наручники") -> "⌘"
-        label.contains("мешок") -> "◉"
-        label.contains("История") -> "◷"
-        label.contains("Активные") -> "◉"
-        label.contains("Поднять") -> "✚"
-        label.contains("Deaths") -> "†"
-        label.contains("Сообщение") -> "✉"
-        label == "Инвайт" -> "＋"
-        label == "Нужна помощь" -> "?"
-        label == "Админы" -> "♙"
-        label == "Лидеры" -> "♜"
-        else -> "◇"
+    private fun commandIcon(label: String): Int = when {
+        label.contains("ТС") || label.contains("Заправить") -> 0
+        label.contains("Починить") -> 1
+        label.contains("Перевернуть") -> 2
+        label == "Госволна" -> 3
+        label == "Подкинуть" -> 4
+        label == "Заспавнить" -> 5
+        label == "Статистика" -> 6
+        label == "Лицензии" -> 7
+        label.contains("Заморозить") -> 8
+        label.contains("Оружие") -> 9
+        label.contains("наручники") -> 10
+        label.contains("мешок") -> 11
+        label.contains("История") -> 12
+        label.contains("Активные") -> 13
+        label.contains("Поднять") -> 14
+        label.contains("Deaths") -> 15
+        label.contains("Сообщение") -> 16
+        label == "Инвайт" -> 17
+        label == "Нужна помощь" -> 18
+        label == "Админы" -> 19
+        label == "Лидеры" -> 20
+        else -> 0
     }
 
-    private fun commandTile(label: String, glyph: String, action: () -> Unit): View {
+    private fun commandIconView(kind: Int): View = object : View(this) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(194, 157, 238)
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 1.8f
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeJoin = android.graphics.Paint.Join.ROUND
+        }
+        private val path = android.graphics.Path()
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val side = minOf(width, height).toFloat()
+            if (side <= 0f) return
+            val save = canvas.save()
+            canvas.translate((width - side) / 2f, (height - side) / 2f)
+            canvas.scale(side / 24f, side / 24f)
+            fun line(x1: Float, y1: Float, x2: Float, y2: Float) = canvas.drawLine(x1, y1, x2, y2, paint)
+            fun circle(x: Float, y: Float, r: Float) = canvas.drawCircle(x, y, r, paint)
+            fun oval(l: Float, t: Float, r: Float, b: Float) = canvas.drawOval(l, t, r, b, paint)
+            fun rect(l: Float, t: Float, r: Float, b: Float, radius: Float = 2f) =
+                canvas.drawRoundRect(l, t, r, b, radius, radius, paint)
+            fun poly(vararg points: Float) {
+                path.reset()
+                path.moveTo(points[0], points[1])
+                var i = 2
+                while (i < points.size) { path.lineTo(points[i], points[i + 1]); i += 2 }
+                canvas.drawPath(path, paint)
+            }
+            when (kind) {
+                0 -> { rect(2.5f, 8f, 21.5f, 17f, 3f); circle(7f, 17f, 2.2f); circle(17f, 17f, 2.2f); line(5f, 8f, 8f, 4.5f); line(8f, 4.5f, 17f, 4.5f); line(17f, 4.5f, 20f, 8f) }
+                1 -> { circle(17f, 7f, 3.2f); line(14.7f, 9.3f, 5f, 19f); line(3.5f, 17.5f, 6.5f, 20.5f); line(14.5f, 4.5f, 19.5f, 9.5f) }
+                2 -> { poly(18f, 5f, 21f, 9f, 16f, 10f); canvas.drawArc(4f, 4f, 20f, 20f, 215f, 265f, false, paint); poly(6f, 19f, 3f, 15f, 8f, 14f) }
+                3 -> { poly(2f, 7f, 6f, 4f, 10f, 7f, 14f, 4f, 18f, 7f, 22f, 4f); poly(2f, 13f, 6f, 10f, 10f, 13f, 14f, 10f, 18f, 13f, 22f, 10f); line(3f, 19f, 21f, 19f) }
+                4 -> { line(4f, 18f, 13f, 9f); line(10f, 8f, 14f, 4f); line(14f, 4f, 18f, 8f); line(18f, 8f, 14f, 12f); line(13f, 9f, 18f, 14f); line(18f, 14f, 21f, 11f) }
+                5 -> { poly(12f, 2.5f, 14f, 9f, 21f, 12f, 14f, 14f, 12f, 21.5f, 10f, 14f, 3f, 12f, 10f, 9f, 12f, 2.5f); circle(12f, 12f, 2f) }
+                6 -> { rect(3f, 3f, 21f, 21f, 2f); line(7f, 17f, 7f, 12f); line(12f, 17f, 12f, 7f); line(17f, 17f, 17f, 10f); line(5f, 19f, 19f, 19f) }
+                7 -> { rect(4f, 2.5f, 20f, 21.5f, 2f); poly(8f, 7f, 10f, 5f, 14f, 5f, 16f, 7f, 14f, 9f, 10f, 9f, 8f, 7f); line(8f, 13f, 16f, 13f); line(8f, 17f, 14f, 17f) }
+                8 -> { poly(12f, 2f, 5f, 12f, 9f, 12f, 7f, 21f, 19f, 9f, 14f, 9f, 12f, 2f); line(3f, 20f, 6f, 17f); line(18f, 17f, 21f, 20f) }
+                9 -> { poly(4f, 20f, 9f, 15f, 7f, 13f, 10f, 10f, 12f, 12f, 17f, 7f, 20f, 10f, 15f, 15f, 17f, 17f, 14f, 20f, 12f, 18f, 9f, 21f); line(16f, 6f, 18f, 4f) }
+                10 -> { oval(3f, 3f, 11f, 11f); oval(13f, 13f, 21f, 21f); line(8f, 8f, 16f, 16f); line(7f, 12f, 12f, 7f); line(12f, 17f, 17f, 12f) }
+                11 -> { rect(5f, 5f, 19f, 20f, 4f); line(8f, 5f, 10f, 2.5f); line(10f, 2.5f, 14f, 2.5f); line(14f, 2.5f, 16f, 5f); line(9f, 10f, 9f, 16f); line(15f, 10f, 15f, 16f) }
+                12 -> { circle(12f, 12f, 9f); line(12f, 6f, 12f, 12f); line(12f, 12f, 16f, 14f); line(6f, 3f, 3f, 6f) }
+                13 -> { circle(12f, 12f, 8.5f); circle(12f, 12f, 3f); line(12f, 2f, 12f, 5f); line(12f, 19f, 12f, 22f) }
+                14 -> { poly(12f, 3f, 12f, 21f); poly(3f, 12f, 21f, 12f); circle(12f, 12f, 9f) }
+                15 -> { poly(12f, 3f, 4f, 18f, 9f, 18f, 8f, 22f, 20f, 7f, 15f, 7f, 16f, 3f); line(12f, 7f, 12f, 14f) }
+                16 -> { rect(2.5f, 4f, 21.5f, 19f, 2f); poly(3f, 6f, 12f, 13f, 21f, 6f); line(8f, 17f, 10f, 15f); line(16f, 17f, 14f, 15f) }
+                17 -> { circle(12f, 12f, 9f); line(12f, 6f, 12f, 18f); line(6f, 12f, 18f, 12f) }
+                18 -> { circle(12f, 12f, 9f); poly(9f, 9f, 9f, 7f, 12f, 5f, 15f, 7f, 15f, 10f, 12f, 13f, 12f, 15f); circle(12f, 18f, 0.7f) }
+                19 -> { circle(12f, 8f, 3.5f); poly(5f, 20f, 6f, 16f, 9f, 14f, 15f, 14f, 18f, 16f, 19f, 20f); line(4f, 5f, 2f, 8f); line(20f, 5f, 22f, 8f) }
+                20 -> { poly(3f, 20f, 12f, 3f, 21f, 20f, 3f, 20f); line(7f, 15f, 17f, 15f); line(9f, 11f, 15f, 11f); circle(12f, 7f, 1.5f) }
+            }
+            canvas.restoreToCount(save)
+        }
+    }
+
+    private fun commandTile(label: String, iconKind: Int, action: () -> Unit): View {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -408,13 +464,7 @@ class GKeyboardService : InputMethodService() {
             isFocusable = true
             setOnClickListener { action() }
         }
-        tile.addView(TextView(this).apply {
-            text = glyph
-            textSize = 17f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(194, 157, 238))
-            includeFontPadding = false
-        }, LinearLayout.LayoutParams(-1, dp(20)))
+        tile.addView(commandIconView(iconKind), LinearLayout.LayoutParams(-1, dp(22)))
         tile.addView(TextView(this).apply {
             text = label.replace("\\n", " ")
             textSize = 8.5f
