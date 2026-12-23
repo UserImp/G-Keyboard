@@ -113,7 +113,7 @@ class GKeyboardService : InputMethodService() {
     private enum class ChatMode { OFF, A, N }
 
     private enum class Screen {
-        KEYBOARD, ADMIN, ADMIN_COMMANDS, MOVEMENT, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
+        KEYBOARD, ADMIN, ADMIN_COMMANDS, MOVEMENT, TELEPORTS, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
         REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES
     }
 
@@ -185,6 +185,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
                 Screen.ADMIN_COMMANDS -> showAdminCommands(root)
                 Screen.MOVEMENT -> showMovement(root)
+                Screen.TELEPORTS -> showTeleports(root)
                 Screen.UTILITIES -> showUtilities(root)
                 Screen.COMMAND_INPUT -> showCommandInputPanel(root)
                 Screen.SPEC_ADMIN -> showAdmin(root, specReturnScreen)
@@ -326,6 +327,7 @@ class GKeyboardService : InputMethodService() {
             "Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = false; screen = Screen.REPORT_ID; refreshKeyboard() },
             "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() },
             "Перемещения" to { screen = Screen.MOVEMENT; refreshKeyboard() },
+            "Телепорты" to { screen = Screen.TELEPORTS; refreshKeyboard() },
             "Утилиты" to { screen = Screen.UTILITIES; refreshKeyboard() }
         ))
         if (back == Screen.KEYBOARD) addBack(root, back)
@@ -361,6 +363,45 @@ class GKeyboardService : InputMethodService() {
                 row.addView(commandTile(label, icon, action), weightedParams(1f, 40))
             }
             if (group.size == 1) row.addView(View(this), weightedParams(1f, 40))
+            root.addView(row)
+        }
+        addAction(root, "⌨ Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
+    }
+
+    private fun showTeleports(root: LinearLayout) {
+        addHeading(root, "Телепорты")
+        val items = listOf(
+            "ТП к игроку" to 36 to {
+                beginCommandInput("ТП к игроку", "ID игрока", true,
+                    validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID игрока" },
+                    backScreen = Screen.TELEPORTS
+                ) { value -> sendMovementCommand("/goto $value") }
+            },
+            "ТП игрока к себе" to 37 to {
+                beginCommandInput("ТП игрока к себе", "ID игрока", true,
+                    validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID игрока" },
+                    backScreen = Screen.TELEPORTS
+                ) { value -> sendMovementCommand("/gethere $value") }
+            },
+            "ТП к ТС игрока" to 38 to {
+                beginCommandInput("ТП к ТС игрока", "ID транспорта", true,
+                    validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID транспорта" },
+                    backScreen = Screen.TELEPORTS
+                ) { value -> sendMovementCommand("/gotocar $value") }
+            },
+            "ТП ТС к себе" to 39 to {
+                beginCommandInput("ТП ТС к себе", "ID транспорта", true,
+                    validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID транспорта" },
+                    backScreen = Screen.TELEPORTS
+                ) { value -> sendMovementCommand("/getcar $value") }
+            }
+        )
+        items.chunked(2).forEach { group ->
+            val row = horizontal()
+            group.forEach { (entry, action) ->
+                val (label, icon) = entry
+                row.addView(commandTile(label, icon, action), weightedParams(1f, 40))
+            }
             root.addView(row)
         }
         addAction(root, "⌨ Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
@@ -636,6 +677,21 @@ class GKeyboardService : InputMethodService() {
                 }
                 34 -> { // Shirt.
                     poly(8f, 4f, 12f, 6f, 16f, 4f, 21f, 8f, 18f, 12f, 16f, 10f, 16f, 21f, 8f, 21f, 8f, 10f, 6f, 12f, 3f, 8f, 8f, 4f)
+                }
+                36 -> { // Teleport to a player: directional portal.
+                    oval(3f, 3f, 16f, 21f); poly(12f, 7f, 19f, 12f, 12f, 17f); line(19f, 12f, 8f, 12f)
+                }
+                37 -> { // Bring a player here: person with inward arrow.
+                    circle(8f, 6f, 3f); poly(2f, 20f, 3f, 15f, 6f, 12f, 10f, 12f, 13f, 15f, 14f, 20f)
+                    poly(15f, 8f, 21f, 12f, 15f, 16f); line(21f, 12f, 11f, 12f)
+                }
+                38 -> { // Teleport to a vehicle: car and portal.
+                    oval(2f, 3f, 12f, 21f); rect(9f, 10f, 21f, 17f, 2f); circle(12f, 18f, 1.5f); circle(18f, 18f, 1.5f)
+                    poly(14f, 10f, 16f, 7f, 19f, 7f, 21f, 10f)
+                }
+                39 -> { // Bring a vehicle here: car with inward arrow.
+                    rect(3f, 10f, 15f, 17f, 2f); circle(6f, 18f, 1.5f); circle(12f, 18f, 1.5f)
+                    poly(16f, 5f, 22f, 9f, 16f, 13f); line(22f, 9f, 10f, 9f)
                 }
                 35 -> { // Mask.
                     oval(4f, 5f, 20f, 19f)
