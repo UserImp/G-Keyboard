@@ -27,6 +27,84 @@ import org.json.JSONObject
 
 data class PunishmentTemplate(val category: String, val name: String, val command: String, val time: String, val reason: String)
 data class QuickResponse(val name: String, val command: String, val text: String)
+data class AdminCommand(val command: String, val description: String, val level: Int)
+
+object AdminCommandStorage {
+    private const val PREFS = "gkeyboard_settings"
+    private const val KEY = "admin_commands"
+    private val defaults = listOf(
+        "/alic" to "Просмотр лицензий игрока по ID.", "/flip" to "Перевернуть транспорт по ID игрока.",
+        "/fixcar" to "Починить транспорт по ID игрока.", "/getinfo" to "Просмотр активных наказаний игрока.",
+        "/spawn" to "Телепортировать игрока на место его захода в игру.", "/freeze" to "Заморозить игрока.",
+        "/tp" to "Телепорт по навигатору (GPS).", "/stats" to "Просмотр статистики игрока.",
+        "/slap" to "Подбросить игрока.", "/mark" to "Установка маркера для телепортации.",
+        "/gotomark" to "Телепорт на маркер.", "/weap" to "Просмотр имеющегося оружия у игрока.",
+        "/skills" to "Просмотр навыков владения оружием игрока.", "/kick" to "Отключить игрока от сервера.",
+        "/mute" to "Выдать блокировку игрового и голосового чатов.", "/unmute" to "Снять блокировку игрового и голосового чатов.",
+        "/offmute" to "Выдать блокировку игрового и голосового чатов игроку, который находится не в онлайне.",
+        "/jail" to "Выдать Деморган игроку.", "/unjail" to "Выпустить игрока из Деморгана.",
+        "/offjail" to "Выдать Деморган игроку, который находится не в онлайне.",
+        "/offunjail" to "Выпустить игрока из Деморгана, который находится не в онлайне.",
+        "/rmute" to "Выдать игроку блокировку на написание в репорт.", "/runmute" to "Снять игроку блокировку на написание в репорт.",
+        "/gotocar" to "Телепортироваться по ID транспортного средства.", "/getcar" to "Телепортировать транспорт к себе по его ID.",
+        "/goto" to "Телепортироваться к игроку по его ID.",
+        "/checkpunish" to "Проверка истории наказаний за n-ый промежуток времени игрока.",
+        "/heal" to "Поднимает игрока, который находится в состоянии нокдауна (Knock Down).",
+        "/deadlist" to "Показывает последние 10 смертей игрока на аккаунте.",
+        "/ban" to "Выдать блокировку игрового аккаунта игроку.", "/warn" to "Выдать предупреждение игроку.",
+        "/offwarn" to "Выдать предупреждение игроку, который находится не в онлайне.",
+        "/unwarn" to "Снять предупреждение игроку, который находится в онлайне.",
+        "/offunwarn" to "Снять предупреждение игроку, который находится не в онлайне.",
+        "/skick" to "Отключить игрока от сервера без уведомления в чате.",
+        "/veh_find" to "Просмотр загруженного транспорта по критериям.",
+        "/gethere" to "Телепортировать игрока к себе по его ID.",
+        "/hpall" to "Выдать игрокам уровень здоровья в радиусе (Heatpoints).",
+        "/weapall" to "Отобрать оружие у игроков в радиусе 100 метров.",
+        "/uncuff" to "Снять наручники или верёвку с игрока по его ID.",
+        "/untie" to "Снять мешок с головы игрока по его ID.",
+        "/find" to "Просмотр списков людей, которые находятся в той или иной фракции.",
+        "/acceptgnews" to "Одобрить государственную волну.",
+        "/as" to "Отправляет сообщение игрокам в радиусе 100 метров.",
+        "/tempfrac" to "Тайно добавляет игрока во фракцию на первый ранг.",
+        "/sban" to "Выдать блокировку игрового аккаунта без уведомления в чате.",
+        "/unban" to "Снять игроку блокировку игрового аккаунта.",
+        "/offban" to "Выдать блокировку игрового аккаунта игроку, который не находится в онлайне.",
+        "/house" to "Телепортация к дому по его ID.", "/biz" to "Телепортация к бизнесу по его ID.",
+        "/setskin" to "Выдать временный скин игроку по его ID.",
+        "/rgun" to "Отобрать всё оружие у игрока по его ID.",
+        "/setfuel" to "Установить количество бензина в транспорте по его ID.",
+        "/getname" to "Узнать Nick_Name игрока по номеру его аккаунта.",
+        "/spcar" to "Заспавнить транспорт по его ID.", "/spcars" to "Заспавнить транспорт по критериям.",
+        "/history" to "Узнать историю смены Nick_Name игрока.", "/lip" to "Проверить игрока на твинки.",
+        "/leaders" to "Просмотреть список лидеров, находящихся на своих постах.",
+        "/arm" to "Выдать бронежилет игроку."
+    )
+    fun load(context: Context): MutableList<AdminCommand> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY, null)
+        if (raw == null) {
+            val initial = defaults.map { AdminCommand(it.first, it.second, 1) }.toMutableList()
+            save(context, initial)
+            return initial
+        }
+        val result = mutableListOf<AdminCommand>()
+        try {
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                result.add(AdminCommand(item.optString("command"), item.optString("description"), item.optInt("level", 1).coerceIn(1, 5)))
+            }
+        } catch (_: Exception) { }
+        return result
+    }
+    fun save(context: Context, items: List<AdminCommand>) {
+        val array = JSONArray()
+        items.forEach { item -> array.put(JSONObject().apply {
+            put("command", item.command); put("description", item.description); put("level", item.level.coerceIn(1, 5))
+        }) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
+    }
+}
 object QuickResponseStorage {
     private const val KEY = "quick_responses"
     fun load(context: Context): MutableList<QuickResponse> {
@@ -415,13 +493,111 @@ class MainActivity : Activity() {
             setTextColor(silver)
             setPadding(4, 18, 4, 6)
         })
-        content.addView(TextView(this).apply {
-            text = "Здесь будут команды и настройка минимального уровня администратора для каждой. Список команд и описания добавим позже."
-            textSize = 14f
-            setTextColor(Color.rgb(205, 190, 220))
-            setPadding(6, 4, 6, 12)
-        })
+        showAdminCommandList()
         button("← Назад") { showSettingsPage() }
+    }
+
+    private fun showAdminCommandList() {
+        val items = AdminCommandStorage.load(this)
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        items.forEach { item ->
+            val card = templateCard().apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(12, 8, 8, 8)
+            }
+            card.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(this@MainActivity).apply {
+                    text = item.command; textSize = 17f
+                    typeface = Typeface.create("serif", Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = item.description; textSize = 12f
+                    setTextColor(Color.rgb(195, 181, 210))
+                    setPadding(0, 2, 6, 0)
+                })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            card.addView(actionButton("Ур. " + item.level) {
+                showAdminCommandLevelEditor(item)
+            }, LinearLayout.LayoutParams(-2, -2))
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 3, 0, 3) })
+        }
+        scroll.addView(list)
+        content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        content.addView(actionButton("+") { showAdminCommandEditor() }, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private fun showAdminCommandLevelEditor(item: AdminCommand) {
+        val latest = AdminCommandStorage.load(this)
+        val index = latest.indexOfFirst { it.command.equals(item.command, ignoreCase = true) }
+        if (index < 0) return
+        AlertDialog.Builder(this)
+            .setTitle("Уровень команды " + item.command)
+            .setSingleChoiceItems((1..5).map { "Уровень " + it }.toTypedArray(), item.level - 1) { dialog, which ->
+                latest[index] = latest[index].copy(level = which + 1)
+                AdminCommandStorage.save(this, latest)
+                dialog.dismiss()
+                showAdministratorSettings()
+            }
+            .setNegativeButton("Отмена", null)
+            .create().also { styleGothicDialog(it); it.show() }
+    }
+
+    private fun showAdminCommandEditor() {
+        val commandInput = EditText(this).apply {
+            hint = "/command"; setSingleLine(true)
+            setTextColor(silver); setHintTextColor(Color.rgb(150, 130, 170))
+        }
+        var selectedLevel = 1
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(8, 4, 8, 4)
+            addView(TextView(this@MainActivity).apply {
+                text = "Название команды"; textSize = 15f
+                setTextColor(silver); setPadding(2, 4, 2, 3)
+            })
+            addView(commandInput)
+            addView(TextView(this@MainActivity).apply {
+                text = "Требуемый уровень"; textSize = 15f
+                setTextColor(silver); setPadding(2, 12, 2, 3)
+            })
+            val levels = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            }
+            (1..5).forEach { value ->
+                levels.addView(actionButton(value.toString()) {
+                    selectedLevel = value
+                    for (i in 0 until levels.childCount) {
+                        val b = levels.getChildAt(i) as? Button ?: continue
+                        b.text = if (i + 1 == selectedLevel) "✓ " + selectedLevel else (i + 1).toString()
+                    }
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(2, 2, 2, 2) })
+            }
+            addView(levels)
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Добавить команду").setView(form)
+            .setNegativeButton("Отмена", null).setPositiveButton("Добавить", null).create()
+        styleGothicDialog(dialog)
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val command = commandInput.text.toString().trim()
+                if (!Regex("^/[A-Za-z0-9_]+$").matches(command)) {
+                    commandInput.error = "Введите команду, начиная с /"; return@setOnClickListener
+                }
+                val latest = AdminCommandStorage.load(this)
+                if (latest.any { it.command.equals(command, ignoreCase = true) }) {
+                    commandInput.error = "Такая команда уже есть"; return@setOnClickListener
+                }
+                latest.add(AdminCommand(command, "Пользовательская команда", selectedLevel))
+                AdminCommandStorage.save(this, latest)
+                dialog.dismiss()
+                showAdministratorSettings()
+            }
+        }
+        dialog.show()
     }
 
     private fun showImportExportMenu() {
