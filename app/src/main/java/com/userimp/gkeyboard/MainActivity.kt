@@ -83,7 +83,7 @@ object AdminCommandStorage {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val raw = prefs.getString(KEY, null)
         if (raw == null) {
-            val initial = defaults.map { AdminCommand(it.first, it.second, 1) }.toMutableList()
+            val initial = defaults.map { AdminCommand(it.first, it.second, 0) }.toMutableList()
             save(context, initial)
             return initial
         }
@@ -92,7 +92,7 @@ object AdminCommandStorage {
             val array = JSONArray(raw)
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
-                result.add(AdminCommand(item.optString("command"), item.optString("description"), item.optInt("level", 1).coerceIn(1, 5)))
+                result.add(AdminCommand(item.optString("command"), item.optString("description"), item.optInt("level", 0).coerceIn(0, 5)))
             }
         } catch (_: Exception) { }
         return result
@@ -100,7 +100,7 @@ object AdminCommandStorage {
     fun save(context: Context, items: List<AdminCommand>) {
         val array = JSONArray()
         items.forEach { item -> array.put(JSONObject().apply {
-            put("command", item.command); put("description", item.description); put("level", item.level.coerceIn(1, 5))
+            put("command", item.command); put("description", item.description); put("level", item.level.coerceIn(0, 5))
         }) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
     }
@@ -502,99 +502,82 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         items.forEach { item ->
-            val card = templateCard().apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(12, 8, 8, 8)
-            }
+            val card = templateCard().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(12, 8, 8, 8) }
+            card.setOnClickListener { showAdminCommandLevelEditor(item) }
+            card.setOnLongClickListener { if (item.description == "Пользовательская команда") showAdminCustomCommandMenu(item) else showAdminCommandLevelEditor(item); true }
             card.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(TextView(this@MainActivity).apply {
-                    text = item.command; textSize = 17f
-                    typeface = Typeface.create("serif", Typeface.BOLD)
-                    setTextColor(Color.WHITE)
-                })
-                addView(TextView(this@MainActivity).apply {
-                    text = item.description; textSize = 12f
-                    setTextColor(Color.rgb(195, 181, 210))
-                    setPadding(0, 2, 6, 0)
-                })
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            card.addView(actionButton("Ур. " + item.level) {
-                showAdminCommandLevelEditor(item)
-            }, LinearLayout.LayoutParams(-2, -2))
-            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 3, 0, 3) })
+                addView(TextView(this@MainActivity).apply { text = item.command; textSize = 17f; typeface = Typeface.create("serif", Typeface.BOLD); setTextColor(Color.WHITE) })
+                addView(TextView(this@MainActivity).apply { text = item.description; textSize = 12f; setTextColor(Color.rgb(195,181,210)); setPadding(0,2,6,0) })
+                if (item.description == "Пользовательская команда") addView(TextView(this@MainActivity).apply { text = "Пользовательская"; textSize = 10f; setTextColor(Color.rgb(190,145,235)) })
+            }, LinearLayout.LayoutParams(0,-2,1f))
+            card.addView(actionButton(if (item.level == 0) "Ур. —" else "Ур. " + item.level) { showAdminCommandLevelEditor(item) })
+            list.addView(card, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,3,0,3) })
         }
         scroll.addView(list)
-        content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        content.addView(actionButton("+") { showAdminCommandEditor() }, LinearLayout.LayoutParams(-1, -2))
+        content.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
+        content.addView(actionButton("+") { showAdminCommandEditor() }, LinearLayout.LayoutParams(-1,-2))
     }
 
     private fun showAdminCommandLevelEditor(item: AdminCommand) {
         val latest = AdminCommandStorage.load(this)
-        val index = latest.indexOfFirst { it.command.equals(item.command, ignoreCase = true) }
+        val index = latest.indexOfFirst { it.command.equals(item.command, true) }
         if (index < 0) return
-        AlertDialog.Builder(this)
-            .setTitle("Уровень команды " + item.command)
-            .setSingleChoiceItems((1..5).map { "Уровень " + it }.toTypedArray(), item.level - 1) { dialog, which ->
-                latest[index] = latest[index].copy(level = which + 1)
-                AdminCommandStorage.save(this, latest)
-                dialog.dismiss()
-                showAdministratorSettings()
-            }
-            .setNegativeButton("Отмена", null)
-            .create().also { styleGothicDialog(it); it.show() }
+        val options = listOf("Не задан") + (1..5).map { "Уровень " + it }
+        AlertDialog.Builder(this).setTitle("Уровень команды " + item.command)
+            .setSingleChoiceItems(options.toTypedArray(), item.level) { dialog, which ->
+                latest[index] = latest[index].copy(level = which)
+                AdminCommandStorage.save(this, latest); dialog.dismiss(); showAdministratorSettings()
+            }.setNegativeButton("Отмена", null).create().also { styleGothicDialog(it); it.show() }
     }
 
-    private fun showAdminCommandEditor() {
-        val commandInput = EditText(this).apply {
-            hint = "/command"; setSingleLine(true)
-            setTextColor(silver); setHintTextColor(Color.rgb(150, 130, 170))
-        }
-        var selectedLevel = 1
+    private fun showAdminCustomCommandMenu(item: AdminCommand) {
+        AlertDialog.Builder(this).setTitle(item.command).setItems(arrayOf("Редактировать", "Удалить")) { dialog, which ->
+            dialog.dismiss()
+            if (which == 0) showAdminCommandEditor(item) else
+                AlertDialog.Builder(this).setTitle("Удалить команду?")
+                    .setMessage("Команда ${item.command} будет удалена.")
+                    .setNegativeButton("Отмена", null)
+                    .setPositiveButton("Удалить") { _, _ ->
+                        AdminCommandStorage.save(this, AdminCommandStorage.load(this).filterNot { it.command.equals(item.command, true) })
+                        showAdministratorSettings()
+                    }.create().also { styleGothicDialog(it); it.show() }
+        }.create().also { styleGothicDialog(it); it.show() }
+    }
+
+    private fun showAdminCommandEditor(existing: AdminCommand? = null) {
+        val input = EditText(this).apply { hint = "/command"; setSingleLine(true); setTextColor(silver); setHintTextColor(Color.rgb(150,130,170)); setText(existing?.command.orEmpty()) }
+        var level = existing?.level ?: 0
         val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(8, 4, 8, 4)
-            addView(TextView(this@MainActivity).apply {
-                text = "Название команды"; textSize = 15f
-                setTextColor(silver); setPadding(2, 4, 2, 3)
-            })
-            addView(commandInput)
-            addView(TextView(this@MainActivity).apply {
-                text = "Требуемый уровень"; textSize = 15f
-                setTextColor(silver); setPadding(2, 12, 2, 3)
-            })
-            val levels = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            orientation = LinearLayout.VERTICAL; setPadding(8,4,8,4)
+            addView(TextView(this@MainActivity).apply { text = "Название команды"; setTextColor(silver) })
+            addView(input)
+            addView(TextView(this@MainActivity).apply { text = "Требуемый уровень"; setTextColor(silver); setPadding(2,12,2,3) })
+            val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            (0..5).forEach { n ->
+                row.addView(actionButton(if (n == level) "✓ " + if (n == 0) "—" else n.toString() else if (n == 0) "—" else n.toString()) {
+                    level = n
+                    for (i in 0 until row.childCount) (row.getChildAt(i) as? Button)?.text =
+                        if (i == level) "✓ " + if (i == 0) "—" else i.toString() else if (i == 0) "—" else i.toString()
+                }, LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(2,2,2,2) })
             }
-            (1..5).forEach { value ->
-                levels.addView(actionButton(value.toString()) {
-                    selectedLevel = value
-                    for (i in 0 until levels.childCount) {
-                        val b = levels.getChildAt(i) as? Button ?: continue
-                        b.text = if (i + 1 == selectedLevel) "✓ " + selectedLevel else (i + 1).toString()
-                    }
-                }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(2, 2, 2, 2) })
-            }
-            addView(levels)
+            addView(row)
         }
-        val dialog = AlertDialog.Builder(this).setTitle("Добавить команду").setView(form)
-            .setNegativeButton("Отмена", null).setPositiveButton("Добавить", null).create()
+        val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "Добавить команду" else "Редактировать команду")
+            .setView(form).setNegativeButton("Отмена", null).setPositiveButton(if (existing == null) "Добавить" else "Сохранить", null).create()
         styleGothicDialog(dialog)
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val command = commandInput.text.toString().trim()
-                if (!Regex("^/[A-Za-z0-9_]+$").matches(command)) {
-                    commandInput.error = "Введите команду, начиная с /"; return@setOnClickListener
-                }
+                val command = input.text.toString().trim()
+                if (!Regex("^/[A-Za-z0-9_]+$").matches(command)) { input.error = "Введите команду, начиная с /"; return@setOnClickListener }
                 val latest = AdminCommandStorage.load(this)
-                if (latest.any { it.command.equals(command, ignoreCase = true) }) {
-                    commandInput.error = "Такая команда уже есть"; return@setOnClickListener
+                if (latest.any { it.command.equals(command,true) && !it.command.equals(existing?.command,true) }) { input.error = "Такая команда уже есть"; return@setOnClickListener }
+                if (existing == null) latest.add(AdminCommand(command,"Пользовательская команда",level))
+                else {
+                    val idx = latest.indexOfFirst { it.command.equals(existing.command,true) }
+                    if (idx >= 0) latest[idx] = latest[idx].copy(command=command,level=level)
                 }
-                latest.add(AdminCommand(command, "Пользовательская команда", selectedLevel))
-                AdminCommandStorage.save(this, latest)
-                dialog.dismiss()
-                showAdministratorSettings()
+                AdminCommandStorage.save(this,latest); dialog.dismiss(); showAdministratorSettings()
             }
         }
         dialog.show()
