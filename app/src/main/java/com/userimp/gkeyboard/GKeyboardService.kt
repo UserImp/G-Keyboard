@@ -308,9 +308,7 @@ class GKeyboardService : InputMethodService() {
 
     private fun showAdmin(root: LinearLayout, back: Screen) {
         addHeading(root, "Админ")
-        // Keep the Back button at the bottom of the keyboard surface and
-        // move the action tiles lower into the otherwise unused space.
-        root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        // Keep the Admin heading directly above its action tiles.
         addActionGrid(root, listOf(
             "Команды" to { screen = Screen.ADMIN_COMMANDS; refreshKeyboard() },
             "Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = false; screen = Screen.REPORT_ID; refreshKeyboard() },
