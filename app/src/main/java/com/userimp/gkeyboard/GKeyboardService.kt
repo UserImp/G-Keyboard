@@ -113,7 +113,7 @@ class GKeyboardService : InputMethodService() {
     private enum class ChatMode { OFF, A, N }
 
     private enum class Screen {
-        KEYBOARD, ADMIN, ADMIN_COMMANDS, MOVEMENT, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
+        KEYBOARD, ADMIN, ADMIN_COMMANDS, MOVEMENT, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
         REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES
     }
 
@@ -185,6 +185,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
                 Screen.ADMIN_COMMANDS -> showAdminCommands(root)
                 Screen.MOVEMENT -> showMovement(root)
+                Screen.UTILITIES -> showUtilities(root)
                 Screen.COMMAND_INPUT -> showCommandInputPanel(root)
                 Screen.SPEC_ADMIN -> showAdmin(root, specReturnScreen)
                 Screen.TELEPORT -> showPlaceholder(root, "Телепорт", "Функции телепорта будут добавлены после согласования.")
@@ -324,7 +325,8 @@ class GKeyboardService : InputMethodService() {
             "Команды" to { screen = Screen.ADMIN_COMMANDS; refreshKeyboard() },
             "Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = false; screen = Screen.REPORT_ID; refreshKeyboard() },
             "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() },
-            "Перемещения" to { screen = Screen.MOVEMENT; refreshKeyboard() }
+            "Перемещения" to { screen = Screen.MOVEMENT; refreshKeyboard() },
+            "Утилиты" to { screen = Screen.UTILITIES; refreshKeyboard() }
         ))
         if (back == Screen.KEYBOARD) addBack(root, back)
         else addAction(root, "Вернуться к репорту") { screen = back; refreshKeyboard() }
@@ -356,6 +358,67 @@ class GKeyboardService : InputMethodService() {
                     "Переместиться к маркеру" -> 27
                     else -> 28
                 }
+                row.addView(commandTile(label, icon, action), weightedParams(1f, 40))
+            }
+            if (group.size == 1) row.addView(View(this), weightedParams(1f, 40))
+            root.addView(row)
+        }
+        addAction(root, "⌨ Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
+    }
+
+    private fun showUtilities(root: LinearLayout) {
+        addHeading(root, "Утилиты")
+        val items = listOf(
+            "Неуязвимость" to 29 to { sendCommand("/gm") },
+            "Здоровье" to 30 to {
+                beginTwoCommandInputs(
+                    "Здоровье", "ID игрока", "Значение (0–100)",
+                    firstNumeric = true, secondNumeric = true,
+                    backScreen = Screen.UTILITIES,
+                    validate = { id, value ->
+                        when {
+                            id.toIntOrNull() == null -> "Введите корректный ID игрока"
+                            value.toIntOrNull() !in 0..100 -> "Значение должно быть от 0 до 100"
+                            else -> null
+                        }
+                    }
+                ) { id, value -> sendCommand("/hp $id $value") }
+            },
+            "Бронежилет" to 31 to {
+                beginTwoCommandInputs(
+                    "Бронежилет", "ID игрока", "Значение (0–100)",
+                    firstNumeric = true, secondNumeric = true,
+                    backScreen = Screen.UTILITIES,
+                    validate = { id, value ->
+                        when {
+                            id.toIntOrNull() == null -> "Введите корректный ID игрока"
+                            value.toIntOrNull() !in 0..100 -> "Значение должно быть от 0 до 100"
+                            else -> null
+                        }
+                    }
+                ) { id, value -> sendCommand("/arm $id $value") }
+            },
+            "ID Транспорта" to 32 to { sendCommand("/dl") },
+            "Анти-экзорцист" to 33 to { sendCommand("/headmove") },
+            "Модный приговор" to 34 to {
+                beginTwoCommandInputs(
+                    "Модный приговор", "ID игрока", "ID одежды",
+                    firstNumeric = true, secondNumeric = true,
+                    backScreen = Screen.UTILITIES,
+                    validate = { player, skin ->
+                        when {
+                            player.toIntOrNull() == null -> "Введите корректный ID игрока"
+                            skin.toIntOrNull() == null -> "Введите корректный ID одежды"
+                            else -> null
+                        }
+                    }
+                ) { player, skin -> sendCommand("/setskin $player $skin") }
+            }
+        )
+        items.chunked(2).forEach { group ->
+            val row = horizontal()
+            group.forEach { (entry, action) ->
+                val (label, icon) = entry
                 row.addView(commandTile(label, icon, action), weightedParams(1f, 40))
             }
             if (group.size == 1) row.addView(View(this), weightedParams(1f, 40))
@@ -553,6 +616,26 @@ class GKeyboardService : InputMethodService() {
                 26 -> { oval(3f, 3f, 17f, 17f); line(10f, 6f, 10f, 14f); line(6f, 10f, 14f, 10f); poly(14f, 14f, 20f, 20f) }
                 27 -> { circle(5f, 18f, 2.5f); circle(19f, 6f, 2.5f); poly(7f, 17f, 11f, 12f, 15f, 12f, 18f, 8f); poly(14f, 8f, 18f, 8f, 18f, 12f) }
                 28 -> { rect(5f, 3f, 19f, 21f, 2f); line(12f, 6f, 12f, 17f); poly(8f, 13f, 12f, 17f, 16f, 13f) }
+                29 -> { // Invincibility: protective aura.
+                    circle(12f, 12f, 9f); circle(12f, 12f, 5f); poly(9f, 12f, 11f, 14f, 15f, 9f)
+                }
+                30 -> { // Medical cross.
+                    rect(9f, 3f, 15f, 21f, 1f); rect(3f, 9f, 21f, 15f, 1f)
+                }
+                31 -> { // Armor shield.
+                    poly(12f, 2.5f, 20f, 6f, 19f, 14f, 12f, 21.5f, 5f, 14f, 4f, 6f, 12f, 2.5f)
+                    poly(8f, 12f, 11f, 15f, 16f, 9f)
+                }
+                32 -> { // Vehicle ID plate.
+                    rect(2.5f, 5f, 21.5f, 19f, 3f); line(6f, 9f, 18f, 9f); line(6f, 13f, 18f, 13f); line(6f, 16f, 12f, 16f)
+                }
+                33 -> { // Neck rotation.
+                    circle(12f, 7f, 3f); poly(7f, 21f, 7f, 16f, 10f, 12f, 14f, 12f, 17f, 16f, 17f, 21f)
+                    canvas.drawArc(2f, 2f, 22f, 22f, 205f, 115f, false, paint); poly(3f, 7f, 3f, 3f, 7f, 4f)
+                }
+                34 -> { // Shirt.
+                    poly(8f, 4f, 12f, 6f, 16f, 4f, 21f, 8f, 18f, 12f, 16f, 10f, 16f, 21f, 8f, 21f, 8f, 10f, 6f, 12f, 3f, 8f, 8f, 4f)
+                }
 
             }
             canvas.restoreToCount(save)
@@ -616,8 +699,10 @@ class GKeyboardService : InputMethodService() {
         title: String, firstHint: String, secondHint: String,
         firstNumeric: Boolean = false, secondNumeric: Boolean = false,
         validate: ((String, String) -> String?)? = null,
+        backScreen: Screen = Screen.ADMIN_COMMANDS,
         onSubmit: (String, String) -> Unit
     ) {
+        commandInputBackScreen = backScreen
         commandInputTitle = title
         commandInputHint = firstHint
         commandInputNumeric = firstNumeric
