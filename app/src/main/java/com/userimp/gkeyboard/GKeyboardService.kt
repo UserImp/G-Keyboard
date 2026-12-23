@@ -288,8 +288,9 @@ class GKeyboardService : InputMethodService() {
         addHeading(root, "Команды")
         val scroll = android.widget.ScrollView(this).apply { isFillViewport = false }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val commandItems = mutableListOf<Pair<String, () -> Unit>>()
         fun tile(label: String, action: () -> Unit) {
-            addAction(list, label, action = action)
+            commandItems += label to action
         }
         fun idCommand(title: String, command: String) {
             tile(title) { showCommandInput(title, "ID игрока", false) { value -> sendCommand("$command $value") } }
@@ -335,6 +336,20 @@ class GKeyboardService : InputMethodService() {
         tile("Нужна помощь") { showAdminHelpIdDialog() }
         tile("Админы") { sendCommand("/admins") }
         tile("Лидеры") { sendCommand("/leaders") }
+        commandItems.chunked(4).forEach { group ->
+            val row = horizontal().apply { weightSum = 4f }
+            group.forEach { (label, action) ->
+                row.addView(actionTile(label, action = action), LinearLayout.LayoutParams(0, dp(54), 1f).apply {
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                })
+            }
+            repeat(4 - group.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, dp(54), 1f).apply {
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                })
+            }
+            list.addView(row)
+        }
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         addBack(root, Screen.ADMIN)
