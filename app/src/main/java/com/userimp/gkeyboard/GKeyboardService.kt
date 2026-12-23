@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.FrameLayout
@@ -32,6 +33,8 @@ class GKeyboardService : InputMethodService() {
     private var shiftOnce = false
     private var lastShiftTap = 0L
     private var keyboardRoot: LinearLayout? = null
+    private var lastKeyboardHeightPx = 0
+    private var renderedScreen: Screen? = null
     private var suggestionsRow: LinearLayout? = null
     private val characterButtons = mutableListOf<Pair<Button, Char>>()
     private var screen = Screen.KEYBOARD
@@ -136,6 +139,14 @@ class GKeyboardService : InputMethodService() {
 
     private fun refreshKeyboard() {
         keyboardRoot?.let { root ->
+            if (renderedScreen == Screen.KEYBOARD && root.height > 0) {
+                lastKeyboardHeightPx = root.height
+            }
+            if (lastKeyboardHeightPx > 0) {
+                root.layoutParams = (root.layoutParams ?: ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, lastKeyboardHeightPx
+                )).apply { height = lastKeyboardHeightPx }
+            }
             root.removeAllViews()
             // Keep the keyboard surface opaque on every screen so the game image
             // cannot bleed through the keyboard panel.
@@ -169,6 +180,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.QUICK_RESPONSE_ID -> showIdPad(root, "Быстрый ответ · введите ID", Screen.KEYBOARD)
                 Screen.QUICK_RESPONSE_TEMPLATES -> showQuickResponseTemplates(root)
             }
+            renderedScreen = screen
         }
     }
 
@@ -182,6 +194,11 @@ class GKeyboardService : InputMethodService() {
             ).apply { setStroke(dp(1), Color.rgb(75, 54, 98)); cornerRadius = dp(14).toFloat() }
         }
         keyboardRoot = root
+        root.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            if (screen == Screen.KEYBOARD && bottom > top) {
+                lastKeyboardHeightPx = bottom - top
+            }
+        }
         refreshKeyboard()
         return root
     }
