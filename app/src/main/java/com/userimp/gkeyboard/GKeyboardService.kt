@@ -148,7 +148,9 @@ class GKeyboardService : InputMethodService() {
                 // extra room above the on-screen text keyboard.
                 val targetHeight = when (screen) {
                     Screen.KEYBOARD -> lastKeyboardHeightPx
-                    Screen.ADMIN_COMMANDS, Screen.COMMAND_INPUT -> minOf(
+                    Screen.ADMIN_COMMANDS, Screen.COMMAND_INPUT,
+                    Screen.SPEC_ID, Screen.REPORT_ID, Screen.REPORT_SUSPECT_ID,
+                    Screen.PUNISHMENT_ID, Screen.QUICK_RESPONSE_ID -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
@@ -1185,8 +1187,9 @@ class GKeyboardService : InputMethodService() {
             text = label
             textSize = 11f
             isAllCaps = false
-            minHeight = 0
-            minimumHeight = 0
+            // Keep touch targets readable and comfortably sized in every panel.
+            minHeight = dp(38)
+            minimumHeight = dp(38)
             setTextColor(when { danger -> Color.rgb(255, 224, 241); azure -> Color.rgb(220, 248, 255); else -> Color.rgb(239, 232, 255) })
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
