@@ -40,6 +40,9 @@ class GKeyboardService : InputMethodService() {
     private var commandInputTitle = ""
     private var commandInputHint = ""
     private var commandInputNumeric = false
+    private var commandInputSecondNumeric = false
+    private var commandInputValidator: ((String) -> String?)? = null
+    private var commandInputTwoValidator: ((String, String) -> String?)? = null
     private var commandInputValue = ""
     private var commandInputSecondHint: String? = null
     private var commandInputSecondValue = ""
@@ -306,10 +309,9 @@ class GKeyboardService : InputMethodService() {
             tile(title) { beginCommandInput(title, "ID игрока", true) { value -> sendCommand("$command $value") } }
         }
         tile("Заспавнить ТС в радиусе") {
-            beginCommandInput("Заспавнить ТС в радиусе", "Количество (1–3)", true) { value ->
-                val n = value.toIntOrNull()
-                if (n in 1..3) sendCommand("/spcars $n")
-                else android.widget.Toast.makeText(this, "Введите число от 1 до 3", android.widget.Toast.LENGTH_SHORT).show()
+            beginCommandInput("Заспавнить ТС в радиусе", "Количество (1–3)", true,
+                validate = { value -> if (value.toIntOrNull() in 1..3) null else "Введите число от 1 до 3" }) { value ->
+                sendCommand("/spcars ${value.toInt()}")
             }
         }
         tile("Заспавнить ТС") { beginCommandInput("Заспавнить ТС", "ID автомобиля", true) { value -> sendCommand("/spcar $value") } }
@@ -320,11 +322,15 @@ class GKeyboardService : InputMethodService() {
         idCommand("Заспавнить", "/spawn")
         idCommand("Статистика", "/stats")
         tile("Заправить ТС") {
-            beginTwoCommandInputs("Заправить ТС", "ID транспорта", "Бензин (0–150)") { id, fuel ->
-                val amount = fuel.toIntOrNull()
-                if (amount in 0..150) sendCommand("/setfuel $id $amount")
-                else android.widget.Toast.makeText(this, "Количество бензина: от 0 до 150", android.widget.Toast.LENGTH_SHORT).show()
-            }
+            beginTwoCommandInputs("Заправить ТС", "ID транспорта", "Бензин (0–150)",
+                firstNumeric = true, secondNumeric = true,
+                validate = { id, fuel ->
+                    when {
+                        id.toIntOrNull() == null -> "Введите корректный ID транспорта"
+                        fuel.toIntOrNull() !in 0..150 -> "Количество бензина: от 0 до 150"
+                        else -> null
+                    }
+                }) { id, fuel -> sendCommand("/setfuel $id $fuel") }
         }
         idCommand("Лицензии", "/alic")
         tile("Заморозить\nРазморозить") { sendCommand("/freeze") }
@@ -333,10 +339,15 @@ class GKeyboardService : InputMethodService() {
         idCommand("Снять наручники", "/uncuff")
         idCommand("Снять мешок", "/untie")
         tile("История наказаний") {
-            beginTwoCommandInputs("История наказаний", "ID игрока или никнейм", "Количество дней") { target, days ->
-                if (days.toIntOrNull()?.let { it > 0 } == true) sendCommand("/checkpunish $target $days")
-                else android.widget.Toast.makeText(this, "Укажите количество дней", android.widget.Toast.LENGTH_SHORT).show()
-            }
+            beginTwoCommandInputs("История наказаний", "ID игрока или никнейм", "Количество дней",
+                firstNumeric = false, secondNumeric = true,
+                validate = { target, days ->
+                    when {
+                        target.isBlank() -> "Укажите ID игрока или никнейм"
+                        days.toIntOrNull()?.let { it > 0 } != true -> "Укажите количество дней"
+                        else -> null
+                    }
+                }) { target, days -> sendCommand("/checkpunish $target $days") }
         }
         idCommand("Активные наказания", "/getinfo")
         idCommand("Поднять игрока", "/heal")
@@ -365,10 +376,17 @@ class GKeyboardService : InputMethodService() {
         addBack(root, Screen.ADMIN)
     }
 
-    private fun beginCommandInput(title: String, hint: String, numeric: Boolean, onSubmit: (String) -> Unit) {
+    private fun beginCommandInput(
+        title: String, hint: String, numeric: Boolean,
+        validate: ((String) -> String?)? = null,
+        onSubmit: (String) -> Unit
+    ) {
         commandInputTitle = title
         commandInputHint = hint
         commandInputNumeric = numeric
+        commandInputSecondNumeric = false
+        commandInputValidator = validate
+        commandInputTwoValidator = null
         commandInputValue = ""
         commandInputSecondHint = null
         commandInputSecondValue = ""
@@ -379,10 +397,18 @@ class GKeyboardService : InputMethodService() {
         refreshKeyboard()
     }
 
-    private fun beginTwoCommandInputs(title: String, firstHint: String, secondHint: String, onSubmit: (String, String) -> Unit) {
+    private fun beginTwoCommandInputs(
+        title: String, firstHint: String, secondHint: String,
+        firstNumeric: Boolean = false, secondNumeric: Boolean = false,
+        validate: ((String, String) -> String?)? = null,
+        onSubmit: (String, String) -> Unit
+    ) {
         commandInputTitle = title
         commandInputHint = firstHint
-        commandInputNumeric = false
+        commandInputNumeric = firstNumeric
+        commandInputSecondNumeric = secondNumeric
+        commandInputValidator = null
+        commandInputTwoValidator = validate
         commandInputValue = ""
         commandInputSecondHint = secondHint
         commandInputSecondValue = ""
@@ -415,13 +441,15 @@ class GKeyboardService : InputMethodService() {
         }, LinearLayout.LayoutParams(0, dp(30), 1f))
         header.addView(actionTile("← Назад") {
             if (commandInputSecondHint != null && commandInputStep == 1) {
-                commandInputStep = 0; commandInputValue = commandInputValue
+                commandInputStep = 0
             } else { screen = Screen.ADMIN_COMMANDS }
             refreshKeyboard()
         }, LinearLayout.LayoutParams(dp(82), dp(30)))
         panel.addView(header)
 
-        val current = if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondValue else commandInputValue
+        val secondStep = commandInputSecondHint != null && commandInputStep == 1
+        val activeNumeric = if (secondStep) commandInputSecondNumeric else commandInputNumeric
+        val current = if (secondStep) commandInputSecondValue else commandInputValue
         val display = TextView(this).apply {
             text = if (current.isBlank()) {
                 if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondHint else commandInputHint
@@ -432,7 +460,7 @@ class GKeyboardService : InputMethodService() {
         }
         panel.addView(display, LinearLayout.LayoutParams(-1, dp(42)).apply { setMargins(dp(2), dp(3), dp(2), dp(4)) })
 
-        if (commandInputNumeric) {
+        if (activeNumeric) {
             listOf("1","2","3","4","5","6","7","8","9","0").chunked(5).forEach { digits ->
                 val row = horizontal()
                 digits.forEach { digit -> row.addView(actionTile(digit) {
@@ -493,6 +521,12 @@ class GKeyboardService : InputMethodService() {
         }
         val one = commandInputSubmit
         val two = commandInputSubmitTwo
+        val validationError = if (two != null) commandInputTwoValidator?.invoke(first, second)
+            else commandInputValidator?.invoke(first)
+        if (validationError != null) {
+            android.widget.Toast.makeText(this, validationError, android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         screen = Screen.ADMIN_COMMANDS
         refreshKeyboard()
         if (two != null) two(first, second) else one?.invoke(first)
