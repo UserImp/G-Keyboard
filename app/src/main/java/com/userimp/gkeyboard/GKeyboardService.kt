@@ -336,7 +336,11 @@ class GKeyboardService : InputMethodService() {
                 beginCommandInput("Заспавниться", "ID игрока", true,
                     validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID игрока" },
                     backScreen = Screen.MOVEMENT
-                ) { value -> sendCommand("/spawn $value") }
+                ) { value ->
+                    sendCommand("/spawn $value")
+                    screen = Screen.KEYBOARD
+                    refreshKeyboard()
+                }
             }
         )
         items.chunked(2).forEach { group ->
