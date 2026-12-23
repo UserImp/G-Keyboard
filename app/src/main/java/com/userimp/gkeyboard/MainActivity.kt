@@ -572,7 +572,7 @@ class MainActivity : Activity() {
             textSize = 20f
             typeface = Typeface.create("serif", Typeface.BOLD)
             setTextColor(Color.rgb(235, 215, 255))
-            setPadding(dp(24), dp(18), dp(24), dp(10))
+            setPadding((24 * resources.displayMetrics.density).toInt(), (18 * resources.displayMetrics.density).toInt(), (24 * resources.displayMetrics.density).toInt(), (10 * resources.displayMetrics.density).toInt())
         }
         val dialog = AlertDialog.Builder(this).setCustomTitle(dialogTitle)
             .setView(form).setNegativeButton("Отмена", null).setPositiveButton(if (existing == null) "Добавить" else "Сохранить", null).create()
