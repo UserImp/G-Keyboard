@@ -149,10 +149,14 @@ class GKeyboardService : InputMethodService() {
                 // extra room above the on-screen text keyboard.
                 val targetHeight = when (screen) {
                     Screen.KEYBOARD -> lastKeyboardHeightPx
-                    Screen.ADMIN_COMMANDS, Screen.COMMAND_INPUT -> minOf(
+                    Screen.ADMIN_COMMANDS -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
+                    // The numeric ID panel should use its compact natural height,
+                    // matching the existing report-ID keypad rather than expanding
+                    // to the taller command-entry layout.
+                    Screen.COMMAND_INPUT -> ViewGroup.LayoutParams.WRAP_CONTENT
                     // Ordinary panels wrap their content instead of inheriting
                     // the full keyboard height, eliminating unused bottom space.
                     else -> ViewGroup.LayoutParams.WRAP_CONTENT
@@ -329,9 +333,9 @@ class GKeyboardService : InputMethodService() {
     private fun showMovement(root: LinearLayout) {
         addHeading(root, "Перемещения")
         val items = listOf(
-            "АЗ" to { sendCommand("/az") },
-            "Поставить маркер" to { sendCommand("/mark") },
-            "Переместиться к маркеру" to { sendCommand("/gotomark") },
+            "АЗ" to { sendMovementCommand("/az") },
+            "Поставить маркер" to { sendMovementCommand("/mark") },
+            "Переместиться к маркеру" to { sendMovementCommand("/gotomark") },
             "Заспавниться" to {
                 beginCommandInput("Заспавниться", "ID игрока", true,
                     validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID игрока" },
@@ -1504,6 +1508,13 @@ class GKeyboardService : InputMethodService() {
         val selected = connection.getSelectedText(0)
         if (!selected.isNullOrEmpty()) connection.commitText("", 1)
         else connection.deleteSurroundingText(1, 0)
+    }
+
+    private fun sendMovementCommand(command: String) {
+        // Leave the movement submenu immediately after any movement command.
+        screen = Screen.KEYBOARD
+        refreshKeyboard()
+        sendCommand(command)
     }
 
     private fun sendCommand(command: String) {
