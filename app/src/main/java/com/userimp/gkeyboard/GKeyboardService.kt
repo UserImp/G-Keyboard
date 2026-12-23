@@ -314,6 +314,8 @@ class GKeyboardService : InputMethodService() {
             "Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = false; screen = Screen.REPORT_ID; refreshKeyboard() },
             "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() }
         ))
+        // Anchor the Back action to the bottom edge of the keyboard panel.
+        root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         if (back == Screen.KEYBOARD) addBack(root, back)
         else addAction(root, "Вернуться к репорту") { screen = back; refreshKeyboard() }
     }
