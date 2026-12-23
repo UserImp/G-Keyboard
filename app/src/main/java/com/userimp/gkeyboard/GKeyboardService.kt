@@ -303,7 +303,7 @@ class GKeyboardService : InputMethodService() {
             commandItems += label to action
         }
         fun idCommand(title: String, command: String) {
-            tile(title) { beginCommandInput(title, "ID игрока", false) { value -> sendCommand("$command $value") } }
+            tile(title) { beginCommandInput(title, "ID игрока", true) { value -> sendCommand("$command $value") } }
         }
         tile("Заспавнить ТС в радиусе") {
             showCommandInput("Заспавнить ТС в радиусе", "Количество (1–3)", true) { value ->
@@ -466,13 +466,6 @@ class GKeyboardService : InputMethodService() {
                 setPadding(dp(10), dp(8), dp(10), dp(8))
             }
             panel.addView(input, LinearLayout.LayoutParams(-1, dp(52)).apply { setMargins(dp(2), dp(3), dp(2), dp(4)) })
-            input.addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    if (commandInputStep == 1) commandInputSecondValue = s?.toString() ?: "" else commandInputValue = s?.toString() ?: ""
-                }
-                override fun afterTextChanged(s: android.text.Editable?) {}
-            })
             input.requestFocus()
             input.post { (getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) }
             val actions = horizontal()
