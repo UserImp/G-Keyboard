@@ -450,17 +450,17 @@ class GKeyboardService : InputMethodService() {
         val secondStep = commandInputSecondHint != null && commandInputStep == 1
         val activeNumeric = if (secondStep) commandInputSecondNumeric else commandInputNumeric
         val current = if (secondStep) commandInputSecondValue else commandInputValue
-        val display = TextView(this).apply {
-            text = if (current.isBlank()) {
-                if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondHint else commandInputHint
-            } else current
-            textSize = 22f; gravity = Gravity.CENTER; setTextColor(if (current.isBlank()) Color.LTGRAY else Color.WHITE)
-            setPadding(dp(6), dp(3), dp(6), dp(3))
-            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(27,23,37)); setStroke(dp(1), Color.rgb(104,78,132)) }
-        }
-        panel.addView(display, LinearLayout.LayoutParams(-1, dp(42)).apply { setMargins(dp(2), dp(3), dp(2), dp(4)) })
-
         if (activeNumeric) {
+            val display = TextView(this).apply {
+                text = if (current.isBlank()) {
+                    if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondHint else commandInputHint
+                } else current
+                textSize = 22f; gravity = Gravity.CENTER; setTextColor(if (current.isBlank()) Color.LTGRAY else Color.WHITE)
+                setPadding(dp(6), dp(3), dp(6), dp(3))
+                background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(27,23,37)); setStroke(dp(1), Color.rgb(104,78,132)) }
+            }
+            panel.addView(display, LinearLayout.LayoutParams(-1, dp(42)).apply { setMargins(dp(2), dp(3), dp(2), dp(4)) })
+
             listOf("1","2","3","4","5","6","7","8","9","0").chunked(5).forEach { digits ->
                 val row = horizontal()
                 digits.forEach { digit -> row.addView(actionTile(digit) {
@@ -486,7 +486,9 @@ class GKeyboardService : InputMethodService() {
         } else {
             val input = android.widget.EditText(this).apply {
                 hint = if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondHint else commandInputHint
-                setSingleLine(false); minLines = 1; maxLines = 3
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                setSingleLine(true)
                 setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
                 setText(current)
                 textSize = 16f
