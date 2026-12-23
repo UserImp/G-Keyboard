@@ -170,17 +170,8 @@ class GKeyboardService : InputMethodService() {
                 renderClipboardPanel(root)
                 return@let
             }
-            // All ordinary panels share one compact bottom-anchored layout:
-            // the flexible space is above the content, never between controls.
-            if (screen in setOf(
-                    Screen.ADMIN, Screen.SPEC_ADMIN, Screen.TELEPORT,
-                    Screen.SPEC_ACTIVE, Screen.REPORT_ACTIONS, Screen.REPORT_EXTRA,
-                    Screen.REPORT_SPEC_CHOICES, Screen.PUNISHMENT_TYPES,
-                    Screen.PUNISHMENT_TEMPLATES, Screen.QUICK_RESPONSE_TEMPLATES
-                )
-            ) {
-                root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-            }
+            // Ordinary panels use natural top-to-bottom content flow.
+            // No weighted spacer is inserted above, between, or below their controls.
             when (screen) {
                 Screen.KEYBOARD -> populateKeyboard(root)
                 Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
