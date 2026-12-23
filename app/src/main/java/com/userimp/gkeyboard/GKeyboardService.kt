@@ -137,22 +137,14 @@ class GKeyboardService : InputMethodService() {
     private fun refreshKeyboard() {
         keyboardRoot?.let { root ->
             root.removeAllViews()
-            // ID-entry screens use a transparent outer root; restore the normal keyboard
-            // surface and layout whenever returning to any other screen.
-            if (screen == Screen.SPEC_ID || screen == Screen.REPORT_ID ||
-                screen == Screen.REPORT_SUSPECT_ID || screen == Screen.PUNISHMENT_ID ||
-                screen == Screen.QUICK_RESPONSE_ID) {
-                root.setPadding(0, 0, 0, 0)
-                root.background = null
-                root.gravity = Gravity.CENTER
-            } else {
-                root.setPadding(dp(3), dp(3), dp(3), dp(3))
-                root.gravity = Gravity.NO_GRAVITY
-                root.background = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))
-                ).apply { setStroke(dp(1), Color.rgb(75, 54, 98)); cornerRadius = dp(14).toFloat() }
-            }
+            // Keep the keyboard surface opaque on every screen so the game image
+            // cannot bleed through the keyboard panel.
+            root.setPadding(dp(3), dp(3), dp(3), dp(3))
+            root.gravity = Gravity.NO_GRAVITY
+            root.background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))
+            ).apply { setStroke(dp(1), Color.rgb(75, 54, 98)); cornerRadius = dp(14).toFloat() }
             if (clipboardScreenVisible) {
                 renderClipboardPanel(root)
                 return@let
@@ -300,7 +292,6 @@ class GKeyboardService : InputMethodService() {
 
     private fun showAdminCommands(root: LinearLayout) {
         addHeading(root, "Команды")
-        val scroll = android.widget.ScrollView(this).apply { isFillViewport = false }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val commandItems = mutableListOf<Pair<String, () -> Unit>>()
         fun tile(label: String, action: () -> Unit) {
@@ -358,23 +349,82 @@ class GKeyboardService : InputMethodService() {
         tile("Нужна помощь") { showAdminHelpIdDialog() }
         tile("Админы") { sendCommand("/admins") }
         tile("Лидеры") { sendCommand("/leaders") }
-        commandItems.chunked(4).forEach { group ->
-            val row = horizontal().apply { weightSum = 4f }
+        commandItems.chunked(5).forEach { group ->
+            val row = horizontal().apply { weightSum = 5f }
             group.forEach { (label, action) ->
-                row.addView(actionTile(label, action = action), LinearLayout.LayoutParams(0, dp(54), 1f).apply {
-                    setMargins(dp(2), dp(3), dp(2), dp(3))
-                })
+                row.addView(commandTile(label, commandIcon(label), action),
+                    LinearLayout.LayoutParams(0, dp(47), 1f).apply {
+                        setMargins(dp(2), dp(2), dp(2), dp(2))
+                    })
             }
-            repeat(4 - group.size) {
-                row.addView(View(this), LinearLayout.LayoutParams(0, dp(54), 1f).apply {
-                    setMargins(dp(2), dp(3), dp(2), dp(3))
+            repeat(5 - group.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, dp(47), 1f).apply {
+                    setMargins(dp(2), dp(2), dp(2), dp(2))
                 })
             }
             list.addView(row)
         }
-        scroll.addView(list)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         addAction(root, "Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
+    }
+
+    private fun commandIcon(label: String): String = when {
+        label.contains("ТС") || label.contains("Заправить") -> "◇"
+        label.contains("Починить") -> "⚒"
+        label.contains("Перевернуть") -> "↻"
+        label == "Госволна" -> "≋"
+        label == "Подкинуть" -> "↟"
+        label == "Заспавнить" -> "✧"
+        label == "Статистика" -> "▥"
+        label == "Лицензии" -> "▤"
+        label.contains("Заморозить") -> "❄"
+        label.contains("Оружие") -> "⚔"
+        label.contains("наручники") -> "⌘"
+        label.contains("мешок") -> "◉"
+        label.contains("История") -> "◷"
+        label.contains("Активные") -> "◉"
+        label.contains("Поднять") -> "✚"
+        label.contains("Deaths") -> "†"
+        label.contains("Сообщение") -> "✉"
+        label == "Инвайт" -> "＋"
+        label == "Нужна помощь" -> "?"
+        label == "Админы" -> "♙"
+        label == "Лидеры" -> "♜"
+        else -> "◇"
+    }
+
+    private fun commandTile(label: String, glyph: String, action: () -> Unit): View {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8).toFloat()
+                setColor(Color.rgb(38, 29, 52))
+                setStroke(dp(1), Color.rgb(112, 76, 151))
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        tile.addView(TextView(this).apply {
+            text = glyph
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(194, 157, 238))
+            includeFontPadding = false
+        }, LinearLayout.LayoutParams(-1, dp(20)))
+        tile.addView(TextView(this).apply {
+            text = label.replace("\\n", " ")
+            textSize = 8.5f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(239, 232, 255))
+            maxLines = 2
+            includeFontPadding = false
+            setLineSpacing(0f, 0.92f)
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        return tile
     }
 
     private fun beginCommandInput(
@@ -423,8 +473,11 @@ class GKeyboardService : InputMethodService() {
     private fun showCommandInputPanel(root: LinearLayout) {
         root.removeAllViews()
         commandInputDisplay = null
-        root.setPadding(0, 0, 0, 0)
-        root.background = null
+        root.setPadding(dp(3), dp(3), dp(3), dp(3))
+        root.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))
+        ).apply { setStroke(dp(1), Color.rgb(75, 54, 98)); cornerRadius = dp(14).toFloat() }
         root.gravity = Gravity.CENTER
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
