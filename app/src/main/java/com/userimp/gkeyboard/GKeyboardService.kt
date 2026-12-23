@@ -143,17 +143,15 @@ class GKeyboardService : InputMethodService() {
                 lastKeyboardHeightPx = root.height
             }
             if (lastKeyboardHeightPx > 0) {
-                // Keep the normal keyboard at its measured height, but give
-                // command/input panels extra vertical room above the same bottom edge.
-                // The Admin category menu fits the regular keyboard footprint.
-                // Its Commands screen gets the extra vertical workspace for readable tiles.
-                val targetHeight = if (screen == Screen.KEYBOARD || screen == Screen.ADMIN) {
-                    lastKeyboardHeightPx
-                } else {
+                // All opened panels use the keyboard footprint. Only the
+                // Commands screen keeps its expanded height for readable tiles.
+                val targetHeight = if (screen == Screen.ADMIN_COMMANDS) {
                     minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
+                } else {
+                    lastKeyboardHeightPx
                 }
                 root.layoutParams = (root.layoutParams ?: ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, targetHeight
