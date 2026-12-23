@@ -594,7 +594,7 @@ class GKeyboardService : InputMethodService() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(7), dp(7), dp(7), dp(7))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))).apply {
                 setStroke(dp(1), Color.rgb(104, 78, 132)); cornerRadius = dp(14).toFloat()
@@ -605,13 +605,13 @@ class GKeyboardService : InputMethodService() {
             text = if (commandInputSecondHint != null && commandInputStep == 1) "$commandInputTitle · 2/2" else commandInputTitle
             textSize = 14f; gravity = Gravity.CENTER_VERTICAL; setTextColor(Color.WHITE)
             setPadding(dp(8), 0, dp(4), 0)
-        }, LinearLayout.LayoutParams(0, dp(30), 1f))
+        }, LinearLayout.LayoutParams(0, dp(26), 1f))
         header.addView(actionTile("← Назад") {
             if (commandInputSecondHint != null && commandInputStep == 1) {
                 commandInputStep = 0
             } else { screen = Screen.ADMIN_COMMANDS }
             refreshKeyboard()
-        }, LinearLayout.LayoutParams(dp(82), dp(30)))
+        }, LinearLayout.LayoutParams(dp(76), dp(26)))
         panel.addView(header)
 
         val secondStep = commandInputSecondHint != null && commandInputStep == 1
@@ -626,14 +626,14 @@ class GKeyboardService : InputMethodService() {
                 setPadding(dp(6), dp(3), dp(6), dp(3))
                 background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(27,23,37)); setStroke(dp(1), Color.rgb(104,78,132)) }
             }
-            panel.addView(display, LinearLayout.LayoutParams(-1, dp(42)).apply { setMargins(dp(2), dp(3), dp(2), dp(4)) })
+            panel.addView(display, LinearLayout.LayoutParams(-1, dp(36)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
 
             listOf("1","2","3","4","5","6","7","8","9","0").chunked(5).forEach { digits ->
                 val row = horizontal()
                 digits.forEach { digit -> row.addView(actionTile(digit) {
                     if (commandInputStep == 1) commandInputSecondValue += digit else commandInputValue += digit
                     refreshKeyboard()
-                }, weightedParams(1f, 36)) }
+                }, weightedParams(1f, 32)) }
                 panel.addView(row)
             }
             val actions = horizontal()
@@ -645,7 +645,7 @@ class GKeyboardService : InputMethodService() {
             actions.addView(actionTile("Очистить") {
                 if (commandInputStep == 1) commandInputSecondValue = "" else commandInputValue = ""
                 refreshKeyboard()
-            }, weightedParams(1.35f, 36))
+            }, weightedParams(1.35f, 32))
             actions.addView(actionTile(if (commandInputSecondHint != null && commandInputStep == 0) "Далее" else "Ввод", true) {
                 submitCommandInput()
             }, weightedParams(1.35f, 36))
@@ -660,7 +660,7 @@ class GKeyboardService : InputMethodService() {
                 background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(27,23,37)); setStroke(dp(1), Color.rgb(104,78,132)) }
             }
             commandInputDisplay = display
-            panel.addView(display, LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(2), dp(3), dp(2), dp(4)) })
+            panel.addView(display, LinearLayout.LayoutParams(-1, dp(38)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
             val actions = horizontal()
             actions.addView(actionTile("Очистить") {
                 if (secondStep) commandInputSecondValue = "" else commandInputValue = ""
