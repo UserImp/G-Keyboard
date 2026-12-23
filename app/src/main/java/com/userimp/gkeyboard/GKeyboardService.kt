@@ -145,13 +145,15 @@ class GKeyboardService : InputMethodService() {
             if (lastKeyboardHeightPx > 0) {
                 // All opened panels use the keyboard footprint. Only the
                 // Commands screen keeps its expanded height for readable tiles.
-                val targetHeight = if (screen == Screen.ADMIN_COMMANDS) {
-                    minOf(
+                val targetHeight = when (screen) {
+                    Screen.ADMIN_COMMANDS -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
-                } else {
-                    lastKeyboardHeightPx
+                    // The Admin menu has only three actions and a Back button;
+                    // keep its surface compact instead of inheriting the full keyboard height.
+                    Screen.ADMIN -> minOf(lastKeyboardHeightPx, dp(170))
+                    else -> lastKeyboardHeightPx
                 }
                 root.layoutParams = (root.layoutParams ?: ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, targetHeight
