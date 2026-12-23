@@ -46,6 +46,7 @@ class GKeyboardService : InputMethodService() {
     private var commandInputValue = ""
     private var commandInputSecondHint: String? = null
     private var commandInputSecondValue = ""
+    private var commandInputDisplay: TextView? = null
     private var commandInputStep = 0
     private var commandInputSubmit: ((String) -> Unit)? = null
     private var commandInputSubmitTwo: ((String, String) -> Unit)? = null
@@ -421,6 +422,7 @@ class GKeyboardService : InputMethodService() {
 
     private fun showCommandInputPanel(root: LinearLayout) {
         root.removeAllViews()
+        commandInputDisplay = null
         root.setPadding(0, 0, 0, 0)
         root.background = null
         root.gravity = Gravity.CENTER
@@ -492,11 +494,12 @@ class GKeyboardService : InputMethodService() {
                 setPadding(dp(10), dp(8), dp(10), dp(8))
                 background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(27,23,37)); setStroke(dp(1), Color.rgb(104,78,132)) }
             }
+            commandInputDisplay = display
             panel.addView(display, LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(2), dp(3), dp(2), dp(4)) })
             val actions = horizontal()
             actions.addView(actionTile("Очистить") {
                 if (secondStep) commandInputSecondValue = "" else commandInputValue = ""
-                refreshKeyboard()
+                updateCommandInputDisplay()
             }, weightedParams(1f, 36))
             actions.addView(actionTile(if (commandInputSecondHint != null && commandInputStep == 0) "Далее" else "Отправить", true) {
                 submitCommandInput()
@@ -536,10 +539,19 @@ class GKeyboardService : InputMethodService() {
         if (screen == Screen.COMMAND_INPUT) {
             if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondValue += value
             else commandInputValue += value
-            refreshKeyboard()
+            updateCommandInputDisplay()
         } else {
             currentInputConnection?.commitText(value, 1)
             updateT9Suggestions()
+        }
+    }
+
+    private fun updateCommandInputDisplay() {
+        val secondStep = commandInputSecondHint != null && commandInputStep == 1
+        val current = if (secondStep) commandInputSecondValue else commandInputValue
+        commandInputDisplay?.apply {
+            text = current.ifBlank { if (secondStep) commandInputSecondHint else commandInputHint }
+            setTextColor(if (current.isBlank()) Color.LTGRAY else Color.WHITE)
         }
     }
 
@@ -1239,7 +1251,7 @@ class GKeyboardService : InputMethodService() {
         if (screen == Screen.COMMAND_INPUT) {
             if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondValue = commandInputSecondValue.dropLast(1)
             else commandInputValue = commandInputValue.dropLast(1)
-            refreshKeyboard()
+            updateCommandInputDisplay()
             return
         }
         val connection = currentInputConnection ?: return
