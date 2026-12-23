@@ -567,6 +567,9 @@ class MainActivity : Activity() {
             .setView(form).setNegativeButton("Отмена", null).setPositiveButton(if (existing == null) "Добавить" else "Сохранить", null).create()
         styleGothicDialog(dialog)
         dialog.setOnShowListener {
+            dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(Color.rgb(225, 195, 250))
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.rgb(190, 150, 235))
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.rgb(190, 150, 235))
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val command = input.text.toString().trim()
                 if (!Regex("^/[A-Za-z0-9_]+$").matches(command)) { input.error = "Введите команду, начиная с /"; return@setOnClickListener }
