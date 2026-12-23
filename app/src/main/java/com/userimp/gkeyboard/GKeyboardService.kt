@@ -307,15 +307,15 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showAdmin(root: LinearLayout, back: Screen) {
+        // Keep the whole Admin content compact and anchor it as one group
+        // to the bottom edge, with no expanding gap between the action tiles.
+        root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         addHeading(root, "Админ")
-        // Keep the Admin heading directly above its action tiles.
         addActionGrid(root, listOf(
             "Команды" to { screen = Screen.ADMIN_COMMANDS; refreshKeyboard() },
             "Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = false; screen = Screen.REPORT_ID; refreshKeyboard() },
             "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() }
         ))
-        // Anchor the Back action to the bottom edge of the keyboard panel.
-        root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         if (back == Screen.KEYBOARD) addBack(root, back)
         else addAction(root, "Вернуться к репорту") { screen = back; refreshKeyboard() }
     }
