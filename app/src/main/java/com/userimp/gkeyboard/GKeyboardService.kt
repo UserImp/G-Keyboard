@@ -312,7 +312,7 @@ class GKeyboardService : InputMethodService() {
                 else android.widget.Toast.makeText(this, "Введите число от 1 до 3", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
-        tile("Заспавнить ТС") { showCommandInput("Заспавнить ТС", "ID автомобиля", true) { sendCommand("/spcar $it") } }
+        tile("Заспавнить ТС") { beginCommandInput("Заспавнить ТС", "ID автомобиля", true) { value -> sendCommand("/spcar $value") } }
         idCommand("Починить ТС", "/fixcar")
         idCommand("Перевернуть ТС", "/flip")
         tile("Госволна") { sendCommand("/acceptgnews") }
@@ -341,7 +341,7 @@ class GKeyboardService : InputMethodService() {
         idCommand("Активные наказания", "/getinfo")
         idCommand("Поднять игрока", "/heal")
         idCommand("Deaths игрока", "/deadlist")
-        tile("Сообщение в радиусе") { showCommandInput("Сообщение в радиусе", "Текст сообщения", false) { sendCommand("/as $it") } }
+        tile("Сообщение в радиусе") { beginCommandInput("Сообщение в радиусе", "Текст сообщения", false) { value -> sendCommand("/as $value") } }
         tile("Инвайт") { sendCommand("/tempfrac") }
         tile("Нужна помощь") { showAdminHelpIdDialog() }
         tile("Админы") { sendCommand("/admins") }
