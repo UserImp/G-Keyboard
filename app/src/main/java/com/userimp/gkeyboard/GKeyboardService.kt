@@ -266,7 +266,7 @@ class GKeyboardService : InputMethodService() {
             lastShiftTap = now
             refreshKeyboard()
         }, weightedParams(0.9f))
-        bottom.addView(keyButton(",") { currentInputConnection?.commitText(",", 1) }, weightedParams(0.65f))
+        bottom.addView(keyButton(",") { commitKeyboardText(",") }, weightedParams(0.65f))
         bottom.addView(spaceButton(if (english) "English" else "Русский") {
             val word = currentWord()
             val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
@@ -281,7 +281,7 @@ class GKeyboardService : InputMethodService() {
             currentInputConnection?.commitText(" ", 1)
             updateT9Suggestions()
         }, weightedParams(3.2f))
-        bottom.addView(keyButton(".") { currentInputConnection?.commitText(".", 1) }, weightedParams(0.65f))
+        bottom.addView(keyButton(".") { commitKeyboardText(".") }, weightedParams(0.65f))
         bottom.addView(enterButton(), weightedParams(1f))
         root.addView(bottom)
     }
@@ -484,29 +484,63 @@ class GKeyboardService : InputMethodService() {
             }, weightedParams(1.35f, 36))
             panel.addView(actions)
         } else {
-            val input = android.widget.EditText(this).apply {
-                hint = if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondHint else commandInputHint
-                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-                setSingleLine(true)
-                setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
-                setText(current)
-                textSize = 16f
-                background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(27,23,37)); setStroke(dp(1), Color.rgb(104,78,132)) }
+            val display = TextView(this).apply {
+                text = current.ifBlank { if (secondStep) commandInputSecondHint else commandInputHint }
+                textSize = 18f
+                gravity = Gravity.CENTER_VERTICAL
+                setTextColor(if (current.isBlank()) Color.LTGRAY else Color.WHITE)
                 setPadding(dp(10), dp(8), dp(10), dp(8))
+                background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(27,23,37)); setStroke(dp(1), Color.rgb(104,78,132)) }
             }
-            panel.addView(input, LinearLayout.LayoutParams(-1, dp(52)).apply { setMargins(dp(2), dp(3), dp(2), dp(4)) })
-            input.requestFocus()
-            input.post { (getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) }
+            panel.addView(display, LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(2), dp(3), dp(2), dp(4)) })
             val actions = horizontal()
-            actions.addView(actionTile("Очистить") { input.setText(""); if (commandInputStep == 1) commandInputSecondValue = "" else commandInputValue = "" }, weightedParams(1f, 36))
+            actions.addView(actionTile("Очистить") {
+                if (secondStep) commandInputSecondValue = "" else commandInputValue = ""
+                refreshKeyboard()
+            }, weightedParams(1f, 36))
             actions.addView(actionTile(if (commandInputSecondHint != null && commandInputStep == 0) "Далее" else "Отправить", true) {
-                if (commandInputStep == 1) commandInputSecondValue = input.text.toString() else commandInputValue = input.text.toString()
                 submitCommandInput()
             }, weightedParams(1.35f, 36))
             panel.addView(actions)
         }
-        root.addView(panel, LinearLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.72f).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER })
+        root.addView(panel, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT))
+        if (!activeNumeric) populateCommandTextKeyboard(root)
+    }
+
+    private fun populateCommandTextKeyboard(root: LinearLayout) {
+        val rows = if (english) listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+            else listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю")
+        rows.forEachIndexed { index, value ->
+            addCharacterRow(root, value, includeBackspace = index == rows.lastIndex)
+        }
+        val bottom = horizontal()
+        bottom.addView(keyButton(if (symbols) "ABC" else "?123") {
+            symbols = !symbols
+            refreshKeyboard()
+        }, weightedParams(1.2f))
+        bottom.addView(keyButton(if (english) "EN" else "RU") {
+            english = !english
+            symbols = false
+            refreshKeyboard()
+        }, weightedParams(1f))
+        bottom.addView(keyButton(",") { commitKeyboardText(",") }, weightedParams(0.65f))
+        bottom.addView(spaceButton(if (english) "English" else "Русский") {
+            commitKeyboardText(" ")
+        }, weightedParams(3.2f))
+        bottom.addView(keyButton(".") { commitKeyboardText(".") }, weightedParams(0.65f))
+        bottom.addView(keyButton("↵") { commitKeyboardText(" ") }, weightedParams(1f))
+        root.addView(bottom)
+    }
+
+    private fun commitKeyboardText(value: String) {
+        if (screen == Screen.COMMAND_INPUT) {
+            if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondValue += value
+            else commandInputValue += value
+            refreshKeyboard()
+        } else {
+            commitKeyboardText(value)
+            updateT9Suggestions()
+        }
     }
 
     private fun submitCommandInput() {
@@ -1092,7 +1126,7 @@ class GKeyboardService : InputMethodService() {
             val row = horizontal()
             chars.filterNot { it.isWhitespace() }.forEach { char ->
                 row.addView(keyButton(char.toString()) {
-                    currentInputConnection?.commitText(char.toString(), 1)
+                    commitKeyboardText(char.toString())
                     updateT9Suggestions()
                 }, weightedParams(1f, 34))
             }
@@ -1123,7 +1157,7 @@ class GKeyboardService : InputMethodService() {
 
     private fun numberKey(digit: Char): Button =
         keyButton(digit.toString()) {
-            currentInputConnection?.commitText(digit.toString(), 1)
+            commitKeyboardText(digit.toString())
             updateT9Suggestions()
         }.apply {
             setTextColor(Color.rgb(255, 210, 145))
@@ -1202,6 +1236,12 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun deleteOneCharacter() {
+        if (screen == Screen.COMMAND_INPUT) {
+            if (commandInputSecondHint != null && commandInputStep == 1) commandInputSecondValue = commandInputSecondValue.dropLast(1)
+            else commandInputValue = commandInputValue.dropLast(1)
+            refreshKeyboard()
+            return
+        }
         val connection = currentInputConnection ?: return
         val selected = connection.getSelectedText(0)
         if (!selected.isNullOrEmpty()) connection.commitText("", 1)
