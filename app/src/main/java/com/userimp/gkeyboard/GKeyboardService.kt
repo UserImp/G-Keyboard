@@ -511,10 +511,14 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun populateCommandTextKeyboard(root: LinearLayout) {
-        val rows = if (english) listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
-            else listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю")
-        rows.forEachIndexed { index, value ->
-            addCharacterRow(root, value, includeBackspace = index == rows.lastIndex)
+        if (symbols) {
+            addSymbolsAndNumbers(root)
+        } else {
+            val rows = if (english) listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+                else listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю")
+            rows.forEachIndexed { index, value ->
+                addCharacterRow(root, value, includeBackspace = index == rows.lastIndex)
+            }
         }
         val bottom = horizontal()
         bottom.addView(keyButton(if (symbols) "ABC" else "?123") {
