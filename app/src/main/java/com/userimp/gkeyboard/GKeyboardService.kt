@@ -780,15 +780,16 @@ class GKeyboardService : InputMethodService() {
             if (isSuspectEntry) suspectId = value else playerId = value
         }
 
-        // Narrow centered ID panel leaves most of the game visible.
+        // Keep the complete ID panel inside the keyboard surface.
+        // Use the available keyboard width/height instead of a fixed display-width fraction.
         root.removeAllViews()
-        root.setPadding(0, 0, 0, 0)
+        root.setPadding(dp(3), dp(3), dp(3), dp(3))
         root.background = null
         root.gravity = Gravity.CENTER
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(7), dp(7), dp(7), dp(7))
+            setPadding(dp(5), dp(5), dp(5), dp(5))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))
@@ -839,7 +840,7 @@ class GKeyboardService : InputMethodService() {
                     refreshKeyboard()
                 }, weightedParams(1f, 36))
             }
-            panel.addView(row)
+            panel.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
         }
 
         val actions = horizontal()
@@ -875,11 +876,10 @@ class GKeyboardService : InputMethodService() {
                 refreshKeyboard()
             }
         }, weightedParams(1.35f, 36))
-        panel.addView(actions)
-        root.addView(panel, LinearLayout.LayoutParams(
-            (resources.displayMetrics.widthPixels * 0.62f).toInt(),
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { gravity = Gravity.CENTER })
+        panel.addView(actions, LinearLayout.LayoutParams(-1, 0, 1.15f))
+        root.addView(panel, LinearLayout.LayoutParams(-1, -1).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(2))
+        })
     }
 
     private fun addSpecAdminBar(root: LinearLayout) {
