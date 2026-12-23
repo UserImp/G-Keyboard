@@ -170,6 +170,17 @@ class GKeyboardService : InputMethodService() {
                 renderClipboardPanel(root)
                 return@let
             }
+            // All ordinary panels share one compact bottom-anchored layout:
+            // the flexible space is above the content, never between controls.
+            if (screen in setOf(
+                    Screen.ADMIN, Screen.SPEC_ADMIN, Screen.TELEPORT,
+                    Screen.SPEC_ACTIVE, Screen.REPORT_ACTIONS, Screen.REPORT_EXTRA,
+                    Screen.REPORT_SPEC_CHOICES, Screen.PUNISHMENT_TYPES,
+                    Screen.PUNISHMENT_TEMPLATES, Screen.QUICK_RESPONSE_TEMPLATES
+                )
+            ) {
+                root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+            }
             when (screen) {
                 Screen.KEYBOARD -> populateKeyboard(root)
                 Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
@@ -307,9 +318,7 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showAdmin(root: LinearLayout, back: Screen) {
-        // Keep the whole Admin content compact and anchor it as one group
-        // to the bottom edge, with no expanding gap between the action tiles.
-        root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        // The shared panel layout already anchors this content group.
         addHeading(root, "Админ")
         addActionGrid(root, listOf(
             "Команды" to { screen = Screen.ADMIN_COMMANDS; refreshKeyboard() },
@@ -1102,7 +1111,7 @@ class GKeyboardService : InputMethodService() {
             setTextColor(Color.LTGRAY)
             setPadding(dp(8), dp(6), dp(8), dp(6))
         }
-        root.addView(note, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(note, LinearLayout.LayoutParams(-1, dp(52)))
         addBack(root, back)
     }
 
