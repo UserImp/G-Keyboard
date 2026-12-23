@@ -538,7 +538,7 @@ class GKeyboardService : InputMethodService() {
             else commandInputValue += value
             refreshKeyboard()
         } else {
-            commitKeyboardText(value)
+            currentInputConnection?.commitText(value, 1)
             updateT9Suggestions()
         }
     }
@@ -1175,7 +1175,7 @@ class GKeyboardService : InputMethodService() {
             val upper = capsLocked || shiftOnce
             row.addView(keyButton(if (upper) char.uppercase() else char.toString()) {
                 val value = if (capsLocked || shiftOnce) char.uppercase() else char.toString()
-                currentInputConnection?.commitText(value, 1)
+                commitKeyboardText(value)
                 if (shiftOnce && !capsLocked) {
                     shiftOnce = false
                     updateCharacterButtonLabels()
