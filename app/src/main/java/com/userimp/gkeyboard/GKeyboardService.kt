@@ -189,7 +189,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.UTILITIES -> showUtilities(root)
                 Screen.COMMAND_INPUT -> showCommandInputPanel(root)
                 Screen.SPEC_ADMIN -> showAdmin(root, specReturnScreen)
-                Screen.TELEPORT -> showPlaceholder(root, "Телепорт", "Функции телепорта будут добавлены после согласования.")
+                Screen.TELEPORT -> showPlaceholder(root, "Наблюдатель", "Раздел наблюдателя.")
                 Screen.SPEC_ID -> showIdPad(root, "Спек · введите ID", if (reportContextActive) Screen.REPORT_SPEC_CHOICES else Screen.KEYBOARD)
                 Screen.SPEC_ACTIVE -> showSpecActive(root)
                 Screen.REPORT_ID -> showIdPad(root, "Ответ на репорт", Screen.ADMIN)
@@ -241,12 +241,12 @@ class GKeyboardService : InputMethodService() {
             root.addView(reportBar)
         }
         val categories = horizontal()
-        categories.addView(actionTile("Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(actionTile("♜ Админ") { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
         if (!reportContextActive) {
-            categories.addView(actionTile("Ответы") { playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 34))
+            categories.addView(actionTile("☏ Ответы") { playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 34))
         }
-        categories.addView(actionTile("Телепорт") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
-        categories.addView(actionTile("Спек", true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(actionTile("◉ Наблюдатель") { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(actionTile("♧ Спек", true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
         lateinit var chatModeButton: Button
         chatModeButton = keyButton("◈") { showChatModeMenu(chatModeButton) }.apply {
             text = if (idModeIndicator) "ID" else chatMode.name
@@ -323,12 +323,12 @@ class GKeyboardService : InputMethodService() {
         // The shared panel layout already anchors this content group.
         addHeading(root, "Админ")
         addActionGrid(root, listOf(
-            "Команды" to { screen = Screen.ADMIN_COMMANDS; refreshKeyboard() },
-            "Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = false; screen = Screen.REPORT_ID; refreshKeyboard() },
-            "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() },
-            "Перемещения" to { screen = Screen.MOVEMENT; refreshKeyboard() },
-            "Телепорты" to { screen = Screen.TELEPORTS; refreshKeyboard() },
-            "Утилиты" to { screen = Screen.UTILITIES; refreshKeyboard() }
+            "⌘ Команды" to { screen = Screen.ADMIN_COMMANDS; refreshKeyboard() },
+            "☏ Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = false; screen = Screen.REPORT_ID; refreshKeyboard() },
+            "⚒ Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() },
+            "✥ Перемещения" to { screen = Screen.MOVEMENT; refreshKeyboard() },
+            "◎ Телепорты" to { screen = Screen.TELEPORTS; refreshKeyboard() },
+            "⚒ Утилиты" to { screen = Screen.UTILITIES; refreshKeyboard() }
         ))
         if (back == Screen.KEYBOARD) addBack(root, back)
         else addAction(root, "Вернуться к репорту") { screen = back; refreshKeyboard() }
