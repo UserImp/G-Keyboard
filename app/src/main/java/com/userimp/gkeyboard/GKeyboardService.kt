@@ -642,7 +642,9 @@ class GKeyboardService : InputMethodService() {
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))
         ).apply { setStroke(dp(1), Color.rgb(75, 54, 98)); cornerRadius = dp(14).toFloat() }
-        root.gravity = Gravity.CENTER
+        // Keep the compact ID-entry panel attached to the bottom edge,
+        // matching the approved in-game reference layout.
+        root.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
