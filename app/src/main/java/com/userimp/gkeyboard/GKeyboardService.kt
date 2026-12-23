@@ -374,7 +374,7 @@ class GKeyboardService : InputMethodService() {
         }
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        addBack(root, Screen.ADMIN)
+        addAction(root, "Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
     }
 
     private fun beginCommandInput(
@@ -530,6 +530,24 @@ class GKeyboardService : InputMethodService() {
             symbols = false
             refreshKeyboard()
         }, weightedParams(1f))
+        if (!symbols) {
+            bottom.addView(keyButton(if (capsLocked) "⇧●" else if (shiftOnce) "⇧↑" else "⇧") {
+                val now = SystemClock.uptimeMillis()
+                if (capsLocked) {
+                    capsLocked = false
+                    shiftOnce = false
+                } else if (shiftOnce && now - lastShiftTap <= 350L) {
+                    capsLocked = true
+                    shiftOnce = false
+                } else if (shiftOnce) {
+                    shiftOnce = false
+                } else {
+                    shiftOnce = true
+                }
+                lastShiftTap = now
+                updateCharacterButtonLabels()
+            }, weightedParams(0.9f))
+        }
         bottom.addView(keyButton(",") { commitKeyboardText(",") }, weightedParams(0.65f))
         bottom.addView(spaceButton(if (english) "English" else "Русский") {
             commitKeyboardText(" ")
