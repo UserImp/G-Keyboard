@@ -521,6 +521,19 @@ class GKeyboardService : InputMethodService() {
         addBack(root, punishmentReturnScreen)
     }
 
+    private fun requiredAdminLevel(command: String): Int? {
+        val token = command.trim().split(Regex("\\s+")).firstOrNull()?.lowercase() ?: return null
+        val raw = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getString("admin_commands", "[]") ?: "[]"
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).firstNotNullOfOrNull { i ->
+                val item = array.getJSONObject(i)
+                if (item.optString("command").equals(token, true)) item.optInt("level", 0).takeIf { it in 1..5 } else null
+            }
+        } catch (_: Exception) { null }
+    }
+    private fun currentAdminLevel(): Int = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getInt("admin_personal_level", 1).coerceIn(1,5)
+
     private fun showPunishmentTemplates(root: LinearLayout) {
         addHeading(root, selectedPunishmentCategory)
         val templates = PunishmentStorage.load(this).filter { it.category == selectedPunishmentCategory }
@@ -535,13 +548,16 @@ class GKeyboardService : InputMethodService() {
             root.addView(note, LinearLayout.LayoutParams(-1, dp(52)))
         } else {
             templates.forEach { template ->
-                addAction(root, template.name, true) {
+                val required = requiredAdminLevel(template.command)
+                val restricted = required != null && currentAdminLevel() < required
+                root.addView(actionTile(template.name, azure = true, danger = restricted) {
                     val targetId = if (activeSpecId.isNotBlank()) activeSpecId else playerId
                     val parts = mutableListOf(template.command.trim(), targetId)
                     if (template.time.isNotBlank()) parts.add(template.time.trim())
                     if (template.reason.isNotBlank()) parts.add(template.reason.trim())
-                    sendCommand(parts.filter { it.isNotBlank() }.joinToString(" "))
-                }
+                    val command = parts.filter { it.isNotBlank() }.joinToString(" ")
+                    sendCommand(if (restricted) "/a $command" else command)
+                }, LinearLayout.LayoutParams(-1, dp(34)).apply { setMargins(dp(2),dp(2),dp(2),dp(2)) })
             }
         }
         addBack(root, Screen.PUNISHMENT_TYPES)
