@@ -789,7 +789,7 @@ class GKeyboardService : InputMethodService() {
         root.setPadding(dp(5), dp(5), dp(5), dp(5))
         root.background = GradientDrawable().apply { setColor(Color.rgb(19,15,26)); setStroke(dp(1), Color.rgb(104,78,132)); cornerRadius = dp(14).toFloat() }
         addHeading(root, "Выберите ситуацию")
-        choices.forEach { (label, message) -> root.addView(actionTile(label) { sendCommand("/a $message"); screen = Screen.ADMIN_COMMANDS; refreshKeyboard() }, LinearLayout.LayoutParams(-1, dp(38)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }) }
+        choices.forEach { (label, message) -> root.addView(actionTile(label) { sendCommand("/a $message"); screen = Screen.ADMIN_COMMANDS; refreshKeyboard() }, LinearLayout.LayoutParams(-1, dp(48)).apply { setMargins(dp(2), dp(3), dp(2), dp(4)) }) }
         addBack(root, Screen.ADMIN_COMMANDS)
     }
 
