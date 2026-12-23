@@ -369,9 +369,10 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun commandIcon(label: String): Int = when {
-        label.contains("ТС") || label.contains("Заправить") -> 0
         label.contains("Починить") -> 1
         label.contains("Перевернуть") -> 2
+        label.contains("Заправить") -> 0
+        label.contains("ТС") -> 0
         label == "Госволна" -> 3
         label == "Подкинуть" -> 4
         label == "Заспавнить" -> 5
