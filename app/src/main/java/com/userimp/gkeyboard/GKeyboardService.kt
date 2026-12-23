@@ -143,10 +143,11 @@ class GKeyboardService : InputMethodService() {
                 lastKeyboardHeightPx = root.height
             }
             if (lastKeyboardHeightPx > 0) {
-                // All opened panels use the keyboard footprint. Only the
-                // Commands screen keeps its expanded height for readable tiles.
+                // Standard panels match the normal keyboard height.
+                // Expanded panels: Commands and text-entry input, which needs
+                // extra room above the on-screen text keyboard.
                 val targetHeight = when (screen) {
-                    Screen.ADMIN_COMMANDS -> minOf(
+                    Screen.ADMIN_COMMANDS, Screen.COMMAND_INPUT -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
