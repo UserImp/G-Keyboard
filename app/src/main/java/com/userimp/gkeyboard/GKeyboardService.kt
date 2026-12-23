@@ -355,6 +355,20 @@ class GKeyboardService : InputMethodService() {
         addBack(root, Screen.ADMIN)
     }
 
+    /**
+     * Attach dialogs created by the IME service to the active keyboard window.
+     */
+    private fun showImeDialog(dialog: AlertDialog) {
+        val imeToken = window.window?.decorView?.windowToken
+        val dialogWindow = dialog.window
+        if (imeToken == null || dialogWindow == null) {
+            android.widget.Toast.makeText(this, "Не удалось открыть окно. Повторите после появления клавиатуры.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        dialogWindow.setType(android.view.WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG)
+        dialogWindow.attributes = dialogWindow.attributes.apply { token = imeToken }
+        dialog.show()
+    }
     private fun showCommandInput(title: String, hint: String, numeric: Boolean, onSubmit: (String) -> Unit) {
         val input = android.widget.EditText(this).apply {
             this.hint = hint
@@ -372,7 +386,7 @@ class GKeyboardService : InputMethodService() {
                 else { dialog.dismiss(); onSubmit(value) }
             }
         }
-        dialog.show()
+        showImeDialog(dialog)
     }
 
     private fun showTwoCommandInputs(title: String, firstHint: String, secondHint: String, onSubmit: (String, String) -> Unit) {
@@ -389,7 +403,7 @@ class GKeyboardService : InputMethodService() {
                 else { dialog.dismiss(); onSubmit(a, b) }
             }
         }
-        dialog.show()
+        showImeDialog(dialog)
     }
 
     private fun showAdminHelpIdDialog() {
@@ -408,7 +422,7 @@ class GKeyboardService : InputMethodService() {
                     else -> "Игроку с ID: $id нужна помощь! Давайте же поможем!"
                 }
                 sendCommand("/a $text")
-            }.create().also { it.show() }
+            }.create().also { showImeDialog(it) }
         }
     }
 
