@@ -41,6 +41,7 @@ class GKeyboardService : InputMethodService() {
     private var playerId = ""
     private var adminHelpId = ""
     private var commandInputTitle = ""
+    private var commandInputBackScreen = Screen.ADMIN_COMMANDS
     private var commandInputHint = ""
     private var commandInputNumeric = false
     private var commandInputSecondNumeric = false
@@ -112,7 +113,7 @@ class GKeyboardService : InputMethodService() {
     private enum class ChatMode { OFF, A, N }
 
     private enum class Screen {
-        KEYBOARD, ADMIN, ADMIN_COMMANDS, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
+        KEYBOARD, ADMIN, ADMIN_COMMANDS, MOVEMENT, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
         REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES
     }
 
@@ -179,6 +180,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.KEYBOARD -> populateKeyboard(root)
                 Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
                 Screen.ADMIN_COMMANDS -> showAdminCommands(root)
+                Screen.MOVEMENT -> showMovement(root)
                 Screen.COMMAND_INPUT -> showCommandInputPanel(root)
                 Screen.SPEC_ADMIN -> showAdmin(root, specReturnScreen)
                 Screen.TELEPORT -> showPlaceholder(root, "Телепорт", "Функции телепорта будут добавлены после согласования.")
@@ -317,10 +319,41 @@ class GKeyboardService : InputMethodService() {
         addActionGrid(root, listOf(
             "Команды" to { screen = Screen.ADMIN_COMMANDS; refreshKeyboard() },
             "Ответ на репорт" to { playerId = ""; suspectId = ""; reportContextActive = false; screen = Screen.REPORT_ID; refreshKeyboard() },
-            "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() }
+            "Наказание игроку" to { playerId = ""; screen = Screen.PUNISHMENT_ID; refreshKeyboard() },
+            "Перемещения" to { screen = Screen.MOVEMENT; refreshKeyboard() }
         ))
         if (back == Screen.KEYBOARD) addBack(root, back)
         else addAction(root, "Вернуться к репорту") { screen = back; refreshKeyboard() }
+    }
+
+    private fun showMovement(root: LinearLayout) {
+        addHeading(root, "Перемещения")
+        val items = listOf(
+            "АЗ" to { sendCommand("/az") },
+            "Поставить маркер" to { sendCommand("/mark") },
+            "Переместиться к маркеру" to { sendCommand("/gotomark") },
+            "Заспавниться" to {
+                beginCommandInput("Заспавниться", "ID игрока", true,
+                    validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID игрока" },
+                    backScreen = Screen.MOVEMENT
+                ) { value -> sendCommand("/spawn $value") }
+            }
+        )
+        items.chunked(2).forEach { group ->
+            val row = horizontal()
+            group.forEach { (label, action) ->
+                val icon = when (label) {
+                    "АЗ" -> 25
+                    "Поставить маркер" -> 26
+                    "Переместиться к маркеру" -> 27
+                    else -> 28
+                }
+                row.addView(commandTile(label, icon, action), weightedParams(1f, 40))
+            }
+            if (group.size == 1) row.addView(View(this), weightedParams(1f, 40))
+            root.addView(row)
+        }
+        addAction(root, "⌨ Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
     }
 
     private fun showAdminCommands(root: LinearLayout) {
@@ -508,6 +541,11 @@ class GKeyboardService : InputMethodService() {
                     line(8f, 9f, 8f, 14f); line(8f, 14f, 12f, 14f); line(12f, 14f, 14f, 11f)
                     rect(16f, 13f, 20f, 21f, 1f); line(18f, 15f, 18f, 19f)
                 }
+                25 -> { circle(12f, 12f, 9f); poly(15f, 5f, 13f, 13f, 5f, 16f, 15f, 5f) }
+                26 -> { oval(3f, 3f, 17f, 17f); line(10f, 6f, 10f, 14f); line(6f, 10f, 14f, 10f); poly(14f, 14f, 20f, 20f) }
+                27 -> { circle(5f, 18f, 2.5f); circle(19f, 6f, 2.5f); poly(7f, 17f, 11f, 12f, 15f, 12f, 18f, 8f); poly(14f, 8f, 18f, 8f, 18f, 12f) }
+                28 -> { rect(5f, 3f, 19f, 21f, 2f); line(12f, 6f, 12f, 17f); poly(8f, 13f, 12f, 17f, 16f, 13f) }
+
             }
             canvas.restoreToCount(save)
         }
@@ -546,8 +584,10 @@ class GKeyboardService : InputMethodService() {
     private fun beginCommandInput(
         title: String, hint: String, numeric: Boolean,
         validate: ((String) -> String?)? = null,
+        backScreen: Screen = Screen.ADMIN_COMMANDS,
         onSubmit: (String) -> Unit
     ) {
+        commandInputBackScreen = backScreen
         commandInputTitle = title
         commandInputHint = hint
         commandInputNumeric = numeric
@@ -613,7 +653,7 @@ class GKeyboardService : InputMethodService() {
         header.addView(actionTile("← Назад") {
             if (commandInputSecondHint != null && commandInputStep == 1) {
                 commandInputStep = 0
-            } else { screen = Screen.ADMIN_COMMANDS }
+            } else { screen = commandInputBackScreen }
             refreshKeyboard()
         }, LinearLayout.LayoutParams(dp(76), dp(26)))
         panel.addView(header)
@@ -766,7 +806,7 @@ class GKeyboardService : InputMethodService() {
             android.widget.Toast.makeText(this, validationError, android.widget.Toast.LENGTH_SHORT).show()
             return
         }
-        screen = Screen.ADMIN_COMMANDS
+        screen = commandInputBackScreen
         refreshKeyboard()
         if (two != null) two(first, second) else one?.invoke(first)
     }
