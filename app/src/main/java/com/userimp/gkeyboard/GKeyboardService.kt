@@ -73,6 +73,15 @@ class GKeyboardService : InputMethodService() {
     private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
     private var showingPinnedClipboard = true
     private var clipboardScreenVisible = false
+    private var observerTextView: TextView? = null
+    private val observerHandler = Handler(Looper.getMainLooper())
+    private val observerRefresh = object : Runnable {
+        override fun run() {
+            if (screen != Screen.TELEPORT || observerTextView == null) return
+            renderObserverEntries()
+            observerHandler.postDelayed(this, 1200)
+        }
+    }
     private val clipboardPrefs by lazy { getSharedPreferences("ksg_clipboard", MODE_PRIVATE) }
     private val russianWords = """
         привет приветствую добрый доброе доброго здравствуйте спасибо пожалуйста сейчас хорошо
@@ -191,7 +200,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.UTILITIES -> showUtilities(root)
                 Screen.COMMAND_INPUT -> showCommandInputPanel(root)
                 Screen.SPEC_ADMIN -> showAdmin(root, specReturnScreen)
-                Screen.TELEPORT -> showPlaceholder(root, "Наблюдатель", "Раздел наблюдателя.")
+                Screen.TELEPORT -> showObserver(root)
                 Screen.SPEC_ID -> showIdPad(root, "Спек · введите ID", if (reportContextActive) Screen.REPORT_SPEC_CHOICES else Screen.KEYBOARD)
                 Screen.SPEC_ACTIVE -> showSpecActive(root)
                 Screen.REPORT_ID -> showIdPad(root, "Ответ на репорт", Screen.ADMIN)
@@ -376,6 +385,52 @@ class GKeyboardService : InputMethodService() {
             root.addView(row)
         }
         addAction(root, "⌨ Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
+    }
+
+    private fun showObserver(root: LinearLayout) {
+        addHeading(root, "Наблюдатель")
+        val status = TextView(this).apply {
+            text = "Ожидание сообщений игрового чата…"
+            textSize = 13f
+            setTextColor(Color.rgb(205, 190, 225))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        observerTextView = status
+        root.addView(status, LinearLayout.LayoutParams(-1, -2))
+        addAction(root, "↻ Обновить") { renderObserverEntries() }
+        addAction(root, "⚙ Включить считывание чата") {
+            try {
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) { }
+        }
+        addAction(root, "⌨ Вернуться к клавиатуре") {
+            observerHandler.removeCallbacks(observerRefresh)
+            observerTextView = null
+            screen = Screen.KEYBOARD
+            refreshKeyboard()
+        }
+        renderObserverEntries()
+        observerHandler.removeCallbacks(observerRefresh)
+        observerHandler.postDelayed(observerRefresh, 1200)
+    }
+
+    private fun renderObserverEntries() {
+        val target = observerTextView ?: return
+        val raw = getSharedPreferences("ksg_observer", MODE_PRIVATE)
+            .getString("captured_player_lines", "[]") ?: "[]"
+        val entries = try { org.json.JSONArray(raw) } catch (_: Exception) { org.json.JSONArray() }
+        if (entries.length() == 0) {
+            target.text = "Пока репортов не обнаружено. Открой настройки специальных возможностей и включи «KSG — считывание игрового чата». Затем вернись в игру. Если игра не передаёт текст Android, проверим OCR."
+            return
+        }
+        val builder = StringBuilder("Найденные сообщения игроков: ").append(entries.length()).append("\\n\\n")
+        for (i in entries.length() - 1 downTo 0) {
+            val item = entries.optJSONObject(i) ?: continue
+            builder.append(item.optString("time")).append("  ")
+                .append(item.optString("nick")).append(" [").append(item.optString("player_id")).append("]:\\n")
+                .append(item.optString("message")).append("\\n\\n")
+        }
+        target.text = builder.toString()
     }
 
     private fun showTeleports(root: LinearLayout) {
