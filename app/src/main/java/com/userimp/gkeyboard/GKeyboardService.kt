@@ -794,12 +794,12 @@ class GKeyboardService : InputMethodService() {
         }
         addHeading(root, "Навигатор · ${group.number}. ${group.name}")
         group.items.forEach { item ->
-            root.addView(observerActionButton("${group.number}.${item.order} ${item.name}", "normal") {
+            root.addView(observerActionButton("${item.order}. ${item.name}", "normal") {
                 val authorId = navigatorReportAuthorId
                 if (authorId.isBlank()) {
                     showObserverActionPending("Не удалось отправить навигатор: отсутствует ID отправителя")
                 } else {
-                    val reply = "Навигатор (GPS): ${group.number}. ${group.name} --> ${group.number}.${item.order} ${item.name}."
+                    val reply = "Навигатор (GPS): ${group.number}. ${group.name} --> ${item.order}. ${item.name}."
                     sendCommand("/ans $authorId $reply")
                     removeObserverEntry(
                         navigatorReportTime, navigatorReportNick,
