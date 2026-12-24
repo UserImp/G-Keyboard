@@ -63,6 +63,10 @@ class GKeyboardService : InputMethodService() {
     private var reportContextActive = false
     private var reportReturnScreen = Screen.REPORT_ACTIONS
     private var punishmentReturnScreen = Screen.PUNISHMENT_ID
+    private var quickResponseReportTime = ""
+    private var quickResponseReportNick = ""
+    private var quickResponseReportAuthorId = ""
+    private var quickResponseReportMessage = ""
     private var selectedPunishmentCategory = "Деморган"
     private var chatMode = ChatMode.OFF
     private var idModeIndicator = false
@@ -578,6 +582,10 @@ class GKeyboardService : InputMethodService() {
             }, weightedParams(1f, 36))
             firstActions.addView(observerActionButton("Ответы", "normal") {
                 playerId = authorId
+                quickResponseReportTime = time
+                quickResponseReportNick = nick
+                quickResponseReportAuthorId = authorId
+                quickResponseReportMessage = message
                 screen = Screen.QUICK_RESPONSE_TEMPLATES
                 refreshKeyboard()
             }, weightedParams(1f, 36))
@@ -1627,11 +1635,26 @@ class GKeyboardService : InputMethodService() {
         } else {
             items.forEach { item ->
                 addAction(root, item.name, true) {
-                    val command = listOf(item.command.trim(), playerId, item.text.trim())
+                    if (playerId.isBlank()) {
+                        showObserverActionPending("Не удалось отправить ответ: отсутствует ID отправителя")
+                        return@addAction
+                    }
+                    val command = listOf("/ans", playerId, item.text.trim())
                         .filter { it.isNotBlank() }.joinToString(" ")
                     sendCommand(command)
-                    // After choosing an answer, return to the normal keyboard home screen.
-                    screen = Screen.KEYBOARD
+                    if (quickResponseReportAuthorId.isNotBlank()) {
+                        removeObserverEntry(
+                            quickResponseReportTime,
+                            quickResponseReportNick,
+                            quickResponseReportAuthorId,
+                            quickResponseReportMessage
+                        )
+                    }
+                    quickResponseReportTime = ""
+                    quickResponseReportNick = ""
+                    quickResponseReportAuthorId = ""
+                    quickResponseReportMessage = ""
+                    screen = Screen.TELEPORT
                     refreshKeyboard()
                 }
             }
