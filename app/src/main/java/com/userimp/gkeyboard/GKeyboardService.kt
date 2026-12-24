@@ -450,7 +450,12 @@ class GKeyboardService : InputMethodService() {
             .getString("captured_player_lines", "[]") ?: "[]"
         val entries = try { org.json.JSONArray(raw) } catch (_: Exception) { org.json.JSONArray() }
         if (entries.length() == 0) {
-            target.text = "Пока репортов не обнаружено. Открой настройки специальных возможностей и включи «KSG — считывание игрового чата». Затем вернись в игру. Если игра не передаёт текст Android, проверим OCR."
+            val enabled = isObserverAccessibilityEnabled()
+            target.text = if (enabled) {
+                "Ожидание новых репортов… Служба считывания включена. Найденные сообщения будут сохранены здесь."
+            } else {
+                "Считывание чата выключено. Открой настройки и включи «KSG — считывание игрового чата»."
+            }
             return
         }
         val builder = android.text.SpannableStringBuilder()
