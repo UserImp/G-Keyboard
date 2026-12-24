@@ -678,8 +678,8 @@ class MainActivity : Activity() {
             gravity = if (centerText) Gravity.CENTER else Gravity.CENTER_VERTICAL
             isClickable = true
             isFocusable = true
-            setPadding(12, 14, 12, 14)
-            minimumHeight = (72 * resources.displayMetrics.density).toInt()
+            setPadding(12, 10, 12, 10)
+            minimumHeight = 0
             background = GradientDrawable().apply {
                 cornerRadius = 22f
                 setColor(Color.rgb(34, 17, 52))
