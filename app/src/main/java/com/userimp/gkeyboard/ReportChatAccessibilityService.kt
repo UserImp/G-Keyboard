@@ -1,113 +1,202 @@
 package com.userimp.gkeyboard
 
 import android.accessibilityservice.AccessibilityService
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.ArrayDeque
 
 /**
- * Observer reads text exposed by Android Accessibility only.
- * No screenshots, OCR, periodic polling, overlay or selected screen region.
+ * KSG Observer's own event-driven collector.
+ *
+ * It reads only text exposed through Android Accessibility. It does not use OCR,
+ * screenshots, overlays, screen coordinates or a continuously running scan loop.
  */
 class ReportChatAccessibilityService : AccessibilityService() {
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
-        val packageName = event.packageName?.toString() ?: return
-        if (packageName == this.packageName) return
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var scanQueued = false
+    private var lastScanAt = 0L
+    private var lastSnapshot = ""
 
-        when (event.eventType) {
-            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
-            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
-            AccessibilityEvent.TYPE_VIEW_SCROLLED,
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-            AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> Unit
-            else -> return
+    private val scanRunnable = Runnable {
+        scanQueued = false
+        val now = SystemClock.uptimeMillis()
+        if (now - lastScanAt < MIN_SCAN_GAP_MS) {
+            scheduleScan(MIN_SCAN_GAP_MS - (now - lastScanAt))
+            return@Runnable
         }
-
-        val lines = LinkedHashSet<String>()
-        event.text?.forEach { addCandidateText(it?.toString().orEmpty(), lines) }
-        event.source?.let { source ->
-            collectNodeText(source, lines, 0)
-            source.recycle()
-        }
-        rootInActiveWindow?.let { root ->
-            collectNodeText(root, lines, 0)
-            root.recycle()
-        }
-        storeLines(lines)
+        lastScanAt = now
+        scanActiveWindow()
     }
 
-    private fun storeLines(lines: MutableSet<String>) {
-        if (lines.isEmpty()) return
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val stored = try { JSONArray(prefs.getString(KEY, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
-        val known = HashSet(prefs.getStringSet(KEY_KNOWN, emptySet()) ?: emptySet())
-        for (i in 0 until stored.length()) known.add(stored.optJSONObject(i)?.optString("raw").orEmpty())
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null || event.packageName?.toString() == packageName) return
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_SCROLLED,
+            AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> scheduleScan(EVENT_DEBOUNCE_MS)
+            else -> Unit
+        }
+    }
 
-        val orderedLines = lines.map { it.trim() }.filter { it.isNotBlank() }
+    private fun scheduleScan(delay: Long) {
+        if (scanQueued) return
+        scanQueued = true
+        mainHandler.postDelayed(scanRunnable, delay)
+    }
+
+    private fun scanActiveWindow() {
+        val root = rootInActiveWindow ?: return
+        val snapshot = LinkedHashSet<String>()
+        try {
+            collectVisibleText(root, snapshot)
+        } finally {
+            @Suppress("DEPRECATION")
+            root.recycle()
+        }
+
+        if (snapshot.isEmpty()) return
+        val lines = snapshot.map { it.trim() }.filter { it.isNotEmpty() }
+        val signature = lines.joinToString("\n")
+        if (signature == lastSnapshot) return
+        lastSnapshot = signature
+        processCandidates(lines)
+    }
+
+    /**
+     * Bounded breadth-first traversal avoids deep recursion and limits work
+     * on large accessibility trees. Each node contributes its own text once.
+     */
+    private fun collectVisibleText(root: AccessibilityNodeInfo, out: MutableSet<String>) {
+        val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
+        queue.add(root to 0)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < MAX_NODES && out.size < MAX_TEXT_ITEMS) {
+            val (node, depth) = queue.removeFirst()
+            visited++
+            try {
+                node.text?.toString()?.let { addTextParts(it, out) }
+                node.contentDescription?.toString()?.let { addTextParts(it, out) }
+                if (depth < MAX_DEPTH) {
+                    for (index in 0 until node.childCount) {
+                        val child = node.getChild(index) ?: continue
+                        queue.add(child to depth + 1)
+                    }
+                }
+            } finally {
+                if (node !== root) {
+                    @Suppress("DEPRECATION")
+                    node.recycle()
+                }
+            }
+        }
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst().first
+            @Suppress("DEPRECATION")
+            node.recycle()
+        }
+    }
+
+    private fun addTextParts(value: String, out: MutableSet<String>) {
+        value.lineSequence()
+            .map { it.replace('\u00a0', ' ').trim() }
+            .filter { it.isNotEmpty() }
+            .forEach { if (out.size < MAX_TEXT_ITEMS) out.add(it) }
+    }
+
+    /**
+     * Game chat may expose the nickname, message and report marker as
+     * separate accessibility nodes. Build short adjacent windows, then apply
+     * our exact report signature; ordinary chat lines remain ignored.
+     */
+    private fun processCandidates(lines: List<String>) {
         val candidates = LinkedHashSet<String>()
-        candidates.addAll(orderedLines)
-        for (start in orderedLines.indices) {
-            val combined = StringBuilder()
-            for (end in start until minOf(orderedLines.size, start + 4)) {
-                if (combined.isNotEmpty()) combined.append(' ')
-                combined.append(orderedLines[end])
-                candidates.add(combined.toString())
+        candidates.addAll(lines)
+        for (start in lines.indices) {
+            val joined = StringBuilder()
+            for (end in start until minOf(lines.size, start + MAX_JOINED_LINES)) {
+                if (joined.isNotEmpty()) joined.append(' ')
+                joined.append(lines[end])
+                candidates.add(joined.toString())
             }
         }
 
-        candidates.forEach { line ->
-            val match = PLAYER_LINE.matchEntire(line.trim()) ?: return@forEach
-            val raw = line.trim()
-            if (raw.isBlank() || raw.length > 420 || raw in known) return@forEach
-            if (EXCLUDED.any { raw.startsWith(it, ignoreCase = true) }) return@forEach
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val stored = try {
+            JSONArray(prefs.getString(KEY, "[]") ?: "[]")
+        } catch (_: Exception) {
+            JSONArray()
+        }
+        val known = HashSet(prefs.getStringSet(KEY_KNOWN, emptySet()) ?: emptySet())
+        for (index in 0 until stored.length()) {
+            known.add(stored.optJSONObject(index)?.optString("raw").orEmpty())
+        }
+
+        var changed = false
+        for (candidate in candidates) {
+            val raw = candidate.trim()
+            if (raw.isBlank() || raw.length > MAX_REPORT_LENGTH || raw in known) continue
+            val match = PLAYER_REPORT.matchEntire(raw) ?: continue
             val nick = match.groupValues[2]
-            val id = match.groupValues[3]
+            val playerId = match.groupValues[3]
             val message = match.groupValues[4].trim()
-            val reportCount = match.groupValues[5].toIntOrNull() ?: return@forEach
-            if (message.isBlank()) return@forEach
+            val reportCount = match.groupValues[5].toIntOrNull() ?: continue
+            if (message.isBlank()) continue
+            if (EXCLUDED_PREFIXES.any { raw.startsWith(it, ignoreCase = true) }) continue
+
             stored.put(JSONObject().apply {
                 put("raw", raw)
                 put("nick", nick)
-                put("player_id", id)
+                put("player_id", playerId)
                 put("message", message)
                 put("report_count", reportCount)
-                put("time", match.groupValues[1].trim().take(5))
+                put("time", match.groupValues[1].trim())
                 put("received_at", System.currentTimeMillis())
             })
             known.add(raw)
+            changed = true
         }
-        while (stored.length() > 100) stored.remove(0)
+
+        if (!changed) return
+        while (stored.length() > MAX_STORED_REPORTS) stored.remove(0)
         prefs.edit()
             .putString(KEY, stored.toString())
-            .putStringSet(KEY_KNOWN, known.filter { it.isNotBlank() }.toSet())
+            .putStringSet(KEY_KNOWN, known.filter { it.isNotBlank() }.takeLast(MAX_KNOWN_FINGERPRINTS).toSet())
             .apply()
     }
 
-    private fun addCandidateText(value: String, out: MutableSet<String>) {
-        value.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.forEach(out::add)
-    }
-
-    private fun collectNodeText(node: AccessibilityNodeInfo?, out: MutableSet<String>, depth: Int) {
-        if (node == null || depth > 18 || out.size > 150) return
-        node.text?.toString()?.let { addCandidateText(it, out) }
-        node.contentDescription?.toString()?.let { addCandidateText(it, out) }
-        for (i in 0 until node.childCount) {
-            val child = node.getChild(i) ?: continue
-            collectNodeText(child, out, depth + 1)
-            child.recycle()
-        }
-    }
-
     override fun onInterrupt() = Unit
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(scanRunnable)
+        super.onDestroy()
+    }
 
     companion object {
         const val PREFS = "ksg_observer"
         const val KEY = "captured_player_lines"
         private const val KEY_KNOWN = "known_report_fingerprints"
-        private val PLAYER_LINE = Regex("""^((?:\d{1,2}:\d{2})\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:\s*(.*?)\s*\[К-во репорта:\s*(\d+)\]\s*$""")
-        private val EXCLUDED = listOf("<ADM>", "[ADM]", "Администратор", "Система", "SERVER")
+
+        private const val EVENT_DEBOUNCE_MS = 90L
+        private const val MIN_SCAN_GAP_MS = 180L
+        private const val MAX_NODES = 650
+        private const val MAX_DEPTH = 22
+        private const val MAX_TEXT_ITEMS = 220
+        private const val MAX_JOINED_LINES = 6
+        private const val MAX_REPORT_LENGTH = 420
+        private const val MAX_STORED_REPORTS = 100
+        private const val MAX_KNOWN_FINGERPRINTS = 500
+
+        private val PLAYER_REPORT = Regex(
+            """^((?:\d{1,2}:\d{2})\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:\s*(.*?)\s*\[К-во репорта:\s*(\d+)\]\s*$"""
+        )
+        private val EXCLUDED_PREFIXES = listOf("<ADM>", "[ADM]", "Администратор", "Система", "SERVER")
     }
 }
