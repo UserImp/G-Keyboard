@@ -122,6 +122,11 @@ class ReportChatAccessibilityService : AccessibilityService() {
         for (start in lines.indices) {
             val joined = StringBuilder()
             for (end in start until minOf(lines.size, start + MAX_JOINED_LINES)) {
+                // Never merge two separate chat messages into one report.
+                // Accessibility may split a single report across nodes, but a
+                // new "Nick[ID]:" header (optionally preceded by time) starts
+                // a new message and must terminate the current join window.
+                if (end > start && PLAYER_LINE_START.containsMatchIn(lines[end])) break
                 if (joined.isNotEmpty()) joined.append(' ')
                 joined.append(lines[end])
                 candidates.add(joined.toString())
@@ -250,6 +255,9 @@ class ReportChatAccessibilityService : AccessibilityService() {
         private const val MAX_STORED_REPORTS = 100
         private const val MAX_KNOWN_FINGERPRINTS = 500
 
+        private val PLAYER_LINE_START = Regex(
+            """^(?:\d{1,2}:\d{2}\s+)?[A-Za-zА-Яа-яЁё0-9_]{2,24}\[\d{1,6}]: """
+        )
         private val PLAYER_REPORT = Regex(
             """^((?:\d{1,2}:\d{2})\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:\s*(.*?)\s*\[К-во репорта:\s*(\d+)\]\s*$"""
         )
