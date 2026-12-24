@@ -19,13 +19,17 @@ class ReportChatAccessibilityService : AccessibilityService() {
         if (packageName == this.packageName) return
 
         val lines = LinkedHashSet<String>()
-        event.text?.forEach { value ->
-            value?.toString()?.let { addCandidateText(it, lines) }
-        }
-        collectNodeText(rootInActiveWindow, lines, 0)
-        if (lines.isEmpty()) return
-
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val regionEnabled = prefs.getBoolean("region_configured", false)
+        val region = if (regionEnabled) android.graphics.Rect(
+            prefs.getInt("region_left", 0), prefs.getInt("region_top", 0),
+            prefs.getInt("region_right", 0), prefs.getInt("region_bottom", 0)
+        ) else null
+        if (region == null) {
+            event.text?.forEach { value -> value?.toString()?.let { addCandidateText(it, lines) } }
+        }
+        collectNodeText(rootInActiveWindow, lines, 0, region)
+        if (lines.isEmpty()) return
         val stored = try { JSONArray(prefs.getString(KEY, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         // Keep a persistent fingerprint history separate from the visible list.
         // This prevents an old report from reappearing after the visible list is trimmed.
@@ -81,11 +85,16 @@ class ReportChatAccessibilityService : AccessibilityService() {
         value.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.forEach(out::add)
     }
 
-    private fun collectNodeText(node: AccessibilityNodeInfo?, out: MutableSet<String>, depth: Int) {
+    private fun collectNodeText(node: AccessibilityNodeInfo?, out: MutableSet<String>, depth: Int, region: android.graphics.Rect?) {
         if (node == null || depth > 18 || out.size > 100) return
+        if (region != null) {
+            val bounds = android.graphics.Rect()
+            node.getBoundsInScreen(bounds)
+            if (!android.graphics.Rect.intersects(region, bounds)) return
+        }
         node.text?.toString()?.let { addCandidateText(it, out) }
         node.contentDescription?.toString()?.let { addCandidateText(it, out) }
-        for (i in 0 until node.childCount) collectNodeText(node.getChild(i), out, depth + 1)
+        for (i in 0 until node.childCount) collectNodeText(node.getChild(i), out, depth + 1, region)
     }
 
     override fun onInterrupt() = Unit
