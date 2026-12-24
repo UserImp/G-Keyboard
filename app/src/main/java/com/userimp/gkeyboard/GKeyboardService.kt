@@ -426,9 +426,9 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showObserver(root: LinearLayout) {
-        // Keep the game visible behind the compact Observer feed.
+        // The feed is the only content in Observer; its cards scroll independently
+        // from the keyboard and retain the user's current scroll position on refresh.
         root.background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
-
         val feed = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(5), dp(8), dp(5))
@@ -440,13 +440,7 @@ class GKeyboardService : InputMethodService() {
             setPadding(0, 0, 0, dp(2))
             addView(feed, android.widget.ScrollView.LayoutParams(-1, -2))
         }
-        root.addView(feedScroll, LinearLayout.LayoutParams(-1, dp(190)))
-        addAction(root, "↻ Обновить") { renderObserverEntries() }
-        addAction(root, "⚙ Специальные возможности для Наблюдателя") {
-            try {
-                startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: Exception) { }
-        }
+        root.addView(feedScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         addAction(root, "⌨ Вернуться к клавиатуре") {
             observerHandler.removeCallbacks(observerRefresh)
             observerTextView = null
@@ -460,115 +454,188 @@ class GKeyboardService : InputMethodService() {
 
     private fun renderObserverEntries() {
         val target = observerTextView ?: return
+        val oldScroll = (target.parent as? android.widget.ScrollView)?.scrollY ?: 0
         target.removeAllViews()
         val raw = getSharedPreferences("ksg_observer", MODE_PRIVATE)
             .getString("captured_player_lines", "[]") ?: "[]"
         val entries = try { org.json.JSONArray(raw) } catch (_: Exception) { org.json.JSONArray() }
 
         val heading = TextView(this).apply {
-            text = "Найденные репорты: ${entries.length()}"
-            textSize = 15f
+            text = "Наблюдатель  ·  Репорты: ${entries.length()}"
+            textSize = 16f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            setPadding(dp(2), dp(2), dp(2), dp(7))
+            setPadding(dp(2), dp(3), dp(2), dp(9))
         }
         target.addView(heading, LinearLayout.LayoutParams(-1, -2))
 
         if (entries.length() == 0) {
             val enabled = isObserverAccessibilityEnabled()
             val empty = TextView(this).apply {
-                text = if (enabled) {
-                    "Ожидание новых репортов… Служба считывания включена."
-                } else {
-                    "Считывание чата выключено. Открой настройки и включи «KSG — считывание игрового чата»."
-                }
+                text = if (enabled) "Ожидание новых репортов…" else
+                    "Считывание чата выключено. Включи службу KSG в настройках специальных возможностей."
                 textSize = 13f
                 setTextColor(Color.rgb(220, 211, 232))
-                setPadding(dp(3), dp(5), dp(3), dp(8))
+                setPadding(dp(3), dp(8), dp(3), dp(8))
             }
             target.addView(empty, LinearLayout.LayoutParams(-1, -2))
             return
         }
 
-        for (i in entries.length() - 1 downTo 0) {
+        // Stored order is arrival order: oldest first, every new report is appended below.
+        for (i in 0 until entries.length()) {
             val item = entries.optJSONObject(i) ?: continue
-            // Display only the time captured from the game chat.
-            // Do not fall back to the device clock (its timezone may differ).
             val time = item.optString("time").trim().ifEmpty { "--:--" }
             val nick = item.optString("nick").trim()
-            val id = item.optString("player_id").trim()
+            val authorId = item.optString("player_id").trim()
             val message = item.optString("message").trim()
             val reportCount = item.optInt("report_count", 0)
+            // The suspect ID is extracted only from the report body, never from the sender header.
+            val suspectId = Regex("""(?i)\\b(?:ID|айди)\\s*[:#]?\\s*\\[?(\\d{1,6})\\]?""")
+                .find(message)?.groupValues?.getOrNull(1).orEmpty()
 
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(10), dp(7), dp(10), dp(8))
+                setPadding(dp(10), dp(8), dp(10), dp(9))
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(Color.rgb(39, 29, 53), Color.rgb(25, 20, 36))
+                    intArrayOf(Color.rgb(39, 29, 53), Color.rgb(22, 17, 32))
                 ).apply {
-                    cornerRadius = dp(9).toFloat()
-                    setStroke(dp(1), Color.rgb(111, 78, 145))
+                    cornerRadius = dp(11).toFloat()
+                    setStroke(dp(1), Color.rgb(132, 78, 174))
                 }
                 elevation = dp(2).toFloat()
             }
 
-            val topLine = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
+            val topLine = horizontal().apply { gravity = Gravity.CENTER_VERTICAL }
             val timeLabel = TextView(this).apply {
-                text = if (time == "--:--") "Время не определено" else time
-                textSize = 12f
-                setTextColor(Color.rgb(220, 190, 255))
+                text = "◷  $time"
+                textSize = 13f
+                setTextColor(Color.rgb(221, 190, 255))
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
             }
             topLine.addView(timeLabel, LinearLayout.LayoutParams(0, -2, 1f))
-
-            val countLabel = TextView(this).apply {
-                text = "РЕПОРТ · $reportCount"
-                textSize = 10f
-                setTextColor(Color.rgb(255, 218, 137))
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setPadding(dp(7), dp(3), dp(7), dp(3))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(10).toFloat()
-                    setColor(Color.rgb(67, 49, 28))
-                    setStroke(dp(1), Color.rgb(157, 117, 55))
-                }
-            }
+            val countLabel = observerInfoPill("РЕПОРТ · $reportCount", Color.rgb(255, 218, 137),
+                Color.rgb(67, 49, 28), Color.rgb(157, 117, 55))
             topLine.addView(countLabel)
             card.addView(topLine)
 
+            val identityRow = horizontal().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(5), 0, dp(3))
+            }
             val identity = android.text.SpannableStringBuilder()
             val nickStart = identity.length
             identity.append(nick)
-            identity.setSpan(
-                android.text.style.ForegroundColorSpan(Color.rgb(255, 164, 91)),
-                nickStart, identity.length,
-                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
-            identity.append("  [").append(id).append("]")
-            val identityView = TextView(this).apply {
+            identity.setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 164, 91)),
+                nickStart, identity.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            identity.append("  [ID: ").append(authorId).append("]")
+            identityRow.addView(TextView(this).apply {
                 text = identity
                 textSize = 14f
                 setTextColor(Color.rgb(218, 211, 230))
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setPadding(0, dp(4), 0, dp(3))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            if (suspectId.isNotBlank()) {
+                identityRow.addView(observerInfoPill("Подозреваемый: ID $suspectId",
+                    Color.rgb(255, 211, 105), Color.rgb(62, 35, 77), Color.rgb(151, 69, 190)))
             }
-            card.addView(identityView)
+            card.addView(identityRow)
 
-            val messageView = TextView(this).apply {
+            card.addView(TextView(this).apply {
                 text = message
                 textSize = 14f
                 setTextColor(Color.WHITE)
                 setLineSpacing(dp(1).toFloat(), 1f)
-                setPadding(0, dp(1), 0, 0)
-            }
-            card.addView(messageView, LinearLayout.LayoutParams(-1, -2))
-            target.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = dp(7)
-            })
+                setPadding(0, dp(3), 0, dp(8))
+            }, LinearLayout.LayoutParams(-1, -2))
+
+            // Actions are scoped to this card. Actions whose command semantics have
+            // not yet been specified are visibly present but do not send anything.
+            val firstActions = horizontal()
+            firstActions.addView(observerActionButton("Принять", "accept") {
+                showObserverActionPending("Принять")
+            }, weightedParams(1f, 36))
+            firstActions.addView(observerActionButton("Отказаться", "decline") {
+                showObserverActionPending("Отказаться")
+            }, weightedParams(1f, 36))
+            firstActions.addView(observerActionButton("Ответы", "normal") {
+                playerId = authorId
+                screen = Screen.QUICK_RESPONSE_TEMPLATES
+                refreshKeyboard()
+            }, weightedParams(1f, 36))
+            card.addView(firstActions)
+
+            val secondActions = horizontal()
+            secondActions.addView(observerActionButton("Мой ответ", "normal") {
+                playerId = authorId
+                reportContextActive = true
+                reportReturnScreen = Screen.TELEPORT
+                screen = Screen.REPORT_ACTIONS
+                refreshKeyboard()
+            }, weightedParams(1f, 36))
+            secondActions.addView(observerActionButton("Навигатор", "normal") {
+                showObserverActionPending("Навигатор")
+            }, weightedParams(1f, 36))
+            secondActions.addView(observerActionButton("Передать репорт", "normal") {
+                showObserverActionPending("Передать репорт")
+            }, weightedParams(1f, 36))
+            secondActions.addView(observerActionButton("Наказать", "normal") {
+                playerId = if (suspectId.isNotBlank()) suspectId else authorId
+                punishmentReturnScreen = Screen.TELEPORT
+                screen = Screen.PUNISHMENT_TYPES
+                refreshKeyboard()
+            }, weightedParams(1f, 36))
+            card.addView(secondActions)
+            target.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
+
+        target.post {
+            val scroll = target.parent as? android.widget.ScrollView
+            if (scroll != null) scroll.scrollTo(0, oldScroll.coerceAtMost(
+                (target.height - scroll.height).coerceAtLeast(0)
+            ))
+        }
+    }
+
+    private fun observerInfoPill(label: String, textColor: Int, fillColor: Int, strokeColor: Int): TextView =
+        TextView(this).apply {
+            text = label
+            textSize = 11f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(textColor)
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(fillColor)
+                setStroke(dp(1), strokeColor)
+            }
+        }
+
+    private fun observerActionButton(label: String, tone: String, action: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            textSize = 10f
+            isAllCaps = false
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(1), 0, dp(1), 0)
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                when (tone) {
+                    "accept" -> { setColor(Color.rgb(12, 105, 49)); setStroke(dp(1), Color.rgb(31, 194, 91)) }
+                    "decline" -> { setColor(Color.rgb(105, 16, 43)); setStroke(dp(1), Color.rgb(195, 35, 79)) }
+                    else -> { setColor(Color.rgb(48, 34, 65)); setStroke(dp(1), Color.rgb(112, 69, 145)) }
+                }
+            }
+            setOnClickListener { action() }
+        }
+
+    private fun showObserverActionPending(actionName: String) {
+        android.widget.Toast.makeText(this,
+            "$actionName: действие подключим после согласования команды.",
+            android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun showTeleports(root: LinearLayout) {
