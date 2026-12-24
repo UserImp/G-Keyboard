@@ -547,8 +547,30 @@ class GKeyboardService : InputMethodService() {
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, -2, 1f))
             if (suspectId.isNotBlank()) {
-                identityRow.addView(observerInfoPill("Подозреваемый: ID $suspectId",
-                    Color.rgb(255, 211, 105), Color.rgb(62, 35, 77), Color.rgb(151, 69, 190)))
+                val suspectPill = observerInfoPill("Подозреваемый: ID $suspectId",
+                    Color.rgb(255, 211, 105), Color.rgb(62, 35, 77), Color.rgb(151, 69, 190)).apply {
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = "Ответить и выбрать, за кем следить: подозреваемый ID $suspectId"
+                    setOnClickListener {
+                        if (authorId.isBlank()) {
+                            showObserverActionPending("Не удалось ответить: отсутствует ID отправителя")
+                        } else {
+                            // Keep the sender and suspect IDs separate for /ans and the shared /sp choice panel.
+                            playerId = authorId
+                            this@GKeyboardService.suspectId = suspectId
+                            activeSpecId = ""
+                            activeSpecIsSender = true
+                            reportContextActive = true
+                            reportReturnScreen = Screen.TELEPORT
+                            sendCommand("/ans $authorId Доброго времени суток. По Вашему репорту, игрок с ID: $suspectId нарушает правила игры. Наблюдаю за ним.")
+                            removeObserverEntry(time, nick, authorId, message)
+                            screen = Screen.REPORT_SPEC_CHOICES
+                            refreshKeyboard()
+                        }
+                    }
+                }
+                identityRow.addView(suspectPill)
             }
             card.addView(identityRow)
 
@@ -1598,7 +1620,7 @@ class GKeyboardService : InputMethodService() {
             refreshKeyboard()
         }
         if (suspectId.isNotBlank()) {
-            addAction(root, "Следить за нарушителем · ID $suspectId", true) {
+            addAction(root, "Следить за подозреваемым · ID $suspectId", true) {
                 activeSpecIsSender = false
                 activeSpecId = suspectId
                 sendCommand("/sp $suspectId")
