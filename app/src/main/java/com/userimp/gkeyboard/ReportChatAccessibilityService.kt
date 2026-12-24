@@ -179,6 +179,21 @@ class ReportChatAccessibilityService : AccessibilityService() {
             if (message.isBlank()) continue
             if (EXCLUDED_PREFIXES.any { raw.startsWith(it, ignoreCase = true) }) continue
 
+            // Some game builds expose the chat timestamp as a separate
+            // accessibility node immediately before the player's message.
+            // Prefer the timestamp embedded in the line, then that adjacent
+            // standalone timestamp, and finally the local capture time.
+            val embeddedTime = match.groupValues[1].trim()
+            val adjacentTime = if (embeddedTime.isEmpty()) {
+                val startIndex = lines.indexOfFirst { line ->
+                    raw == line || raw.startsWith(line)
+                }
+                if (startIndex > 0) CHAT_TIME.matchEntire(lines[startIndex - 1])?.value.orEmpty()
+                else ""
+            } else ""
+            val capturedAt = System.currentTimeMillis()
+            val displayTime = embeddedTime.ifEmpty { adjacentTime }
+
             val fingerprint = reportFingerprint(nick, playerId, message, reportCount)
             if (!known.add(fingerprint)) continue
 
@@ -188,8 +203,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 put("player_id", playerId)
                 put("message", message)
                 put("report_count", reportCount)
-                put("time", match.groupValues[1].trim())
-                put("received_at", System.currentTimeMillis())
+                put("time", displayTime)
+                put("received_at", capturedAt)
             })
             changed = true
         }
@@ -255,6 +270,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         private const val MAX_STORED_REPORTS = 100
         private const val MAX_KNOWN_FINGERPRINTS = 500
 
+        private val CHAT_TIME = Regex("""^\d{1,2}:\d{2}$""")
         private val PLAYER_LINE_START = Regex(
             """^(?:\d{1,2}:\d{2}\s+)?[A-Za-zА-Яа-яЁё0-9_]{2,24}\[\d{1,6}]: """
         )
