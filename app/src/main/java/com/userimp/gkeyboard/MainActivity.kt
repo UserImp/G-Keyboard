@@ -27,6 +27,52 @@ import org.json.JSONObject
 
 data class PunishmentTemplate(val category: String, val name: String, val command: String, val time: String, val reason: String)
 data class QuickResponse(val name: String, val command: String, val text: String)
+
+data class NavigatorItem(val order: Int, val name: String)
+data class NavigatorGroup(val number: Int, val name: String, val items: List<NavigatorItem>)
+
+object NavigatorStorage {
+    private const val PREFS = "gkeyboard_settings"
+    private const val KEY = "navigator_template_text"
+
+    fun loadRaw(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "") ?: ""
+
+    fun saveRaw(context: Context, value: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, value).apply()
+    }
+
+    fun parse(context: Context): List<NavigatorGroup> {
+        val groups = linkedMapOf<Int, Pair<String, MutableList<NavigatorItem>>>()
+        var currentGroup: Int? = null
+        loadRaw(context).lineSequence().forEach { rawLine ->
+            val line = rawLine.trim()
+            if (line.isBlank()) return@forEach
+            val child = Regex("""^(\\d+)\\.(\\d+)\\s+(.+)$""").matchEntire(line)
+            if (child != null) {
+                val parentNumber = child.groupValues[1].toIntOrNull() ?: return@forEach
+                val childNumber = child.groupValues[2].toIntOrNull() ?: return@forEach
+                val name = child.groupValues[3].trim()
+                val parent = groups[parentNumber]
+                if (parent != null && name.isNotBlank()) parent.second.add(NavigatorItem(childNumber, name))
+                return@forEach
+            }
+            val heading = Regex("""^(\\d+)\\.\\s+(.+)$""").matchEntire(line)
+            if (heading != null) {
+                val number = heading.groupValues[1].toIntOrNull() ?: return@forEach
+                val name = heading.groupValues[2].trim()
+                if (name.isNotBlank() && !groups.containsKey(number)) {
+                    groups[number] = name to mutableListOf()
+                    currentGroup = number
+                }
+            }
+        }
+        return groups.entries.sortedBy { it.key }.map { entry ->
+            NavigatorGroup(entry.key, entry.value.first, entry.value.second.sortedBy { it.order })
+        }.filter { it.items.isNotEmpty() }
+    }
+}
+
 data class AdminCommand(val command: String, val description: String, val level: Int)
 
 object AdminCommandStorage {
@@ -426,6 +472,7 @@ class MainActivity : Activity() {
         base("Настройки")
         button("Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
         button("Наблюдатель") { startObserverRegionSetup() }
+        button("Навигатор") { showNavigatorSettings() }
         button("Специальные возможности для Наблюдателя") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         button("Выбрать KSG KeyboarD") {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -433,6 +480,57 @@ class MainActivity : Activity() {
         }
         button("Администратор") { showAdministratorSettings() }
         button("Импорт и экспорт") { showImportExportMenu() }
+    }
+
+    private fun showNavigatorSettings() {
+        base("Навигатор")
+        content.addView(TextView(this).apply {
+            text = "Вводите разделы и пункты построчно. Формат: номер. Название, затем номер.номер Название пункта."
+            textSize = 15f
+            setTextColor(silver)
+            setPadding(4, 4, 4, 10)
+        })
+        val editor = EditText(this).apply {
+            setText(NavigatorStorage.loadRaw(this@MainActivity))
+            hint = "4. Государственные организации\n4.1 Правительство\n4.2 Полиция г. Арзамаса\n\n5. Рестораны\n5.1 КФС\n5.2 Ростикс"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.rgb(155, 137, 174))
+            textSize = 16f
+            gravity = Gravity.TOP or Gravity.START
+            setSingleLine(false)
+            minLines = 10
+            maxLines = 18
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setPadding(12, 12, 12, 12)
+            background = GradientDrawable().apply {
+                cornerRadius = 14f
+                setColor(Color.rgb(24, 13, 35))
+                setStroke(2, Color.rgb(164, 105, 224))
+            }
+        }
+        val scroll = ScrollView(this).apply { addView(editor) }
+        content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        button("Сохранить") {
+            val raw = editor.text.toString()
+            NavigatorStorage.saveRaw(this, raw)
+            val parsed = NavigatorStorage.parse(this)
+            if (parsed.isEmpty()) {
+                AlertDialog.Builder(this)
+                    .setTitle("Навигатор сохранён")
+                    .setMessage("Текст сохранён, но разделы с корректными пунктами не найдены. Проверьте формат нумерации.")
+                    .setPositiveButton("Понятно", null)
+                    .show()
+            } else {
+                AlertDialog.Builder(this)
+                    .setTitle("Навигатор сохранён")
+                    .setMessage("Разделов: ${parsed.size}\nПунктов: ${parsed.sumOf { it.items.size }}")
+                    .setPositiveButton("Понятно", null)
+                    .show()
+            }
+        }
+        button("← Назад") { showSettingsPage() }
     }
 
     private fun isObserverAccessibilityEnabled(): Boolean {
