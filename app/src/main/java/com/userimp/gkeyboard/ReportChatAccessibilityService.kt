@@ -13,6 +13,13 @@ import org.json.JSONObject
  * game may expose plain text without its yellow color metadata.
  */
 class ReportChatAccessibilityService : AccessibilityService() {
+    private var lastScreenshotAt = 0L
+    private val recognizer by lazy {
+        com.google.mlkit.vision.text.TextRecognition.getClient(
+            com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS
+        )
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val packageName = event.packageName?.toString() ?: return
@@ -25,11 +32,57 @@ class ReportChatAccessibilityService : AccessibilityService() {
             prefs.getInt("region_left", 0), prefs.getInt("region_top", 0),
             prefs.getInt("region_right", 0), prefs.getInt("region_bottom", 0)
         ) else null
+        if (region != null && android.os.Build.VERSION.SDK_INT >= 30) {
+            captureSelectedRegion(region)
+            return
+        }
         if (region == null) {
             event.text?.forEach { value -> value?.toString()?.let { addCandidateText(it, lines) } }
         }
         collectNodeText(rootInActiveWindow, lines, 0, region)
+        storeLines(lines)
+    }
+
+    private fun captureSelectedRegion(region: android.graphics.Rect) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastScreenshotAt < 700L) return
+        lastScreenshotAt = now
+        try {
+            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor,
+                object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                        val hardware = result.hardwareBuffer
+                        try {
+                            val full = android.graphics.Bitmap.wrapHardwareBuffer(hardware, result.colorSpace)
+                                ?.copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return
+                            val left = region.left.coerceIn(0, full.width - 1)
+                            val top = region.top.coerceIn(0, full.height - 1)
+                            val right = region.right.coerceIn(left + 1, full.width)
+                            val bottom = region.bottom.coerceIn(top + 1, full.height)
+                            val crop = android.graphics.Bitmap.createBitmap(full, left, top, right-left, bottom-top)
+                            full.recycle()
+                            val image = com.google.mlkit.vision.common.InputImage.fromBitmap(crop, 0)
+                            recognizer.process(image)
+                                .addOnSuccessListener { resultText ->
+                                    val found = LinkedHashSet<String>()
+                                    addCandidateText(resultText.text, found)
+                                    storeLines(found)
+                                    crop.recycle()
+                                }
+                                .addOnFailureListener { crop.recycle() }
+                        } catch (_: Exception) {
+                        } finally {
+                            hardware.close()
+                        }
+                    }
+                    override fun onFailure(errorCode: Int) = Unit
+                })
+        } catch (_: Exception) { }
+    }
+
+    private fun storeLines(lines: MutableSet<String>) {
         if (lines.isEmpty()) return
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val stored = try { JSONArray(prefs.getString(KEY, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         // Keep a persistent fingerprint history separate from the visible list.
         // This prevents an old report from reappearing after the visible list is trimmed.
