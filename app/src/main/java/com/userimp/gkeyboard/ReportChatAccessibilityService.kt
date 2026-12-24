@@ -204,7 +204,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
      */
     private fun reportFingerprint(nick: String, playerId: String, message: String, reportCount: Int): String {
         val normalizedNick = nick.trim().lowercase(java.util.Locale.ROOT)
-        val normalizedMessage = message.replace('\\u00a0', ' ')
+        val normalizedMessage = message.replace('\u00a0', ' ')
             .trim()
             .replace(Regex("\\s+"), " ")
             .lowercase(java.util.Locale.ROOT)
