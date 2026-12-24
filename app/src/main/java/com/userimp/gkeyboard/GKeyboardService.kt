@@ -572,7 +572,9 @@ class GKeyboardService : InputMethodService() {
                 }
             }, weightedParams(1f, 36))
             firstActions.addView(observerActionButton("Отказаться", "decline") {
-                showObserverActionPending("Отказаться")
+                // Declining affects only this report: remove it without sending a reply.
+                removeObserverEntry(time, nick, authorId, message)
+                refreshKeyboard()
             }, weightedParams(1f, 36))
             firstActions.addView(observerActionButton("Ответы", "normal") {
                 playerId = authorId
