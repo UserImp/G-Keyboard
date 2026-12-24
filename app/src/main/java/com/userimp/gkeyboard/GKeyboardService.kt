@@ -1646,14 +1646,7 @@ class GKeyboardService : InputMethodService() {
                     val command = parts.filter { it.isNotBlank() }.joinToString(" ")
                     sendCommand(if (restricted) "/a $command" else command)
                     val returnToObserver = punishmentFromObserverReport
-                    if (returnToObserver && punishmentReportAuthorId.isNotBlank()) {
-                        removeObserverEntry(
-                            punishmentReportTime,
-                            punishmentReportNick,
-                            punishmentReportAuthorId,
-                            punishmentReportMessage
-                        )
-                    }
+                    // Keep the observer report card after punishment template selection.
                     punishmentFromObserverReport = false
                     punishmentReportTime = ""
                     punishmentReportNick = ""
