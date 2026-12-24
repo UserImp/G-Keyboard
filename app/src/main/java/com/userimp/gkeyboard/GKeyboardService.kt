@@ -555,17 +555,17 @@ class GKeyboardService : InputMethodService() {
             val firstActions = horizontal()
             firstActions.addView(observerActionButton("Принять", "accept") {
                 if (authorId.isNotBlank()) {
-                    // Reuse the established "Ответить и открыть выбор спека" flow:
-                    // answer the report sender, then open the active-spec panel for that sender.
+                    // Accept only answers the report. Starting /sp is a separate,
+                    // explicit action on the "Следить за отправителем" tile.
                     playerId = authorId
-                    activeSpecId = authorId
+                    activeSpecId = ""
                     activeSpecIsSender = true
                     this@GKeyboardService.suspectId = ""
                     reportContextActive = true
-                    reportReturnScreen = Screen.TELEPORT
+                    reportReturnScreen = Screen.REPORT_EXTRA
                     sendCommand("/ans $authorId Доброго времени суток. Наблюдаю за Вами.")
                     removeObserverEntry(time, nick, authorId, message)
-                    screen = Screen.SPEC_ACTIVE
+                    screen = Screen.REPORT_EXTRA
                     refreshKeyboard()
                 } else {
                     showObserverActionPending("Не удалось принять репорт: отсутствует ID отправителя")
@@ -1481,15 +1481,22 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showReportExtra(root: LinearLayout) {
-        addHeading(root, "Ответ на репорт · ID $playerId")
-        addAction(root, "Следить за отправителем · ID $playerId", true) {
-            activeSpecIsSender = true
-            activeSpecId = playerId
-            sendCommand("/sp $playerId")
-            screen = Screen.SPEC_ACTIVE
+        addHeading(root, "Ответ отправлен · ID $playerId")
+        addAction(root, "Следить за отправителем", true) {
+            if (playerId.isNotBlank()) {
+                activeSpecIsSender = true
+                activeSpecId = playerId
+                sendCommand("/sp $playerId")
+                screen = Screen.SPEC_ACTIVE
+                refreshKeyboard()
+            } else {
+                showObserverActionPending("Не удалось начать слежение: отсутствует ID отправителя")
+            }
+        }
+        addAction(root, "Вернуться к наблюдателю") {
+            screen = Screen.TELEPORT
             refreshKeyboard()
         }
-        addBack(root, Screen.REPORT_ACTIONS)
     }
 
     private fun showReportActions(root: LinearLayout) {
