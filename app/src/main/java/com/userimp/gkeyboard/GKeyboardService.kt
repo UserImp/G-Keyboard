@@ -256,7 +256,8 @@ class GKeyboardService : InputMethodService() {
         if (!reportContextActive) {
             categories.addView(iconActionTile("Ответы", R.drawable.ic_responses) { playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 34))
         }
-        categories.addView(iconActionTile("Наблюдатель", R.drawable.ic_observer) { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
+        val observerCount = getSharedPreferences("ksg_observer", MODE_PRIVATE).getString("captured_player_lines", "[]")?.let { raw -> try { org.json.JSONArray(raw).length() } catch (_: Exception) { 0 } } ?: 0
+        categories.addView(iconActionTile(if (observerCount > 0) "Наблюдатель · $observerCount" else "Наблюдатель", R.drawable.ic_observer) { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
         categories.addView(iconActionTile("Спек", R.drawable.ic_spec, true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
         lateinit var chatModeButton: Button
         chatModeButton = keyButton("◈") { showChatModeMenu(chatModeButton) }.apply {
