@@ -441,40 +441,8 @@ class MainActivity : Activity() {
     }
 
     private fun startObserverRegionSetup() {
-        if (!Settings.canDrawOverlays(this)) {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                android.net.Uri.parse("package:$packageName")))
-            return
-        }
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 8242)
-            return
-        }
-        val channel = "ksg_observer_setup"
-        if (android.os.Build.VERSION.SDK_INT >= 26) {
-            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-            manager.createNotificationChannel(android.app.NotificationChannel(
-                channel, "Настройка Наблюдателя", android.app.NotificationManager.IMPORTANCE_DEFAULT))
-        }
-        val launch = Intent(this, ObserverSelectionService::class.java).apply {
-            action = ObserverSelectionService.ACTION_START
-        }
-        val pending = if (android.os.Build.VERSION.SDK_INT >= 26)
-            android.app.PendingIntent.getForegroundService(this, 8242, launch, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
-        else @Suppress("DEPRECATION") android.app.PendingIntent.getService(this, 8242, launch, android.app.PendingIntent.FLAG_UPDATE_CURRENT)
-        val notification = if (android.os.Build.VERSION.SDK_INT >= 26)
-            android.app.Notification.Builder(this, channel)
-                .setSmallIcon(R.drawable.ic_observer)
-                .setContentTitle("KSG Keyboard · Наблюдатель")
-                .setContentText("Зайди в игру и выбери область чата")
-                .setContentIntent(pending).setAutoCancel(true).build()
-        else @Suppress("DEPRECATION") android.app.Notification.Builder(this)
-                .setSmallIcon(R.drawable.ic_observer)
-                .setContentTitle("KSG Keyboard · Наблюдатель")
-                .setContentText("Зайди в игру и выбери область чата")
-                .setContentIntent(pending).setAutoCancel(true).build()
-        (getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).notify(8242, notification)
+        // OCR and screen-region selection are no longer used.
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
