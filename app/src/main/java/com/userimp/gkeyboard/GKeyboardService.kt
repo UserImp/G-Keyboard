@@ -560,7 +560,7 @@ class GKeyboardService : InputMethodService() {
                     playerId = authorId
                     activeSpecId = authorId
                     activeSpecIsSender = true
-                    suspectId = ""
+                    this@GKeyboardService.suspectId = ""
                     reportContextActive = true
                     reportReturnScreen = Screen.TELEPORT
                     sendCommand("/ans $authorId Доброго времени суток. Наблюдаю за Вами.")
