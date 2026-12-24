@@ -605,7 +605,20 @@ class GKeyboardService : InputMethodService() {
                 showObserverActionPending("Навигатор")
             }, weightedParams(1f, 36))
             secondActions.addView(observerActionButton("Передать репорт", "normal") {
-                showObserverActionPending("Передать репорт")
+                if (authorId.isBlank()) {
+                    showObserverActionPending("Не удалось передать репорт: отсутствует ID отправителя")
+                } else {
+                    val gender = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+                        .getString("admin_gender", "М")
+                    val replyText = if (gender == "Ж") {
+                        "Доброго времени суток. Передала Ваш репорт. Ожидайте."
+                    } else {
+                        "Доброго времени суток. Передал Ваш репорт. Ожидайте."
+                    }
+                    sendCommand("/ans $authorId $replyText")
+                    removeObserverEntry(time, nick, authorId, message)
+                    refreshKeyboard()
+                }
             }, weightedParams(1f, 36))
             secondActions.addView(observerActionButton("Наказать", "normal") {
                 playerId = if (suspectId.isNotBlank()) suspectId else authorId
