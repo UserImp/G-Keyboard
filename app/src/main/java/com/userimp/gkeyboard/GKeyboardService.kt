@@ -626,7 +626,7 @@ class GKeyboardService : InputMethodService() {
                 }
             }, weightedParams(1f, 36))
             secondActions.addView(observerActionButton("Наказать", "normal") {
-                playerId = if (suspectId.isNotBlank()) suspectId else authorId
+                playerId = authorId
                 punishmentFromObserverReport = true
                 punishmentReportTime = time
                 punishmentReportNick = nick
@@ -797,8 +797,7 @@ class GKeyboardService : InputMethodService() {
                     validate = { player, skin ->
                         when {
                             player.toIntOrNull() == null -> "Введите корректный ID игрока"
-                            skin.toIntOrNull() == null -> "Введите корректный ID одежды"
-                            else -> null
+                            skin.toIntOrNull() == null -> "Введите корректный ID одежды"                            else -> null
                         }
                     }
                 ) { player, skin -> sendCommand("/setskin $player $skin") }
@@ -1597,7 +1596,6 @@ class GKeyboardService : InputMethodService() {
             refreshKeyboard()
         }
     }
-
     private fun showPunishmentTypes(root: LinearLayout) {
         addHeading(root, "Наказание игроку · ID $playerId")
         addActionGrid(root, listOf("Кик", "Мут репорта", "Мут", "Деморган", "Warn", "Ban").map { label ->
@@ -1640,7 +1638,7 @@ class GKeyboardService : InputMethodService() {
                 val required = requiredAdminLevel(template.command)
                 val restricted = required != null && currentAdminLevel() < required
                 root.addView(actionTile(template.name, azure = true, danger = restricted) {
-                    val targetId = if (activeSpecId.isNotBlank()) activeSpecId else playerId
+                    val targetId = if (punishmentFromObserverReport) playerId else if (activeSpecId.isNotBlank()) activeSpecId else playerId
                     val parts = mutableListOf(template.command.trim(), targetId)
                     if (template.time.isNotBlank()) parts.add(template.time.trim())
                     if (template.reason.isNotBlank()) parts.add(template.reason.trim())
