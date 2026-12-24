@@ -1338,6 +1338,25 @@ class GKeyboardService : InputMethodService() {
             setPadding(dp(8), 0, dp(4), 0)
         }
         header.addView(title, LinearLayout.LayoutParams(0, dp(28), 1f))
+        if (heading.startsWith("Спек")) {
+            val quickExit = actionTile("Выйти из спека") {
+                sendCommand("/spoff")
+                activeSpecId = ""
+                screen = Screen.KEYBOARD
+                refreshKeyboard()
+            }.apply {
+                setTextColor(Color.rgb(54, 39, 8))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(9).toFloat()
+                    setColor(Color.rgb(245, 190, 67))
+                    setStroke(dp(1), Color.rgb(255, 218, 117))
+                }
+            }
+            header.addView(quickExit, LinearLayout.LayoutParams(dp(82), dp(28)).apply {
+                setMargins(dp(2), dp(1), dp(2), dp(1))
+            })
+        }
         header.addView(actionTile("← Назад") {
             screen = back
             refreshKeyboard()
@@ -1479,32 +1498,7 @@ class GKeyboardService : InputMethodService() {
             refreshKeyboard()
         }
 
-        // Secondary quick-exit row, placed beside the Back control as requested.
-        val footer = horizontal()
-        val quickExit = actionTile("Выйти из спека") {
-            sendCommand("/spoff")
-            activeSpecId = ""
-            screen = Screen.KEYBOARD
-            refreshKeyboard()
-        }.apply {
-            setTextColor(Color.rgb(54, 39, 8))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(9).toFloat()
-                setColor(Color.rgb(245, 190, 67))
-                setStroke(dp(1), Color.rgb(255, 218, 117))
-            }
-        }
-        footer.addView(quickExit, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
-            setMargins(dp(2), dp(2), dp(3), dp(1))
-        })
-        footer.addView(actionTile("← Назад") {
-            screen = Screen.KEYBOARD
-            refreshKeyboard()
-        }, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
-            setMargins(dp(3), dp(2), dp(2), dp(1))
-        })
-        root.addView(footer)
+
     }
 
     private fun showReportExtra(root: LinearLayout) {
