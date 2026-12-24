@@ -425,6 +425,7 @@ class MainActivity : Activity() {
     private fun showSettingsPage() {
         base("Настройки")
         button("Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+        settingsTile("Наблюдатель", "Выбрать или изменить область игрового чата", action = { startObserverRegionSetup() })
         button("Включить считывание чата для Наблюдателя") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         button("Выбрать KSG KeyboarD") {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -432,6 +433,50 @@ class MainActivity : Activity() {
         }
         button("Администратор") { showAdministratorSettings() }
         button("Импорт и экспорт") { showImportExportMenu() }
+    }
+
+    private fun startObserverRegionSetup() {
+        if (!Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:$packageName")))
+            return
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 8242)
+            return
+        }
+        val channel = "ksg_observer_setup"
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            manager.createNotificationChannel(android.app.NotificationChannel(
+                channel, "Настройка Наблюдателя", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        }
+        val launch = Intent(this, ObserverSelectionService::class.java).apply {
+            action = ObserverSelectionService.ACTION_START
+        }
+        val pending = if (android.os.Build.VERSION.SDK_INT >= 26)
+            android.app.PendingIntent.getForegroundService(this, 8242, launch, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        else @Suppress("DEPRECATION") android.app.PendingIntent.getService(this, 8242, launch, android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val notification = if (android.os.Build.VERSION.SDK_INT >= 26)
+            android.app.Notification.Builder(this, channel)
+                .setSmallIcon(R.drawable.ic_observer)
+                .setContentTitle("KSG Keyboard · Наблюдатель")
+                .setContentText("Зайди в игру и выбери область чата")
+                .setContentIntent(pending).setAutoCancel(true).build()
+        else @Suppress("DEPRECATION") android.app.Notification.Builder(this)
+                .setSmallIcon(R.drawable.ic_observer)
+                .setContentTitle("KSG Keyboard · Наблюдатель")
+                .setContentText("Зайди в игру и выбери область чата")
+                .setContentIntent(pending).setAutoCancel(true).build()
+        (getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).notify(8242, notification)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 8242 && grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            startObserverRegionSetup()
+        }
     }
 
     private fun showAdministratorSettings(restoreCommandScrollY: Int = 0) {
