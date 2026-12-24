@@ -38,13 +38,15 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val nick = match.groupValues[2]
             val id = match.groupValues[3]
             val message = match.groupValues[4].trim()
+            val reportCount = match.groupValues[5].toIntOrNull() ?: return@forEach
             if (message.isBlank()) return@forEach
             stored.put(JSONObject().apply {
                 put("raw", raw)
                 put("nick", nick)
                 put("player_id", id)
                 put("message", message)
-                put("time", match.groupValues[1].substringBefore(' ').takeLast(5))
+                put("report_count", reportCount)
+                put("time", match.groupValues[1].trim().take(5))
                 put("received_at", System.currentTimeMillis())
             })
             known.add(raw)
@@ -69,7 +71,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
     companion object {
         const val PREFS = "ksg_observer"
         const val KEY = "captured_player_lines"
-        private val PLAYER_LINE = Regex("""^((?:\\d{1,2}:\\d{2})\\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\\[(\\d{1,6})]:\\s*(.{1,420})$""")
+        private val PLAYER_LINE = Regex("""^((?:\d{1,2}:\d{2})\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:\s*(.*?)\s*\[К-во репорта:\s*(\d+)\]\s*$""")
         private val EXCLUDED = listOf("<ADM>", "[ADM]", "Администратор", "Система", "SERVER")
     }
 }
