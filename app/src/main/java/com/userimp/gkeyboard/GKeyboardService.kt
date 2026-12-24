@@ -74,6 +74,13 @@ class GKeyboardService : InputMethodService() {
     private var showingPinnedClipboard = true
     private var clipboardScreenVisible = false
     private var observerTextView: TextView? = null
+    private var observerButton: Button? = null
+    private val observerPrefs by lazy { getSharedPreferences("ksg_observer", MODE_PRIVATE) }
+    private val observerPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "captured_player_lines") {
+            observerHandler.post { updateObserverButtonCount() }
+        }
+    }
     private val observerHandler = Handler(Looper.getMainLooper())
     private val observerRefresh = object : Runnable {
         override fun run() {
@@ -177,6 +184,7 @@ class GKeyboardService : InputMethodService() {
                 )).apply { height = targetHeight }
             }
             root.removeAllViews()
+            observerButton = null
             // Keep the keyboard surface opaque on every screen so the game image
             // cannot bleed through the keyboard panel.
             root.setPadding(dp(3), dp(3), dp(3), dp(3))
@@ -215,6 +223,22 @@ class GKeyboardService : InputMethodService() {
                 Screen.QUICK_RESPONSE_TEMPLATES -> showQuickResponseTemplates(root)
             }
             renderedScreen = screen
+        }
+    }
+
+    private fun observerButtonLabel(): String {
+        val count = try {
+            org.json.JSONArray(observerPrefs.getString("captured_player_lines", "[]") ?: "[]").length()
+        } catch (_: Exception) { 0 }
+        return if (count > 0) "Наблюдатель · $count" else "Наблюдатель"
+    }
+
+    private fun updateObserverButtonCount() {
+        val button = observerButton ?: return
+        val label = observerButtonLabel()
+        if (button.text.toString() != label) {
+            button.text = label
+            button.contentDescription = label
         }
     }
 
@@ -265,8 +289,12 @@ class GKeyboardService : InputMethodService() {
         if (!reportContextActive) {
             categories.addView(iconActionTile("Ответы", R.drawable.ic_responses) { playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 34))
         }
-        val observerCount = getSharedPreferences("ksg_observer", MODE_PRIVATE).getString("captured_player_lines", "[]")?.let { raw -> try { org.json.JSONArray(raw).length() } catch (_: Exception) { 0 } } ?: 0
-        categories.addView(iconActionTile(if (observerCount > 0) "Наблюдатель · $observerCount" else "Наблюдатель", R.drawable.ic_observer) { screen = Screen.TELEPORT; refreshKeyboard() }, weightedParams(1f, 34))
+        val observerTile = iconActionTile(observerButtonLabel(), R.drawable.ic_observer) {
+            screen = Screen.TELEPORT
+            refreshKeyboard()
+        }
+        observerButton = observerTile
+        categories.addView(observerTile, weightedParams(1f, 34))
         categories.addView(iconActionTile("Спек", R.drawable.ic_spec, true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
         lateinit var chatModeButton: Button
         chatModeButton = keyButton("◈") { showChatModeMenu(chatModeButton) }.apply {
@@ -1536,11 +1564,14 @@ class GKeyboardService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         t9Prefs.registerOnSharedPreferenceChangeListener(t9Listener)
+        observerPrefs.registerOnSharedPreferenceChangeListener(observerPrefsListener)
         reloadT9Cache()
     }
 
     override fun onDestroy() {
         t9Prefs.unregisterOnSharedPreferenceChangeListener(t9Listener)
+        observerPrefs.unregisterOnSharedPreferenceChangeListener(observerPrefsListener)
+        observerHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
 
