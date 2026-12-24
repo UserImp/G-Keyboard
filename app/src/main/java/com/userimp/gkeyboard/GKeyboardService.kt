@@ -495,7 +495,7 @@ class GKeyboardService : InputMethodService() {
             setPadding(dp(10), dp(2), dp(6), dp(8))
             setOnClickListener {
                 val now = android.os.SystemClock.elapsedRealtime()
-                if (now - observerClearFirstTapAt in 1..2000) {
+                if (now - observerClearFirstTapAt in 1L..2000L) {
                     observerClearFirstTapAt = 0L
                     getSharedPreferences("ksg_observer", MODE_PRIVATE)
                         .edit().putString("captured_player_lines", "[]").apply()
