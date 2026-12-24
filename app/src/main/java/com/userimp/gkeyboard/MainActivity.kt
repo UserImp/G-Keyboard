@@ -425,7 +425,7 @@ class MainActivity : Activity() {
     private fun showSettingsPage() {
         base("Настройки")
         button("Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-        settingsTile("Наблюдатель", "", centerText = true, action = { startObserverRegionSetup() })
+        button("Наблюдатель") { startObserverRegionSetup() }
         button("Специальные возможности для Наблюдателя") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         button("Выбрать KSG KeyboarD") {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
