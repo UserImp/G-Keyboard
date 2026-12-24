@@ -67,6 +67,7 @@ class GKeyboardService : InputMethodService() {
     private var quickResponseReportNick = ""
     private var quickResponseReportAuthorId = ""
     private var quickResponseReportMessage = ""
+    private var quickResponseFromObserverReport = false
     private var selectedPunishmentCategory = "Деморган"
     private var chatMode = ChatMode.OFF
     private var idModeIndicator = false
@@ -291,7 +292,7 @@ class GKeyboardService : InputMethodService() {
         val categories = horizontal()
         categories.addView(iconActionTile("Админ", R.drawable.ic_admin) { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
         if (!reportContextActive) {
-            categories.addView(iconActionTile("Ответы", R.drawable.ic_responses) { playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 34))
+            categories.addView(iconActionTile("Ответы", R.drawable.ic_responses) { quickResponseFromObserverReport = false; playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 34))
         }
         val observerTile = iconActionTile(observerButtonLabel(), R.drawable.ic_observer) {
             screen = Screen.TELEPORT
@@ -582,6 +583,7 @@ class GKeyboardService : InputMethodService() {
             }, weightedParams(1f, 36))
             firstActions.addView(observerActionButton("Ответы", "normal") {
                 playerId = authorId
+                quickResponseFromObserverReport = true
                 quickResponseReportTime = time
                 quickResponseReportNick = nick
                 quickResponseReportAuthorId = authorId
@@ -1642,7 +1644,8 @@ class GKeyboardService : InputMethodService() {
                     val command = listOf("/ans", playerId, item.text.trim())
                         .filter { it.isNotBlank() }.joinToString(" ")
                     sendCommand(command)
-                    if (quickResponseReportAuthorId.isNotBlank()) {
+                    val returnToObserver = quickResponseFromObserverReport
+                    if (returnToObserver && quickResponseReportAuthorId.isNotBlank()) {
                         removeObserverEntry(
                             quickResponseReportTime,
                             quickResponseReportNick,
@@ -1650,11 +1653,12 @@ class GKeyboardService : InputMethodService() {
                             quickResponseReportMessage
                         )
                     }
+                    quickResponseFromObserverReport = false
                     quickResponseReportTime = ""
                     quickResponseReportNick = ""
                     quickResponseReportAuthorId = ""
                     quickResponseReportMessage = ""
-                    screen = Screen.TELEPORT
+                    screen = if (returnToObserver) Screen.TELEPORT else Screen.KEYBOARD
                     refreshKeyboard()
                 }
             }
