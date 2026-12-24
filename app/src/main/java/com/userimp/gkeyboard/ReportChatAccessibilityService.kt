@@ -27,7 +27,9 @@ class ReportChatAccessibilityService : AccessibilityService() {
 
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val stored = try { JSONArray(prefs.getString(KEY, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
-        val known = HashSet<String>()
+        // Keep a persistent fingerprint history separate from the visible list.
+        // This prevents an old report from reappearing after the visible list is trimmed.
+        val known = HashSet(prefs.getStringSet(KEY_KNOWN, emptySet()) ?: emptySet())
         for (i in 0 until stored.length()) known.add(stored.optJSONObject(i)?.optString("raw").orEmpty())
 
         lines.forEach { line ->
@@ -51,8 +53,13 @@ class ReportChatAccessibilityService : AccessibilityService() {
             })
             known.add(raw)
         }
-        while (stored.length() > 40) stored.remove(0)
-        prefs.edit().putString(KEY, stored.toString()).apply()
+        while (stored.length() > 100) stored.remove(0)
+        // The fingerprint contains the complete source line: time, nickname, ID,
+        // message text and report marker/count. Save it across service restarts.
+        prefs.edit()
+            .putString(KEY, stored.toString())
+            .putStringSet(KEY_KNOWN, known.filter { it.isNotBlank() }.toSet())
+            .apply()
     }
 
     private fun addCandidateText(value: String, out: MutableSet<String>) {
@@ -71,6 +78,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
     companion object {
         const val PREFS = "ksg_observer"
         const val KEY = "captured_player_lines"
+        private const val KEY_KNOWN = "known_report_fingerprints"
         private val PLAYER_LINE = Regex("""^((?:\d{1,2}:\d{2})\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:\s*(.*?)\s*\[К-во репорта:\s*(\d+)\]\s*$""")
         private val EXCLUDED = listOf("<ADM>", "[ADM]", "Администратор", "Система", "SERVER")
     }
