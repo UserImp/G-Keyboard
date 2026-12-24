@@ -793,14 +793,13 @@ class GKeyboardService : InputMethodService() {
             return
         }
         addHeading(root, "Навигатор · ${group.number}. ${group.name}")
-        group.items.forEachIndexed { index, item ->
-            val displayNumber = index + 1
-            root.addView(observerActionButton("$displayNumber. ${item.name}", "normal") {
+        group.items.forEach { item ->
+            root.addView(observerActionButton("${group.number}.${item.order} ${item.name}", "normal") {
                 val authorId = navigatorReportAuthorId
                 if (authorId.isBlank()) {
                     showObserverActionPending("Не удалось отправить навигатор: отсутствует ID отправителя")
                 } else {
-                    val reply = "Навигатор (GPS): ${group.number}. ${group.name} --> $displayNumber. ${item.name}."
+                    val reply = "Навигатор (GPS): ${group.number}. ${group.name} --> ${group.number}.${item.order} ${item.name}."
                     sendCommand("/ans $authorId $reply")
                     removeObserverEntry(
                         navigatorReportTime, navigatorReportNick,
