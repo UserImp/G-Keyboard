@@ -1,0 +1,76 @@
+package com.userimp.gkeyboard
+
+import android.accessibilityservice.AccessibilityService
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Experimental Observer source. It stores only player-like chat lines and
+ * deliberately excludes explicit administrator/system response prefixes.
+ * Actual report-vs-chat classification is validated on-device because the
+ * game may expose plain text without its yellow color metadata.
+ */
+class ReportChatAccessibilityService : AccessibilityService() {
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null) return
+        val packageName = event.packageName?.toString() ?: return
+        if (!packageName.contains("grand", ignoreCase = true) &&
+            !packageName.contains("gta", ignoreCase = true)) return
+
+        val lines = LinkedHashSet<String>()
+        event.text?.forEach { value ->
+            value?.toString()?.let { addCandidateText(it, lines) }
+        }
+        collectNodeText(rootInActiveWindow, lines, 0)
+        if (lines.isEmpty()) return
+
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val stored = try { JSONArray(prefs.getString(KEY, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val known = HashSet<String>()
+        for (i in 0 until stored.length()) known.add(stored.optJSONObject(i)?.optString("raw").orEmpty())
+
+        lines.forEach { line ->
+            val match = PLAYER_LINE.matchEntire(line.trim()) ?: return@forEach
+            val raw = match.groupValues[1].trim()
+            if (raw.isBlank() || raw.length > 420 || raw in known) return@forEach
+            if (EXCLUDED.any { raw.startsWith(it, ignoreCase = true) }) return@forEach
+            val nick = match.groupValues[2]
+            val id = match.groupValues[3]
+            val message = match.groupValues[4].trim()
+            if (message.isBlank()) return@forEach
+            stored.put(JSONObject().apply {
+                put("raw", raw)
+                put("nick", nick)
+                put("player_id", id)
+                put("message", message)
+                put("time", match.groupValues[1].substringBefore(' ').takeLast(5))
+                put("received_at", System.currentTimeMillis())
+            })
+            known.add(raw)
+        }
+        while (stored.length() > 40) stored.remove(0)
+        prefs.edit().putString(KEY, stored.toString()).apply()
+    }
+
+    private fun addCandidateText(value: String, out: MutableSet<String>) {
+        value.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.forEach(out::add)
+    }
+
+    private fun collectNodeText(node: AccessibilityNodeInfo?, out: MutableSet<String>, depth: Int) {
+        if (node == null || depth > 18 || out.size > 100) return
+        node.text?.toString()?.let { addCandidateText(it, out) }
+        node.contentDescription?.toString()?.let { addCandidateText(it, out) }
+        for (i in 0 until node.childCount) collectNodeText(node.getChild(i), out, depth + 1)
+    }
+
+    override fun onInterrupt() = Unit
+
+    companion object {
+        const val PREFS = "ksg_observer"
+        const val KEY = "captured_player_lines"
+        private val PLAYER_LINE = Regex("""^((?:\\d{1,2}:\\d{2})\\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\\[(\\d{1,6})]:\\s*(.{1,420})$""")
+        private val EXCLUDED = listOf("<ADM>", "[ADM]", "Администратор", "Система", "SERVER")
+    }
+}
