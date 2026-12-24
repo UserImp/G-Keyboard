@@ -62,6 +62,11 @@ class GKeyboardService : InputMethodService() {
     private var specReturnScreen = Screen.SPEC_ACTIVE
     private var reportContextActive = false
     private var reportReturnScreen = Screen.REPORT_ACTIONS
+    private var navigatorReportTime = ""
+    private var navigatorReportNick = ""
+    private var navigatorReportAuthorId = ""
+    private var navigatorReportMessage = ""
+    private var navigatorSelectedGroup: NavigatorGroup? = null
     private var punishmentReturnScreen = Screen.PUNISHMENT_ID
     private var quickResponseReportTime = ""
     private var quickResponseReportNick = ""
@@ -142,7 +147,7 @@ class GKeyboardService : InputMethodService() {
 
     private enum class Screen {
         KEYBOARD, ADMIN, ADMIN_COMMANDS, MOVEMENT, TELEPORTS, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
-        REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES
+        REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, NAVIGATOR_GROUPS, NAVIGATOR_ITEMS, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
@@ -226,6 +231,8 @@ class GKeyboardService : InputMethodService() {
                 Screen.REPORT_EXTRA -> showReportExtra(root)
                 Screen.REPORT_SUSPECT_ID -> showIdPad(root, "Следить за нарушителем · ID", Screen.REPORT_ACTIONS)
                 Screen.REPORT_SPEC_CHOICES -> showReportSpecChoices(root)
+                Screen.NAVIGATOR_GROUPS -> showNavigatorGroups(root)
+                Screen.NAVIGATOR_ITEMS -> showNavigatorItems(root)
                 Screen.PUNISHMENT_ID -> showIdPad(root, "Наказание игроку", Screen.ADMIN)
                 Screen.PUNISHMENT_TYPES -> showPunishmentTypes(root)
                 Screen.PUNISHMENT_TEMPLATES -> showPunishmentTemplates(root)
@@ -644,7 +651,19 @@ class GKeyboardService : InputMethodService() {
                 }
             }, weightedParams(1f, 36))
             secondActions.addView(observerActionButton("Навигатор", "normal") {
-                showObserverActionPending("Навигатор")
+                if (authorId.isBlank()) {
+                    showObserverActionPending("Не удалось открыть навигатор: отсутствует ID отправителя")
+                } else if (NavigatorStorage.parse(this).isEmpty()) {
+                    showObserverActionPending("Навигатор не заполнен. Добавьте шаблоны в Настройках приложения.")
+                } else {
+                    navigatorReportTime = time
+                    navigatorReportNick = nick
+                    navigatorReportAuthorId = authorId
+                    navigatorReportMessage = message
+                    navigatorSelectedGroup = null
+                    screen = Screen.NAVIGATOR_GROUPS
+                    refreshKeyboard()
+                }
             }, weightedParams(1f, 36))
             secondActions.addView(observerActionButton("Передать репорт", "normal") {
                 if (authorId.isBlank()) {
@@ -745,6 +764,63 @@ class GKeyboardService : InputMethodService() {
             }
             setOnClickListener { action() }
         }
+
+    private fun showNavigatorGroups(root: LinearLayout) {
+        addHeading(root, "Навигатор · выберите раздел")
+        val groups = NavigatorStorage.parse(this)
+        if (groups.isEmpty()) {
+            addHeading(root, "Шаблоны не найдены. Заполните их в Настройках приложения.")
+        } else {
+            groups.forEach { group ->
+                root.addView(observerActionButton("${group.number}. ${group.name}", "normal") {
+                    navigatorSelectedGroup = group
+                    screen = Screen.NAVIGATOR_ITEMS
+                    refreshKeyboard()
+                }, LinearLayout.LayoutParams(-1, dp(40)).apply { bottomMargin = dp(4) })
+            }
+        }
+        root.addView(observerActionButton("← Назад к репортам", "normal") {
+            screen = Screen.TELEPORT
+            refreshKeyboard()
+        }, LinearLayout.LayoutParams(-1, dp(36)))
+    }
+
+    private fun showNavigatorItems(root: LinearLayout) {
+        val group = navigatorSelectedGroup
+        if (group == null) {
+            screen = Screen.NAVIGATOR_GROUPS
+            refreshKeyboard()
+            return
+        }
+        addHeading(root, "Навигатор · ${group.number}. ${group.name}")
+        group.items.forEachIndexed { index, item ->
+            val displayNumber = index + 1
+            root.addView(observerActionButton("$displayNumber. ${item.name}", "normal") {
+                val authorId = navigatorReportAuthorId
+                if (authorId.isBlank()) {
+                    showObserverActionPending("Не удалось отправить навигатор: отсутствует ID отправителя")
+                } else {
+                    val reply = "Навигатор (GPS): ${group.number}. ${group.name} --> $displayNumber. ${item.name}."
+                    sendCommand("/ans $authorId $reply")
+                    removeObserverEntry(
+                        navigatorReportTime, navigatorReportNick,
+                        navigatorReportAuthorId, navigatorReportMessage
+                    )
+                    navigatorReportTime = ""
+                    navigatorReportNick = ""
+                    navigatorReportAuthorId = ""
+                    navigatorReportMessage = ""
+                    navigatorSelectedGroup = null
+                    screen = Screen.TELEPORT
+                    refreshKeyboard()
+                }
+            }, LinearLayout.LayoutParams(-1, dp(38)).apply { bottomMargin = dp(3) })
+        }
+        root.addView(observerActionButton("← К разделам", "normal") {
+            screen = Screen.NAVIGATOR_GROUPS
+            refreshKeyboard()
+        }, LinearLayout.LayoutParams(-1, dp(36)))
+    }
 
     private fun showObserverActionPending(actionName: String) {
         android.widget.Toast.makeText(this,
