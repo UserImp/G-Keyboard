@@ -370,7 +370,7 @@ class GKeyboardService : InputMethodService() {
             val word = currentWord()
             val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
             if (word.isNotEmpty() && prefs.getBoolean("t9_enabled", false) &&
-                prefs.getBoolean("t9_autocorrect", true)) {
+                prefs.getBoolean("t9_autocorrect", false)) {
                 val candidate = suggestionsFor(word).firstOrNull()
                 if (candidate != null && !candidate.equals(word, ignoreCase = true)) {
                     currentInputConnection?.deleteSurroundingText(word.length, 0)
@@ -1957,7 +1957,7 @@ class GKeyboardService : InputMethodService() {
         getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_enabled", false)
 
     private fun t9PredictionsEnabled(): Boolean =
-        getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_predictions", true) &&
+        getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_predictions", false) &&
             (!english || getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_english", true)) &&
             (english || getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_russian", true))
 
