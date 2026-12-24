@@ -32,7 +32,22 @@ class ReportChatAccessibilityService : AccessibilityService() {
         val known = HashSet(prefs.getStringSet(KEY_KNOWN, emptySet()) ?: emptySet())
         for (i in 0 until stored.length()) known.add(stored.optJSONObject(i)?.optString("raw").orEmpty())
 
-        lines.forEach { line ->
+        // Accessibility may expose one visual chat message as several text
+        // nodes/lines. Try both individual lines and short adjacent-line groups,
+        // so a report marker wrapped onto the next line is still recognized.
+        val candidates = LinkedHashSet<String>()
+        val orderedLines = lines.map { it.trim() }.filter { it.isNotBlank() }
+        candidates.addAll(orderedLines)
+        for (start in orderedLines.indices) {
+            val combined = StringBuilder()
+            for (end in start until minOf(orderedLines.size, start + 4)) {
+                if (combined.isNotEmpty()) combined.append(' ')
+                combined.append(orderedLines[end])
+                candidates.add(combined.toString())
+            }
+        }
+
+        candidates.forEach { line ->
             val match = PLAYER_LINE.matchEntire(line.trim()) ?: return@forEach
             val raw = line.trim()
             if (raw.isBlank() || raw.length > 420 || raw in known) return@forEach
