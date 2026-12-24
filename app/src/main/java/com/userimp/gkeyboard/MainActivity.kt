@@ -435,6 +435,11 @@ class MainActivity : Activity() {
         button("Импорт и экспорт") { showImportExportMenu() }
     }
 
+    private fun isObserverAccessibilityEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        return enabled.split(':').any { it.contains("ReportChatAccessibilityService", ignoreCase = true) }
+    }
+
     private fun startObserverRegionSetup() {
         if (!Settings.canDrawOverlays(this)) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -800,6 +805,8 @@ class MainActivity : Activity() {
         }
         statusLine("Доступная экранная клавиатура", isEnabled)
         statusLine("Выбранный способ ввода", isSelected)
+        statusLine("Работает поверх других приложений", Settings.canDrawOverlays(this))
+        statusLine("Специальные возможности", isObserverAccessibilityEnabled())
     }
     private fun showCategories() {
         base("Наказания и ответы")
