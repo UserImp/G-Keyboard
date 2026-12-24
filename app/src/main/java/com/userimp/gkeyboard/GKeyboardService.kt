@@ -388,12 +388,14 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showObserver(root: LinearLayout) {
+        // Keep the game visible behind the compact Observer feed.
+        root.background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         addHeading(root, "Наблюдатель")
         val status = TextView(this).apply {
             text = "Ожидание сообщений игрового чата…"
             textSize = 13f
-            setTextColor(Color.rgb(205, 190, 225))
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setTextColor(Color.WHITE)
+            setPadding(dp(8), dp(5), dp(8), dp(5))
         }
         observerTextView = status
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
@@ -423,14 +425,26 @@ class GKeyboardService : InputMethodService() {
             target.text = "Пока репортов не обнаружено. Открой настройки специальных возможностей и включи «KSG — считывание игрового чата». Затем вернись в игру. Если игра не передаёт текст Android, проверим OCR."
             return
         }
-        val builder = StringBuilder("Найденные сообщения игроков: ").append(entries.length()).append("\n\n")
+        val builder = android.text.SpannableStringBuilder()
+        builder.append("Найденные сообщения игроков: ").append(entries.length().toString()).append("\n\n")
         for (i in entries.length() - 1 downTo 0) {
             val item = entries.optJSONObject(i) ?: continue
-            builder.append(item.optString("time")).append("  ")
-                .append(item.optString("nick")).append(" [").append(item.optString("player_id")).append("]:\n")
-                .append(item.optString("message")).append("\n\n")
+            val time = item.optString("time").trim()
+            val nick = item.optString("nick")
+            val id = item.optString("player_id")
+            if (time.isNotEmpty()) builder.append(time).append("  ")
+            val nickStart = builder.length
+            builder.append(nick)
+            builder.setSpan(
+                android.text.style.ForegroundColorSpan(Color.rgb(255, 164, 91)),
+                nickStart, builder.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            builder.append(" [").append(id).append("]: ")
+            builder.append(item.optString("message").trim()).append("\n\n")
         }
-        target.text = builder.toString()
+        target.setText(builder, TextView.BufferType.SPANNABLE)
+        target.setTextColor(Color.WHITE)
     }
 
     private fun showTeleports(root: LinearLayout) {
