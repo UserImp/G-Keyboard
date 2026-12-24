@@ -7,102 +7,47 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Experimental Observer source. It stores only player-like chat lines and
- * deliberately excludes explicit administrator/system response prefixes.
- * Actual report-vs-chat classification is validated on-device because the
- * game may expose plain text without its yellow color metadata.
+ * Observer reads text exposed by Android Accessibility only.
+ * No screenshots, OCR, periodic polling, overlay or selected screen region.
  */
 class ReportChatAccessibilityService : AccessibilityService() {
-    private var lastScreenshotAt = 0L
-    private val regionPollHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val regionPoll = object : Runnable {
-        override fun run() {
-            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-            if (prefs.getBoolean("region_configured", false) && android.os.Build.VERSION.SDK_INT >= 30) {
-                val rect = android.graphics.Rect(
-                    prefs.getInt("region_left", 0), prefs.getInt("region_top", 0),
-                    prefs.getInt("region_right", 0), prefs.getInt("region_bottom", 0)
-                )
-                captureSelectedRegion(rect)
-            }
-            regionPollHandler.postDelayed(this, 1100L)
-        }
-    }
-    private val recognizer by lazy {
-        com.google.mlkit.vision.text.TextRecognition.getClient(
-            com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS
-        )
-    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val packageName = event.packageName?.toString() ?: return
         if (packageName == this.packageName) return
 
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        // Never inspect the whole game chat. Reports are accepted only after
-        // the user has explicitly selected a screen region.
-        if (!prefs.getBoolean("region_configured", false)) return
-        if (android.os.Build.VERSION.SDK_INT < 30) return
-        val region = android.graphics.Rect(
-            prefs.getInt("region_left", 0), prefs.getInt("region_top", 0),
-            prefs.getInt("region_right", 0), prefs.getInt("region_bottom", 0)
-        )
-        if (region.width() <= 0 || region.height() <= 0) return
-        captureSelectedRegion(region)
-    }
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_SCROLLED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> Unit
+            else -> return
+        }
 
-    private fun captureSelectedRegion(region: android.graphics.Rect) {
-        val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastScreenshotAt < 700L) return
-        lastScreenshotAt = now
-        try {
-            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor,
-                object : AccessibilityService.TakeScreenshotCallback {
-                    override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-                        val hardware = result.hardwareBuffer
-                        try {
-                            val full = android.graphics.Bitmap.wrapHardwareBuffer(hardware, result.colorSpace)
-                                ?.copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return
-                            val left = region.left.coerceIn(0, full.width - 1)
-                            val top = region.top.coerceIn(0, full.height - 1)
-                            val right = region.right.coerceIn(left + 1, full.width)
-                            val bottom = region.bottom.coerceIn(top + 1, full.height)
-                            val crop = android.graphics.Bitmap.createBitmap(full, left, top, right-left, bottom-top)
-                            full.recycle()
-                            val image = com.google.mlkit.vision.common.InputImage.fromBitmap(crop, 0)
-                            recognizer.process(image)
-                                .addOnSuccessListener { resultText ->
-                                    val found = LinkedHashSet<String>()
-                                    addCandidateText(resultText.text, found)
-                                    storeLines(found)
-                                    crop.recycle()
-                                }
-                                .addOnFailureListener { crop.recycle() }
-                        } catch (_: Exception) {
-                        } finally {
-                            hardware.close()
-                        }
-                    }
-                    override fun onFailure(errorCode: Int) = Unit
-                })
-        } catch (_: Exception) { }
+        val lines = LinkedHashSet<String>()
+        event.text?.forEach { addCandidateText(it?.toString().orEmpty(), lines) }
+        event.source?.let { source ->
+            collectNodeText(source, lines, 0)
+            source.recycle()
+        }
+        rootInActiveWindow?.let { root ->
+            collectNodeText(root, lines, 0)
+            root.recycle()
+        }
+        storeLines(lines)
     }
 
     private fun storeLines(lines: MutableSet<String>) {
         if (lines.isEmpty()) return
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val stored = try { JSONArray(prefs.getString(KEY, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
-        // Keep a persistent fingerprint history separate from the visible list.
-        // This prevents an old report from reappearing after the visible list is trimmed.
         val known = HashSet(prefs.getStringSet(KEY_KNOWN, emptySet()) ?: emptySet())
         for (i in 0 until stored.length()) known.add(stored.optJSONObject(i)?.optString("raw").orEmpty())
 
-        // Accessibility may expose one visual chat message as several text
-        // nodes/lines. Try both individual lines and short adjacent-line groups,
-        // so a report marker wrapped onto the next line is still recognized.
-        val candidates = LinkedHashSet<String>()
         val orderedLines = lines.map { it.trim() }.filter { it.isNotBlank() }
+        val candidates = LinkedHashSet<String>()
         candidates.addAll(orderedLines)
         for (start in orderedLines.indices) {
             val combined = StringBuilder()
@@ -135,8 +80,6 @@ class ReportChatAccessibilityService : AccessibilityService() {
             known.add(raw)
         }
         while (stored.length() > 100) stored.remove(0)
-        // The fingerprint contains the complete source line: time, nickname, ID,
-        // message text and report marker/count. Save it across service restarts.
         prefs.edit()
             .putString(KEY, stored.toString())
             .putStringSet(KEY_KNOWN, known.filter { it.isNotBlank() }.toSet())
@@ -147,28 +90,15 @@ class ReportChatAccessibilityService : AccessibilityService() {
         value.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.forEach(out::add)
     }
 
-    private fun collectNodeText(node: AccessibilityNodeInfo?, out: MutableSet<String>, depth: Int, region: android.graphics.Rect?) {
-        if (node == null || depth > 18 || out.size > 100) return
-        if (region != null) {
-            val bounds = android.graphics.Rect()
-            node.getBoundsInScreen(bounds)
-            if (!android.graphics.Rect.intersects(region, bounds)) return
-        }
+    private fun collectNodeText(node: AccessibilityNodeInfo?, out: MutableSet<String>, depth: Int) {
+        if (node == null || depth > 18 || out.size > 150) return
         node.text?.toString()?.let { addCandidateText(it, out) }
         node.contentDescription?.toString()?.let { addCandidateText(it, out) }
-        for (i in 0 until node.childCount) collectNodeText(node.getChild(i), out, depth + 1, region)
-    }
-
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-        regionPollHandler.removeCallbacks(regionPoll)
-        regionPollHandler.post(regionPoll)
-    }
-
-    override fun onDestroy() {
-        regionPollHandler.removeCallbacks(regionPoll)
-        try { recognizer.close() } catch (_: Exception) { }
-        super.onDestroy()
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            collectNodeText(child, out, depth + 1)
+            child.recycle()
+        }
     }
 
     override fun onInterrupt() = Unit
