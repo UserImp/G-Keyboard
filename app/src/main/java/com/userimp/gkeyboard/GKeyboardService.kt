@@ -554,7 +554,22 @@ class GKeyboardService : InputMethodService() {
             // not yet been specified are visibly present but do not send anything.
             val firstActions = horizontal()
             firstActions.addView(observerActionButton("Принять", "accept") {
-                showObserverActionPending("Принять")
+                if (authorId.isNotBlank()) {
+                    // Reuse the established "Ответить и открыть выбор спека" flow:
+                    // answer the report sender, then open the active-spec panel for that sender.
+                    playerId = authorId
+                    activeSpecId = authorId
+                    activeSpecIsSender = true
+                    suspectId = ""
+                    reportContextActive = true
+                    reportReturnScreen = Screen.TELEPORT
+                    sendCommand("/ans $authorId Доброго времени суток. Наблюдаю за Вами.")
+                    removeObserverEntry(time, nick, authorId, message)
+                    screen = Screen.SPEC_ACTIVE
+                    refreshKeyboard()
+                } else {
+                    showObserverActionPending("Не удалось принять репорт: отсутствует ID отправителя")
+                }
             }, weightedParams(1f, 36))
             firstActions.addView(observerActionButton("Отказаться", "decline") {
                 showObserverActionPending("Отказаться")
@@ -595,6 +610,33 @@ class GKeyboardService : InputMethodService() {
             if (scroll != null) scroll.scrollTo(0, oldScroll.coerceAtMost(
                 (target.height - scroll.height).coerceAtLeast(0)
             ))
+        }
+    }
+
+    private fun removeObserverEntry(time: String, nick: String, authorId: String, message: String) {
+        val prefs = getSharedPreferences("ksg_observer", MODE_PRIVATE)
+        val current = try {
+            org.json.JSONArray(prefs.getString("captured_player_lines", "[]") ?: "[]")
+        } catch (_: Exception) {
+            org.json.JSONArray()
+        }
+        val updated = org.json.JSONArray()
+        var removed = false
+        for (index in 0 until current.length()) {
+            val entry = current.optJSONObject(index) ?: continue
+            val matches = !removed &&
+                entry.optString("time").trim().ifEmpty { "--:--" } == time &&
+                entry.optString("nick").trim() == nick &&
+                entry.optString("player_id").trim() == authorId &&
+                entry.optString("message").trim() == message
+            if (matches) {
+                removed = true
+            } else {
+                updated.put(entry)
+            }
+        }
+        if (removed) {
+            prefs.edit().putString("captured_player_lines", updated.toString()).apply()
         }
     }
 
