@@ -52,18 +52,33 @@ class ReportChatAccessibilityService : AccessibilityService() {
         mainHandler.postDelayed(scanRunnable, delay)
     }
 
+    private data class VisibleText(
+        val text: String,
+        val top: Int,
+        val centerY: Int,
+        val left: Int
+    )
+
     private fun scanActiveWindow() {
         val root = rootInActiveWindow ?: return
-        val snapshot = LinkedHashSet<String>()
+        val visibleText = ArrayList<VisibleText>()
         try {
-            collectVisibleText(root, snapshot)
+            collectVisibleText(root, visibleText)
         } finally {
             @Suppress("DEPRECATION")
             root.recycle()
         }
 
-        if (snapshot.isEmpty()) return
-        val lines = snapshot.map { it.trim() }.filter { it.isNotEmpty() }
+        if (visibleText.isEmpty()) return
+        // Accessibility traversal order is not visual order. Sort by screen
+        // row and then left edge so a chat timestamp is placed before its
+        // message even when Android exposes them as separate nodes.
+        visibleText.sortWith(
+            compareBy<VisibleText> { it.centerY }
+                .thenBy { it.top }
+                .thenBy { it.left }
+        )
+        val lines = visibleText.map { it.text }
         val signature = lines.joinToString("\n")
         if (signature == lastSnapshot) return
         lastSnapshot = signature
@@ -71,10 +86,11 @@ class ReportChatAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Bounded breadth-first traversal avoids deep recursion and limits work
-     * on large accessibility trees. Each node contributes its own text once.
+     * Bounded breadth-first traversal. Keep screen bounds with each text node:
+     * the accessibility tree's traversal order is not guaranteed to match
+     * the order in which chat lines are rendered.
      */
-    private fun collectVisibleText(root: AccessibilityNodeInfo, out: MutableSet<String>) {
+    private fun collectVisibleText(root: AccessibilityNodeInfo, out: MutableList<VisibleText>) {
         val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
         queue.add(root to 0)
         var visited = 0
@@ -82,8 +98,10 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val (node, depth) = queue.removeFirst()
             visited++
             try {
-                node.text?.toString()?.let { addTextParts(it, out) }
-                node.contentDescription?.toString()?.let { addTextParts(it, out) }
+                val bounds = android.graphics.Rect()
+                node.getBoundsInScreen(bounds)
+                node.text?.toString()?.let { addTextParts(it, bounds, out) }
+                node.contentDescription?.toString()?.let { addTextParts(it, bounds, out) }
                 if (depth < MAX_DEPTH) {
                     for (index in 0 until node.childCount) {
                         val child = node.getChild(index) ?: continue
@@ -104,11 +122,15 @@ class ReportChatAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun addTextParts(value: String, out: MutableSet<String>) {
+    private fun addTextParts(value: String, bounds: android.graphics.Rect, out: MutableList<VisibleText>) {
         value.lineSequence()
             .map { it.replace('\u00a0', ' ').trim() }
             .filter { it.isNotEmpty() }
-            .forEach { if (out.size < MAX_TEXT_ITEMS) out.add(it) }
+            .forEach {
+                if (out.size < MAX_TEXT_ITEMS) {
+                    out.add(VisibleText(it, bounds.top, bounds.centerY(), bounds.left))
+                }
+            }
     }
 
     /**
