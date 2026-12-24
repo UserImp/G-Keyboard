@@ -528,7 +528,7 @@ class MainActivity : Activity() {
     private fun showNavigatorSavedDialog(message: String) {
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
-        val dialog = AlertDialog(this)
+        val dialog = AlertDialog.Builder(this).create()
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(20), dp(22), dp(14))
