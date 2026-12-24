@@ -179,19 +179,20 @@ class ReportChatAccessibilityService : AccessibilityService() {
             if (message.isBlank()) continue
             if (EXCLUDED_PREFIXES.any { raw.startsWith(it, ignoreCase = true) }) continue
 
-            // Some game builds expose the chat timestamp as a separate
-            // accessibility node immediately before the player's message.
-            // Prefer the timestamp embedded in the line, then that adjacent
-            // standalone timestamp, and finally the local capture time.
+            // Only use the timestamp read from the game chat itself.
+            // Never substitute the phone's local clock: it may use another timezone.
             val embeddedTime = match.groupValues[1].trim()
             val adjacentTime = if (embeddedTime.isEmpty()) {
                 val startIndex = lines.indexOfFirst { line ->
                     raw == line || raw.startsWith(line)
                 }
-                if (startIndex > 0) CHAT_TIME.matchEntire(lines[startIndex - 1])?.value.orEmpty()
-                else ""
+                if (startIndex > 0) {
+                    (startIndex - 1 downTo maxOf(0, startIndex - 3))
+                        .firstNotNullOfOrNull { index ->
+                            CHAT_TIME.matchEntire(lines[index])?.value
+                        }.orEmpty()
+                } else ""
             } else ""
-            val capturedAt = System.currentTimeMillis()
             val displayTime = embeddedTime.ifEmpty { adjacentTime }
 
             val fingerprint = reportFingerprint(nick, playerId, message, reportCount)
