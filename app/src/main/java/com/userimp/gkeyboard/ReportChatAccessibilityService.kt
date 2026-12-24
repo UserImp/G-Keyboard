@@ -14,6 +14,20 @@ import org.json.JSONObject
  */
 class ReportChatAccessibilityService : AccessibilityService() {
     private var lastScreenshotAt = 0L
+    private val regionPollHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val regionPoll = object : Runnable {
+        override fun run() {
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            if (prefs.getBoolean("region_configured", false) && android.os.Build.VERSION.SDK_INT >= 30) {
+                val rect = android.graphics.Rect(
+                    prefs.getInt("region_left", 0), prefs.getInt("region_top", 0),
+                    prefs.getInt("region_right", 0), prefs.getInt("region_bottom", 0)
+                )
+                captureSelectedRegion(rect)
+            }
+            regionPollHandler.postDelayed(this, 1100L)
+        }
+    }
     private val recognizer by lazy {
         com.google.mlkit.vision.text.TextRecognition.getClient(
             com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS
@@ -148,6 +162,18 @@ class ReportChatAccessibilityService : AccessibilityService() {
         node.text?.toString()?.let { addCandidateText(it, out) }
         node.contentDescription?.toString()?.let { addCandidateText(it, out) }
         for (i in 0 until node.childCount) collectNodeText(node.getChild(i), out, depth + 1, region)
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        regionPollHandler.removeCallbacks(regionPoll)
+        regionPollHandler.post(regionPoll)
+    }
+
+    override fun onDestroy() {
+        regionPollHandler.removeCallbacks(regionPoll)
+        try { recognizer.close() } catch (_: Exception) { }
+        super.onDestroy()
     }
 
     override fun onInterrupt() = Unit
