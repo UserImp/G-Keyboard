@@ -237,6 +237,15 @@ class GKeyboardService : InputMethodService() {
         return root
     }
 
+    private fun isObserverAccessibilityEnabled(): Boolean {
+        val enabled = android.provider.Settings.Secure.getString(
+            contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val expected = "$packageName/.ReportChatAccessibilityService"
+        return enabled.split(':').any { it.equals(expected, ignoreCase = true) ||
+            it.contains("ReportChatAccessibilityService", ignoreCase = true) }
+    }
+
     private fun populateKeyboard(root: LinearLayout) {
         if (reportContextActive) {
             val reportBar = horizontal()
@@ -276,6 +285,24 @@ class GKeyboardService : InputMethodService() {
         modeIndicatorButton = chatModeButton
         categories.addView(chatModeButton, weightedParams(0.48f, 34))
         root.addView(categories)
+        val statusRow = horizontal().apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(2), dp(4), dp(2))
+        }
+        val overlayEnabled = android.provider.Settings.canDrawOverlays(this)
+        val accessibilityEnabled = isObserverAccessibilityEnabled()
+        fun statusLabel(label: String, enabled: Boolean): TextView = TextView(this).apply {
+            text = (if (enabled) "🟢 " else "🔴 ") + label
+            textSize = 9f
+            setTextColor(Color.rgb(225, 216, 238))
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(2), dp(4), dp(2))
+        }
+        statusRow.addView(statusLabel("Работает поверх других приложений", overlayEnabled),
+            LinearLayout.LayoutParams(0, dp(22), 1f))
+        statusRow.addView(statusLabel("Специальные возможности", accessibilityEnabled),
+            LinearLayout.LayoutParams(0, dp(22), 1f))
+        root.addView(statusRow)
         characterButtons.clear()
         suggestionsRow = null
         addT9Suggestions(root)
