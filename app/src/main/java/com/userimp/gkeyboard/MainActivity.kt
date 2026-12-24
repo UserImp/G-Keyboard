@@ -48,7 +48,7 @@ object NavigatorStorage {
         loadRaw(context).lineSequence().forEach { rawLine ->
             val line = rawLine.trim()
             if (line.isBlank()) return@forEach
-            val child = Regex("""^(\\d+)\\.(\\d+)\\s+(.+)$""").matchEntire(line)
+            val child = Regex("""^(\d+)\.(\d+)\s+(.+)$""").matchEntire(line)
             if (child != null) {
                 val parentNumber = child.groupValues[1].toIntOrNull() ?: return@forEach
                 val childNumber = child.groupValues[2].toIntOrNull() ?: return@forEach
@@ -57,7 +57,7 @@ object NavigatorStorage {
                 if (parent != null && name.isNotBlank()) parent.second.add(NavigatorItem(childNumber, name))
                 return@forEach
             }
-            val heading = Regex("""^(\\d+)\\.\\s+(.+)$""").matchEntire(line)
+            val heading = Regex("""^(\d+)\.\s+(.+)$""").matchEntire(line)
             if (heading != null) {
                 val number = heading.groupValues[1].toIntOrNull() ?: return@forEach
                 val name = heading.groupValues[2].trim()
