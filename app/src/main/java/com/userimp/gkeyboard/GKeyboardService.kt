@@ -797,7 +797,8 @@ class GKeyboardService : InputMethodService() {
                     validate = { player, skin ->
                         when {
                             player.toIntOrNull() == null -> "Введите корректный ID игрока"
-                            skin.toIntOrNull() == null -> "Введите корректный ID одежды"                            else -> null
+                            skin.toIntOrNull() == null -> "Введите корректный ID одежды"
+                            else -> null
                         }
                     }
                 ) { player, skin -> sendCommand("/setskin $player $skin") }
