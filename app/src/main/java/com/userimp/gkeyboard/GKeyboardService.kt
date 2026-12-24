@@ -68,6 +68,11 @@ class GKeyboardService : InputMethodService() {
     private var quickResponseReportAuthorId = ""
     private var quickResponseReportMessage = ""
     private var quickResponseFromObserverReport = false
+    private var punishmentFromObserverReport = false
+    private var punishmentReportTime = ""
+    private var punishmentReportNick = ""
+    private var punishmentReportAuthorId = ""
+    private var punishmentReportMessage = ""
     private var selectedPunishmentCategory = "Деморган"
     private var chatMode = ChatMode.OFF
     private var idModeIndicator = false
@@ -622,6 +627,11 @@ class GKeyboardService : InputMethodService() {
             }, weightedParams(1f, 36))
             secondActions.addView(observerActionButton("Наказать", "normal") {
                 playerId = if (suspectId.isNotBlank()) suspectId else authorId
+                punishmentFromObserverReport = true
+                punishmentReportTime = time
+                punishmentReportNick = nick
+                punishmentReportAuthorId = authorId
+                punishmentReportMessage = message
                 punishmentReturnScreen = Screen.TELEPORT
                 screen = Screen.PUNISHMENT_TYPES
                 refreshKeyboard()
@@ -1636,6 +1646,24 @@ class GKeyboardService : InputMethodService() {
                     if (template.reason.isNotBlank()) parts.add(template.reason.trim())
                     val command = parts.filter { it.isNotBlank() }.joinToString(" ")
                     sendCommand(if (restricted) "/a $command" else command)
+                    val returnToObserver = punishmentFromObserverReport
+                    if (returnToObserver && punishmentReportAuthorId.isNotBlank()) {
+                        removeObserverEntry(
+                            punishmentReportTime,
+                            punishmentReportNick,
+                            punishmentReportAuthorId,
+                            punishmentReportMessage
+                        )
+                    }
+                    punishmentFromObserverReport = false
+                    punishmentReportTime = ""
+                    punishmentReportNick = ""
+                    punishmentReportAuthorId = ""
+                    punishmentReportMessage = ""
+                    if (returnToObserver) {
+                        screen = Screen.TELEPORT
+                        refreshKeyboard()
+                    }
                 }, LinearLayout.LayoutParams(-1, dp(34)).apply { setMargins(dp(2),dp(2),dp(2),dp(2)) })
             }
         }
