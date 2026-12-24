@@ -89,6 +89,7 @@ class GKeyboardService : InputMethodService() {
     private var showingPinnedClipboard = true
     private var clipboardScreenVisible = false
     private var observerTextView: LinearLayout? = null
+    private var observerClearFirstTapAt = 0L
     private var observerButton: Button? = null
     private val observerPrefs by lazy { getSharedPreferences("ksg_observer", MODE_PRIVATE) }
     private val observerPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -477,6 +478,7 @@ class GKeyboardService : InputMethodService() {
             .getString("captured_player_lines", "[]") ?: "[]"
         val entries = try { org.json.JSONArray(raw) } catch (_: Exception) { org.json.JSONArray() }
 
+        val headingRow = horizontal().apply { gravity = Gravity.CENTER_VERTICAL }
         val heading = TextView(this).apply {
             text = "Наблюдатель  ·  Репорты: ${entries.length()}"
             textSize = 16f
@@ -484,7 +486,31 @@ class GKeyboardService : InputMethodService() {
             setTextColor(Color.WHITE)
             setPadding(dp(2), dp(3), dp(2), dp(9))
         }
-        target.addView(heading, LinearLayout.LayoutParams(-1, -2))
+        headingRow.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        val clearButton = TextView(this).apply {
+            text = "🗑"
+            textSize = 19f
+            gravity = Gravity.CENTER
+            contentDescription = "Очистить все карточки репортов: нажать дважды"
+            setPadding(dp(10), dp(2), dp(6), dp(8))
+            setOnClickListener {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - observerClearFirstTapAt in 1..2000) {
+                    observerClearFirstTapAt = 0L
+                    getSharedPreferences("ksg_observer", MODE_PRIVATE)
+                        .edit().putString("captured_player_lines", "[]").apply()
+                    renderObserverEntries()
+                    android.widget.Toast.makeText(this@GKeyboardService,
+                        "Все карточки Наблюдателя очищены", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    observerClearFirstTapAt = now
+                    android.widget.Toast.makeText(this@GKeyboardService,
+                        "Нажми ещё раз, чтобы очистить все карточки", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        headingRow.addView(clearButton, LinearLayout.LayoutParams(dp(42), dp(38)))
+        target.addView(headingRow, LinearLayout.LayoutParams(-1, -2))
 
         if (entries.length() == 0) {
             val enabled = isObserverAccessibilityEnabled()
