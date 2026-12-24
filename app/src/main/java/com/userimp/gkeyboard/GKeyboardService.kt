@@ -369,7 +369,7 @@ class GKeyboardService : InputMethodService() {
         bottom.addView(spaceButton(if (english) "English" else "Русский") {
             val word = currentWord()
             val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
-            if (word.isNotEmpty() && prefs.getBoolean("t9_enabled", true) &&
+            if (word.isNotEmpty() && prefs.getBoolean("t9_enabled", false) &&
                 prefs.getBoolean("t9_autocorrect", true)) {
                 val candidate = suggestionsFor(word).firstOrNull()
                 if (candidate != null && !candidate.equals(word, ignoreCase = true)) {
@@ -1954,7 +1954,7 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun t9Enabled(): Boolean =
-        getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_enabled", true)
+        getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_enabled", false)
 
     private fun t9PredictionsEnabled(): Boolean =
         getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("t9_predictions", true) &&
