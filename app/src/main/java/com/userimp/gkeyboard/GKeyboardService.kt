@@ -472,10 +472,19 @@ class GKeyboardService : InputMethodService() {
         builder.append("Найденные сообщения игроков: ").append(entries.length().toString()).append("\n\n")
         for (i in entries.length() - 1 downTo 0) {
             val item = entries.optJSONObject(i) ?: continue
-            val time = item.optString("time").trim()
+            val storedTime = item.optString("time").trim()
+            val receivedAt = item.optLong("received_at", 0L)
+            val time = storedTime.ifEmpty {
+                if (receivedAt > 0L) {
+                    java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                        .format(java.util.Date(receivedAt))
+                } else {
+                    "--:--"
+                }
+            }
             val nick = item.optString("nick")
             val id = item.optString("player_id")
-            if (time.isNotEmpty()) builder.append(time).append("  ")
+            builder.append(time).append("  ")
             val nickStart = builder.length
             builder.append(nick)
             builder.setSpan(
