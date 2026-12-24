@@ -600,11 +600,26 @@ class GKeyboardService : InputMethodService() {
 
             val secondActions = horizontal()
             secondActions.addView(observerActionButton("Мой ответ", "normal") {
-                playerId = authorId
-                reportContextActive = true
-                reportReturnScreen = Screen.TELEPORT
-                screen = Screen.REPORT_ACTIONS
-                refreshKeyboard()
+                if (authorId.isBlank()) {
+                    showObserverActionPending("Не удалось ответить: отсутствует ID отправителя")
+                } else {
+                    playerId = authorId
+                    beginCommandInput(
+                        title = "Мой ответ · ID $authorId",
+                        hint = "Введите текст ответа",
+                        numeric = false,
+                        validate = { value ->
+                            if (value.isBlank()) "Введите текст ответа" else null
+                        },
+                        backScreen = Screen.TELEPORT
+                    ) { replyText ->
+                        // Use the sender ID captured by this exact report card.
+                        sendCommand("/ans $authorId $replyText")
+                        removeObserverEntry(time, nick, authorId, message)
+                        screen = Screen.TELEPORT
+                        refreshKeyboard()
+                    }
+                }
             }, weightedParams(1f, 36))
             secondActions.addView(observerActionButton("Навигатор", "normal") {
                 showObserverActionPending("Навигатор")
