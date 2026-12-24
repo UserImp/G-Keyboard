@@ -32,7 +32,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
 
         lines.forEach { line ->
             val match = PLAYER_LINE.matchEntire(line.trim()) ?: return@forEach
-            val raw = match.groupValues[1].trim()
+            val raw = line.trim()
             if (raw.isBlank() || raw.length > 420 || raw in known) return@forEach
             if (EXCLUDED.any { raw.startsWith(it, ignoreCase = true) }) return@forEach
             val nick = match.groupValues[2]
