@@ -491,8 +491,8 @@ class GKeyboardService : InputMethodService() {
             val message = item.optString("message").trim()
             val reportCount = item.optInt("report_count", 0)
             // The suspect ID is extracted only from the report body, never from the sender header.
-            val suspectId = Regex("""(?i)\b(?:ID|айди)\s*[:#]?\s*\[?(\d{1,6})\]?""")
-                .find(message)?.groupValues?.getOrNull(1).orEmpty()
+            // First numeric sequence anywhere in the report text is treated as the suspect ID.
+            val suspectId = Regex("""(\d{1,6})""").find(message)?.groupValues?.getOrNull(1).orEmpty()
 
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
