@@ -472,16 +472,9 @@ class GKeyboardService : InputMethodService() {
         builder.append("Найденные сообщения игроков: ").append(entries.length().toString()).append("\n\n")
         for (i in entries.length() - 1 downTo 0) {
             val item = entries.optJSONObject(i) ?: continue
-            val storedTime = item.optString("time").trim()
-            val receivedAt = item.optLong("received_at", 0L)
-            val time = storedTime.ifEmpty {
-                if (receivedAt > 0L) {
-                    java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-                        .format(java.util.Date(receivedAt))
-                } else {
-                    "--:--"
-                }
-            }
+            // Display only the time captured from the game chat.
+            // Do not fall back to the device clock (its timezone may differ).
+            val time = item.optString("time").trim().ifEmpty { "--:--" }
             val nick = item.optString("nick")
             val id = item.optString("player_id")
             builder.append(time).append("  ")
