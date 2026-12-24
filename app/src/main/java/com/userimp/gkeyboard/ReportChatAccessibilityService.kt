@@ -184,8 +184,10 @@ class ReportChatAccessibilityService : AccessibilityService() {
         }
 
         val legacyKnown = prefs.getStringSet(KEY_KNOWN, emptySet()) ?: emptySet()
-        for (legacy in legacyKnown) {
-            val migrated = fingerprintFromRaw(legacy)
+        for (savedFingerprint in legacyKnown) {
+            // Current builds store the stable fingerprint as a JSON object.
+            // Older builds may still contain the original raw chat line.
+            val migrated = fingerprintFromSaved(savedFingerprint)
             if (migrated.isNotBlank()) known.add(migrated)
         }
 
@@ -260,7 +262,32 @@ class ReportChatAccessibilityService : AccessibilityService() {
         }.toString()
     }
 
-    /** Converts fingerprints saved by older builds (raw chat lines) to the new stable format. */
+    /**
+     * Restores a known fingerprint saved by this or an older build.
+     * Current builds store the fingerprint as JSON; legacy builds stored the raw chat line.
+     */
+    private fun fingerprintFromSaved(value: String): String {
+        val saved = value.trim()
+        if (saved.startsWith("{")) {
+            try {
+                val item = JSONObject(saved)
+                val nick = item.optString("nick")
+                val playerId = item.optString("player_id")
+                val message = item.optString("message")
+                val reportCount = item.optInt("report_count", -1)
+                if (nick.isNotBlank() && playerId.isNotBlank() &&
+                    message.isNotBlank() && reportCount >= 0
+                ) {
+                    return reportFingerprint(nick, playerId, message, reportCount)
+                }
+            } catch (_: Exception) {
+                // Fall through and try the legacy raw-line format.
+            }
+        }
+        return fingerprintFromRaw(saved)
+    }
+
+    /** Converts legacy raw chat lines to the current stable fingerprint format. */
     private fun fingerprintFromRaw(raw: String): String {
         val match = PLAYER_REPORT.matchEntire(raw.trim()) ?: return ""
         val reportCount = match.groupValues[5].toIntOrNull() ?: return ""
