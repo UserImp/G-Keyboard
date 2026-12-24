@@ -285,24 +285,6 @@ class GKeyboardService : InputMethodService() {
         modeIndicatorButton = chatModeButton
         categories.addView(chatModeButton, weightedParams(0.48f, 34))
         root.addView(categories)
-        val statusRow = horizontal().apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(2), dp(4), dp(2))
-        }
-        val overlayEnabled = android.provider.Settings.canDrawOverlays(this)
-        val accessibilityEnabled = isObserverAccessibilityEnabled()
-        fun statusLabel(label: String, enabled: Boolean): TextView = TextView(this).apply {
-            text = (if (enabled) "🟢 " else "🔴 ") + label
-            textSize = 9f
-            setTextColor(Color.rgb(225, 216, 238))
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(2), dp(4), dp(2))
-        }
-        statusRow.addView(statusLabel("Работает поверх других приложений", overlayEnabled),
-            LinearLayout.LayoutParams(0, dp(22), 1f))
-        statusRow.addView(statusLabel("Специальные возможности", accessibilityEnabled),
-            LinearLayout.LayoutParams(0, dp(22), 1f))
-        root.addView(statusRow)
         characterButtons.clear()
         suggestionsRow = null
         addT9Suggestions(root)
@@ -418,7 +400,7 @@ class GKeyboardService : InputMethodService() {
     private fun showObserver(root: LinearLayout) {
         // Keep the game visible behind the compact Observer feed.
         root.background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
-        addHeading(root, "Наблюдатель")
+        // Keep the Observer feed compact; the category tile already names this screen.
         val status = TextView(this).apply {
             text = "Ожидание сообщений игрового чата…"
             textSize = 13f
@@ -428,7 +410,7 @@ class GKeyboardService : InputMethodService() {
         observerTextView = status
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
         addAction(root, "↻ Обновить") { renderObserverEntries() }
-        addAction(root, "⚙ Включить считывание чата") {
+        addAction(root, "⚙ Специальные возможности для Наблюдателя") {
             try {
                 startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) { }
