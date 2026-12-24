@@ -16,8 +16,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val packageName = event.packageName?.toString() ?: return
-        if (!packageName.contains("grand", ignoreCase = true) &&
-            !packageName.contains("gta", ignoreCase = true)) return
+        if (packageName == this.packageName) return
 
         val lines = LinkedHashSet<String>()
         event.text?.forEach { value ->
