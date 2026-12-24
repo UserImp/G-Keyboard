@@ -39,22 +39,17 @@ class ReportChatAccessibilityService : AccessibilityService() {
         val packageName = event.packageName?.toString() ?: return
         if (packageName == this.packageName) return
 
-        val lines = LinkedHashSet<String>()
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val regionEnabled = prefs.getBoolean("region_configured", false)
-        val region = if (regionEnabled) android.graphics.Rect(
+        // Never inspect the whole game chat. Reports are accepted only after
+        // the user has explicitly selected a screen region.
+        if (!prefs.getBoolean("region_configured", false)) return
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        val region = android.graphics.Rect(
             prefs.getInt("region_left", 0), prefs.getInt("region_top", 0),
             prefs.getInt("region_right", 0), prefs.getInt("region_bottom", 0)
-        ) else null
-        if (region != null && android.os.Build.VERSION.SDK_INT >= 30) {
-            captureSelectedRegion(region)
-            return
-        }
-        if (region == null) {
-            event.text?.forEach { value -> value?.toString()?.let { addCandidateText(it, lines) } }
-        }
-        collectNodeText(rootInActiveWindow, lines, 0, region)
-        storeLines(lines)
+        )
+        if (region.width() <= 0 || region.height() <= 0) return
+        captureSelectedRegion(region)
     }
 
     private fun captureSelectedRegion(region: android.graphics.Rect) {
