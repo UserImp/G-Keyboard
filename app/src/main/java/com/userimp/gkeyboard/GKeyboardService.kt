@@ -438,7 +438,7 @@ class GKeyboardService : InputMethodService() {
             isFillViewport = false
             clipToPadding = false
             setPadding(0, 0, 0, dp(2))
-            addView(feed, android.widget.ScrollView.LayoutParams(-1, -2))
+            addView(feed, android.view.ViewGroup.LayoutParams(-1, -2))
         }
         root.addView(feedScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         addAction(root, "⌨ Вернуться к клавиатуре") {
