@@ -423,12 +423,12 @@ class GKeyboardService : InputMethodService() {
             target.text = "Пока репортов не обнаружено. Открой настройки специальных возможностей и включи «KSG — считывание игрового чата». Затем вернись в игру. Если игра не передаёт текст Android, проверим OCR."
             return
         }
-        val builder = StringBuilder("Найденные сообщения игроков: ").append(entries.length()).append("\\n\\n")
+        val builder = StringBuilder("Найденные сообщения игроков: ").append(entries.length()).append("\n\n")
         for (i in entries.length() - 1 downTo 0) {
             val item = entries.optJSONObject(i) ?: continue
             builder.append(item.optString("time")).append("  ")
-                .append(item.optString("nick")).append(" [").append(item.optString("player_id")).append("]:\\n")
-                .append(item.optString("message")).append("\\n\\n")
+                .append(item.optString("nick")).append(" [").append(item.optString("player_id")).append("]:\n")
+                .append(item.optString("message")).append("\n\n")
         }
         target.text = builder.toString()
     }
