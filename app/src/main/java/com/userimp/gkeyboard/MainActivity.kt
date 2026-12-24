@@ -691,14 +691,22 @@ class MainActivity : Activity() {
                 gravity = if (centerText) Gravity.CENTER else Gravity.START
                 typeface = Typeface.create("serif", Typeface.BOLD)
                 setTextColor(silver)
-            })
-            addView(TextView(this@MainActivity).apply {
-                text = description
-                textSize = 13f
-                gravity = if (centerText) Gravity.CENTER else Gravity.START
-                setTextColor(Color.rgb(205, 190, 225))
-                setPadding(0, 4, 0, 0)
-            })
+            }, LinearLayout.LayoutParams(
+                if (centerText) LinearLayout.LayoutParams.MATCH_PARENT else LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            if (description.isNotBlank()) {
+                addView(TextView(this@MainActivity).apply {
+                    text = description
+                    textSize = 13f
+                    gravity = if (centerText) Gravity.CENTER else Gravity.START
+                    setTextColor(Color.rgb(205, 190, 225))
+                    setPadding(0, 4, 0, 0)
+                }, LinearLayout.LayoutParams(
+                    if (centerText) LinearLayout.LayoutParams.MATCH_PARENT else LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ))
+            }
             setOnClickListener { action() }
         }
         content.addView(tile, LinearLayout.LayoutParams(-1, -2).apply {
