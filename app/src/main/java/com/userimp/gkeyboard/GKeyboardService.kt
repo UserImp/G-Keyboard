@@ -773,9 +773,30 @@ class GKeyboardService : InputMethodService() {
         } else {
             groups.forEach { group ->
                 root.addView(observerActionButton("${group.number}. ${group.name}", "normal") {
-                    navigatorSelectedGroup = group
-                    screen = Screen.NAVIGATOR_ITEMS
-                    refreshKeyboard()
+                    if (group.items.isEmpty()) {
+                        val authorId = navigatorReportAuthorId
+                        if (authorId.isBlank()) {
+                            showObserverActionPending("Не удалось отправить навигатор: отсутствует ID отправителя")
+                        } else {
+                            val reply = "Навигатор (GPS): ${group.number}. ${group.name}."
+                            sendCommand("/ans $authorId $reply")
+                            removeObserverEntry(
+                                navigatorReportTime, navigatorReportNick,
+                                navigatorReportAuthorId, navigatorReportMessage
+                            )
+                            navigatorReportTime = ""
+                            navigatorReportNick = ""
+                            navigatorReportAuthorId = ""
+                            navigatorReportMessage = ""
+                            navigatorSelectedGroup = null
+                            screen = Screen.TELEPORT
+                            refreshKeyboard()
+                        }
+                    } else {
+                        navigatorSelectedGroup = group
+                        screen = Screen.NAVIGATOR_ITEMS
+                        refreshKeyboard()
+                    }
                 }, LinearLayout.LayoutParams(-1, dp(40)).apply { bottomMargin = dp(4) })
             }
         }
