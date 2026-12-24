@@ -471,7 +471,6 @@ class MainActivity : Activity() {
     private fun showSettingsPage() {
         base("Настройки")
         button("Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-        button("Наблюдатель") { startObserverRegionSetup() }
         button("Навигатор") { showNavigatorSettings() }
         button("Специальные возможности для Наблюдателя") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         button("Выбрать KSG KeyboarD") {
@@ -485,7 +484,7 @@ class MainActivity : Activity() {
     private fun showNavigatorSettings() {
         base("Навигатор")
         content.addView(TextView(this).apply {
-            text = "Вводите разделы и пункты построчно. Формат: номер. Название, затем номер.номер Название пункта."
+            text = "Формат заполнения:\n1. Название\n1.1 Что входит"
             textSize = 15f
             setTextColor(silver)
             setPadding(4, 4, 4, 10)
@@ -516,21 +515,57 @@ class MainActivity : Activity() {
             val raw = editor.text.toString()
             NavigatorStorage.saveRaw(this, raw)
             val parsed = NavigatorStorage.parse(this)
-            if (parsed.isEmpty()) {
-                AlertDialog.Builder(this)
-                    .setTitle("Навигатор сохранён")
-                    .setMessage("Текст сохранён, но разделы с корректными пунктами не найдены. Проверьте формат нумерации.")
-                    .setPositiveButton("Понятно", null)
-                    .show()
+            val message = if (parsed.isEmpty()) {
+                "Текст сохранён, но корректные разделы и пункты не найдены. Проверьте формат нумерации."
             } else {
-                AlertDialog.Builder(this)
-                    .setTitle("Навигатор сохранён")
-                    .setMessage("Разделов: ${parsed.size}\nПунктов: ${parsed.sumOf { it.items.size }}")
-                    .setPositiveButton("Понятно", null)
-                    .show()
+                "Разделов: ${parsed.size}\nПунктов: ${parsed.sumOf { it.items.size }}"
             }
+            showNavigatorSavedDialog(message)
         }
         button("← Назад") { showSettingsPage() }
+    }
+
+    private fun showNavigatorSavedDialog(message: String) {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val dialog = AlertDialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(20), dp(22), dp(14))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.rgb(24, 13, 35))
+                setStroke(dp(1), Color.rgb(164, 105, 224))
+            }
+        }
+        panel.addView(TextView(this).apply {
+            text = "Навигатор сохранён"
+            textSize = 20f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(silver)
+        })
+        panel.addView(TextView(this).apply {
+            text = message
+            textSize = 16f
+            setTextColor(Color.rgb(220, 210, 235))
+            setPadding(0, dp(12), 0, dp(14))
+        })
+        panel.addView(Button(this).apply {
+            text = "ПОНЯТНО"
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(Color.rgb(205, 170, 244))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(9).toFloat()
+                setColor(Color.rgb(48, 27, 67))
+                setStroke(dp(1), Color.rgb(132, 73, 190))
+            }
+            setOnClickListener { dialog.dismiss() }
+        }, LinearLayout.LayoutParams(-1, dp(44)))
+        dialog.setView(panel)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
     }
 
     private fun isObserverAccessibilityEnabled(): Boolean {
