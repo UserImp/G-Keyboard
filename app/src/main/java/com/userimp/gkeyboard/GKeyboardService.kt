@@ -1,5 +1,7 @@
 package com.userimp.gkeyboard
 
+// KSG Keyboard: use the refreshed drawable-nodpi PNG icon set.
+
 import android.inputmethodservice.InputMethodService
 import android.content.ClipboardManager
 import android.content.ClipData
