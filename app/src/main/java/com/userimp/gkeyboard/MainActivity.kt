@@ -483,15 +483,9 @@ class MainActivity : Activity() {
 
     private fun showNavigatorSettings() {
         base("Навигатор")
-        content.addView(TextView(this).apply {
-            text = "Формат заполнения:\n1. Название\n1.1 Что входит"
-            textSize = 15f
-            setTextColor(silver)
-            setPadding(4, 4, 4, 10)
-        })
         val editor = EditText(this).apply {
             setText(NavigatorStorage.loadRaw(this@MainActivity))
-            hint = "4. Государственные организации\n4.1 Правительство\n4.2 Полиция г. Арзамаса\n\n5. Рестораны\n5.1 КФС\n5.2 Ростикс"
+            hint = "Формат заполнения:\n1. Название\n1.1 Что входит"
             setTextColor(Color.WHITE)
             setHintTextColor(Color.rgb(155, 137, 174))
             textSize = 16f
