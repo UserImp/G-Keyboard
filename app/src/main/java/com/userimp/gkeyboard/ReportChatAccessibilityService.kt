@@ -194,6 +194,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 } else ""
             } else ""
             val displayTime = embeddedTime.ifEmpty { adjacentTime }
+            val capturedAt = System.currentTimeMillis()
 
             val fingerprint = reportFingerprint(nick, playerId, message, reportCount)
             if (!known.add(fingerprint)) continue
