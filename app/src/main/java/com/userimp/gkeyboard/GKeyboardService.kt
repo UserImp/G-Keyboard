@@ -317,10 +317,9 @@ class GKeyboardService : InputMethodService() {
             pendingBar.addView(actionTile("К игроку", true) {
                 if (pendingSpecGotoId == pendingId) {
                     sendCommand("/goto $pendingId")
-                    activeSpecId = pendingId
-                    lastSpecId = pendingId
                     pendingSpecGotoId = ""
-                    screen = Screen.SPEC_ACTIVE
+                    activeSpecId = ""
+                    screen = Screen.KEYBOARD
                     refreshKeyboard()
                 }
             }, weightedParams(1f, 34))
