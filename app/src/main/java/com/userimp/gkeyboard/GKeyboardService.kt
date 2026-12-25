@@ -991,12 +991,25 @@ class GKeyboardService : InputMethodService() {
 
     private fun showActivityPanel(root: LinearLayout) {
         val stats = ActivityStats.snapshot(this)
-        addHeading(root, "KSG Keyboard")
+        val brand = TextView(this).apply {
+            text = "KSG Keyboard"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+            setTextColor(Color.rgb(177, 158, 194))
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = dp(0.65f)
+            setPadding(0, dp(2), 0, dp(1))
+        }
+        root.addView(brand, LinearLayout.LayoutParams(-1, dp(20)))
         addHeading(root, "Актив")
         val summary = horizontal()
         summary.addView(activityStatCard("Репорты за неделю", stats.weekReports.toString()), weightedParams(1f, 58))
-        summary.addView(activityStatCard("Время в игре за неделю", formatDuration(stats.weekPlayMillis)), weightedParams(1f, 58))
+        summary.addView(activityStatCard("Время в игре", formatDuration(stats.weekPlayMillis)), weightedParams(1f, 58))
         root.addView(summary)
+        val smartSummary = horizontal()
+        smartSummary.addView(activityStatCard("Время 08:00–00:00 МСК", formatDuration(stats.weekSmartPlayMillis)), weightedParams(1f, 58))
+        root.addView(smartSummary)
         val total = TextView(this).apply {
             text = "Общее количество репортов: ${stats.totalReports}"
             textSize = 13f
@@ -1010,26 +1023,26 @@ class GKeyboardService : InputMethodService() {
         val table = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(22, 16, 32)); setStroke(dp(1), Color.rgb(105, 64, 139)) }
-            setPadding(dp(5), dp(4), dp(5), dp(4))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
         }
         val header = horizontal()
-        listOf("День (МСК)", "Репорты", "Время в игре").forEach { label ->
+        listOf("День", "Реп.", "Всё время", "08–00").forEach { label ->
             header.addView(TextView(this).apply {
-                text = label; textSize = 10f; typeface = android.graphics.Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER; setTextColor(Color.rgb(210, 173, 246)); setPadding(dp(2), dp(5), dp(2), dp(5))
-            }, LinearLayout.LayoutParams(0, dp(30), 1f))
+                text = label; textSize = 9f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER; setTextColor(Color.rgb(210, 173, 246)); setPadding(dp(1), dp(5), dp(1), dp(5))
+            }, LinearLayout.LayoutParams(0, dp(29), if (label == "День") 1.25f else 1f))
         }
         table.addView(header)
-        val dayNames = listOf("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
+        val dayNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
         stats.days.forEachIndexed { index, day ->
             val row = horizontal()
-            listOf(dayNames[index], day.reports.toString(), formatDuration(day.playMillis)).forEachIndexed { column, value ->
+            listOf(dayNames[index], day.reports.toString(), formatDuration(day.playMillis), formatDuration(day.smartPlayMillis)).forEachIndexed { column, value ->
                 row.addView(TextView(this).apply {
-                    text = value; textSize = if (column == 0) 10f else 11f; gravity = Gravity.CENTER
+                    text = value; textSize = if (column == 0) 10f else 9f; gravity = Gravity.CENTER
                     setTextColor(if (day.isToday) Color.rgb(224, 179, 255) else Color.WHITE)
                     setPadding(dp(1), dp(5), dp(1), dp(5))
                     background = android.graphics.drawable.ColorDrawable(if (day.isToday) Color.rgb(65, 35, 91) else Color.TRANSPARENT)
-                }, LinearLayout.LayoutParams(0, dp(29), 1f))
+                }, LinearLayout.LayoutParams(0, dp(29), if (column == 0) 1.25f else 1f))
             }
             table.addView(row)
         }
