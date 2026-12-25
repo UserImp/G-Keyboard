@@ -472,6 +472,7 @@ class MainActivity : Activity() {
         base("Настройки")
         button("Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
         button("Навигатор") { showNavigatorSettings() }
+        button("Умное время") { showSmartTimeSettings() }
         button("Специальные возможности для Наблюдателя") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         button("Выбрать KSG KeyboarD") {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -479,6 +480,49 @@ class MainActivity : Activity() {
         }
         button("Администратор") { showAdministratorSettings() }
         button("Импорт и экспорт") { showImportExportMenu() }
+    }
+
+    private fun showSmartTimeSettings() {
+        base("Умное время")
+        val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        val enabled = prefs.getBoolean("smart_time_enabled", false)
+        content.addView(TextView(this).apply {
+            text = "Умное время"
+            textSize = 18f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setPadding(4, 8, 4, 6)
+        })
+        button("Умное время: " + if (enabled) "Включено" else "Выключено") {
+            prefs.edit().putBoolean("smart_time_enabled", !enabled).apply()
+            showSmartTimeSettings()
+        }
+        content.addView(TextView(this).apply {
+            text = "Как работает"
+            textSize = 16f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setPadding(4, 14, 4, 5)
+        })
+        content.addView(TextView(this).apply {
+            text = "Если включишь «Умное время», основное игровое время будет считаться только с 08:00 до 00:00 по МСК. Если выключишь — время будет считаться как обычно, без ограничений.\n\nТы в любом случае сможешь посмотреть отдельный показатель за период с 08:00 до 00:00 МСК — даже если играл ночью или после полуночи."
+            textSize = 14f
+            setTextColor(Color.rgb(220, 210, 235))
+            setPadding(dp(10), dp(10), dp(10), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(Color.rgb(24, 17, 34))
+                setStroke(dp(1), Color.rgb(93, 68, 117))
+            }
+        })
+        content.addView(TextView(this).apply {
+            text = "Период: 08:00–00:00 МСК"
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.rgb(205, 185, 225))
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+        })
+        button("← Назад") { showSettingsPage() }
     }
 
     private fun showNavigatorSettings() {
