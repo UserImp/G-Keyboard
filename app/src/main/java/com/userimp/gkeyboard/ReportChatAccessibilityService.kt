@@ -149,25 +149,38 @@ class ReportChatAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Cache explicit Nick[ID] chat headers. The keyboard matches the active ID
-     * and rejects entries older than ten minutes.
+     * Cache explicit Nick[ID] chat headers. Accessibility may expose the
+     * nickname, bracketed ID and message as separate adjacent text nodes, so
+     * inspect short joined windows as well as individual lines.
      */
     private fun captureVisiblePlayerNames(lines: List<String>) {
+        val candidates = LinkedHashSet<String>()
+        candidates.addAll(lines.map { it.trim() }.filter { it.isNotEmpty() })
+        for (start in lines.indices) {
+            val joined = StringBuilder()
+            for (end in start until minOf(lines.size, start + MAX_JOINED_LINES)) {
+                if (joined.isNotEmpty()) joined.append(' ')
+                joined.append(lines[end].trim())
+                candidates.add(joined.toString())
+            }
+        }
+
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val editor = prefs.edit()
         var changed = false
-        for (line in lines) {
-            val match = PLAYER_HEADER.matchEntire(line.trim()) ?: continue
-            val nick = match.groupValues[2].trim()
-            val playerId = match.groupValues[3].trim()
-            if (nick.isBlank() || playerId.isBlank()) continue
-            val previousNick = prefs.getString("spec_nick_$playerId", "").orEmpty()
-            val previousSeen = prefs.getLong("spec_nick_seen_$playerId", 0L)
-            if (previousNick != nick || now - previousSeen >= 60_000L) {
-                editor.putString("spec_nick_$playerId", nick)
-                    .putLong("spec_nick_seen_$playerId", now)
-                changed = true
+        for (candidate in candidates) {
+            for (match in PLAYER_HEADER_PARTS.findAll(candidate)) {
+                val nick = match.groupValues[1].trim()
+                val playerId = match.groupValues[2].trim()
+                if (nick.isBlank() || playerId.isBlank()) continue
+                val previousNick = prefs.getString("spec_nick_$playerId", "").orEmpty()
+                val previousSeen = prefs.getLong("spec_nick_seen_$playerId", 0L)
+                if (previousNick != nick || now - previousSeen >= 60_000L) {
+                    editor.putString("spec_nick_$playerId", nick)
+                        .putLong("spec_nick_seen_$playerId", now)
+                    changed = true
+                }
             }
         }
         if (changed) editor.apply()
@@ -417,6 +430,9 @@ class ReportChatAccessibilityService : AccessibilityService() {
         private val CHAT_TIME = Regex("""^\d{1,2}:\d{2}$""")
         private val PLAYER_HEADER = Regex(
             """^((?:\d{1,2}:\d{2})\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:(?:\s.*)?$"""
+        )
+        private val PLAYER_HEADER_PARTS = Regex(
+            """(?:^|\\s)(?:\\d{1,2}:\\d{2}\\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\[(\\d{1,6})]\\s*:"""
         )
         private val PLAYER_LINE_START = Regex(
             """^(?:\d{1,2}:\d{2}\s+)?[A-Za-zА-Яа-яЁё0-9_]{2,24}\[\d{1,6}]: """
