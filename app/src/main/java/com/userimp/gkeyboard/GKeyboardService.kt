@@ -60,6 +60,8 @@ class GKeyboardService : InputMethodService() {
     private var suspectId = ""
     private var activeSpecIsSender = true
     private var activeSpecId = ""
+    private var returnToSpecId = ""
+    private var specReturnAvailable = false
     private var lastSpecId = ""
     private var specReturnScreen = Screen.SPEC_ACTIVE
     private var reportContextActive = false
@@ -308,6 +310,23 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun populateKeyboard(root: LinearLayout) {
+        if (specReturnAvailable && returnToSpecId.isNotBlank()) {
+            val specBar = horizontal()
+            specBar.addView(actionTile("Вернуться в слежку", true) {
+                activeSpecId = returnToSpecId
+                sendCommand("/ps $returnToSpecId")
+                screen = Screen.SPEC_ACTIVE
+                refreshKeyboard()
+            }, weightedParams(2f, 34))
+            specBar.addView(actionTile("Закончил") {
+                sendCommand("/spoff")
+                activeSpecId = ""
+                returnToSpecId = ""
+                specReturnAvailable = false
+                refreshKeyboard()
+            }, weightedParams(1f, 31))
+            root.addView(specBar)
+        }
         if (reportContextActive) {
             val reportBar = horizontal()
             reportBar.addView(actionTile("Вернуться к репорту", true) {
@@ -1756,8 +1775,11 @@ class GKeyboardService : InputMethodService() {
     private fun addSpecAdminBar(root: LinearLayout) {
         val categories = horizontal()
         categories.addView(actionTile("Админ", action = {
-            specReturnScreen = if (reportContextActive) screen else Screen.KEYBOARD
-            screen = Screen.SPEC_ADMIN
+            if (activeSpecId.isNotBlank()) {
+                returnToSpecId = activeSpecId
+                specReturnAvailable = true
+            }
+            screen = Screen.KEYBOARD
             refreshKeyboard()
         }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 31))
         categories.addView(actionTile("Спек", true, action = {
@@ -2069,23 +2091,25 @@ class GKeyboardService : InputMethodService() {
         if (items.isEmpty()) {
             addHeading(root, "Нет сохранённых ответов. Добавьте их в приложении.")
         } else {
+            val scroll = android.widget.ScrollView(this).apply {
+                isFillViewport = false
+                clipToPadding = false
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            }
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             items.forEach { item ->
-                addAction(root, item.name, true) {
+                val tile = commandTile(item.name, commandIcon(item.name), "/ans", {
                     if (playerId.isBlank()) {
                         showObserverActionPending("Не удалось отправить ответ: отсутствует ID отправителя")
-                        return@addAction
+                        return@commandTile
                     }
                     val command = listOf("/ans", playerId, item.text.trim())
                         .filter { it.isNotBlank() }.joinToString(" ")
                     sendCommand(command)
                     val returnToObserver = quickResponseFromObserverReport
                     if (returnToObserver && quickResponseReportAuthorId.isNotBlank()) {
-                        removeObserverEntry(
-                            quickResponseReportTime,
-                            quickResponseReportNick,
-                            quickResponseReportAuthorId,
-                            quickResponseReportMessage
-                        )
+                        removeObserverEntry(quickResponseReportTime, quickResponseReportNick,
+                            quickResponseReportAuthorId, quickResponseReportMessage)
                     }
                     quickResponseFromObserverReport = false
                     quickResponseReportTime = ""
@@ -2094,8 +2118,13 @@ class GKeyboardService : InputMethodService() {
                     quickResponseReportMessage = ""
                     screen = if (returnToObserver) Screen.TELEPORT else Screen.KEYBOARD
                     refreshKeyboard()
-                }
+                })
+                list.addView(tile, LinearLayout.LayoutParams(-1, dp(38)).apply {
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                })
             }
+            scroll.addView(list)
+            root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         addBack(root, Screen.KEYBOARD)
     }
