@@ -63,6 +63,7 @@ class GKeyboardService : InputMethodService() {
     private var returnToSpecId = ""
     private var specReturnAvailable = false
     private var lastSpecId = ""
+    private var pendingSpecGotoId = ""
     private var specReturnScreen = Screen.SPEC_ACTIVE
     private var reportContextActive = false
     private var reportReturnScreen = Screen.REPORT_ACTIONS
@@ -310,6 +311,27 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun populateKeyboard(root: LinearLayout) {
+        if (pendingSpecGotoId.isNotBlank()) {
+            val pendingId = pendingSpecGotoId
+            val pendingBar = horizontal()
+            pendingBar.addView(actionTile("К игроку", true) {
+                if (pendingSpecGotoId == pendingId) {
+                    sendCommand("/goto $pendingId")
+                    activeSpecId = pendingId
+                    lastSpecId = pendingId
+                    pendingSpecGotoId = ""
+                    screen = Screen.SPEC_ACTIVE
+                    refreshKeyboard()
+                }
+            }, weightedParams(1f, 34))
+            pendingBar.addView(actionTile("Вернуться к клавиатуре") {
+                pendingSpecGotoId = ""
+                activeSpecId = ""
+                screen = Screen.KEYBOARD
+                refreshKeyboard()
+            }, weightedParams(1f, 34))
+            root.addView(pendingBar)
+        }
         if (specReturnAvailable && returnToSpecId.isNotBlank()) {
             val specBar = horizontal()
             specBar.addView(actionTile("Вернуться в слежку", true) {
@@ -1864,11 +1886,10 @@ class GKeyboardService : InputMethodService() {
         }
         tile("К игроку", "/goto") {
             if (target.isNotBlank()) {
+                pendingSpecGotoId = target
                 lastSpecId = target
                 sendCommand("/spoff")
-                activeSpecId = ""
-                sendCommand("/goto $lastSpecId")
-                screen = Screen.SPEC_ACTIVE
+                screen = Screen.KEYBOARD
                 refreshKeyboard()
             }
         }
