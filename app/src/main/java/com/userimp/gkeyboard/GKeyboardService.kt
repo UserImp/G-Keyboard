@@ -2312,12 +2312,12 @@ class GKeyboardService : InputMethodService() {
             val repeatDelete = object : Runnable {
                 override fun run() {
                     deleteOneCharacter()
-                    backspaceHandler.postDelayed(this, 65)
+                    backspaceHandler.postDelayed(this, 40)
                 }
             }
             backspaceRunnable = repeatDelete
             deleteOneCharacter()
-            backspaceHandler.postDelayed(repeatDelete, 350)
+            backspaceHandler.postDelayed(repeatDelete, 300)
             true
         }
         button.setOnTouchListener { _, event ->
