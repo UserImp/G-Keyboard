@@ -148,8 +148,7 @@ class GKeyboardService : InputMethodService() {
 
     private enum class Screen {
         KEYBOARD, ADMIN, ADMIN_COMMANDS, MOVEMENT, TELEPORTS, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
-        REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, NAVIGATOR_GROUPS, NAVIGATOR_ITEMS, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES
-    }
+        REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, NAVIGATOR_GROUPS, NAVIGATOR_ITEMS, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES, ACTIVITY
 
     override fun onEvaluateFullscreenMode(): Boolean = false
     override fun onCreateInputView(): View = buildKeyboard()
@@ -222,6 +221,7 @@ class GKeyboardService : InputMethodService() {
                 Screen.MOVEMENT -> showMovement(root)
                 Screen.TELEPORTS -> showTeleports(root)
                 Screen.UTILITIES -> showUtilities(root)
+                Screen.ACTIVITY -> showActivityPanel(root)
                 Screen.COMMAND_INPUT -> showCommandInputPanel(root)
                 Screen.SPEC_ADMIN -> showAdmin(root, specReturnScreen)
                 Screen.TELEPORT -> showObserver(root)
@@ -970,6 +970,10 @@ class GKeyboardService : InputMethodService() {
                         }
                     }
                 ) { player, skin -> sendCommand("/setskin $player $skin") }
+            },
+            Triple("Актив" to 40, null as String?) {
+                screen = Screen.ACTIVITY
+                refreshKeyboard()
             }
         )
         items.chunked(2).forEach { group ->
@@ -982,6 +986,67 @@ class GKeyboardService : InputMethodService() {
             root.addView(row)
         }
         addAction(root, "⌨ Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
+    }
+
+    private fun showActivityPanel(root: LinearLayout) {
+        val stats = ActivityStats.snapshot(this)
+        addHeading(root, "KSG Keyboard")
+        addHeading(root, "Актив")
+        val summary = horizontal()
+        summary.addView(activityStatCard("Репорты за неделю", stats.weekReports.toString()), weightedParams(1f, 58))
+        summary.addView(activityStatCard("Время в игре за неделю", formatDuration(stats.weekPlayMillis)), weightedParams(1f, 58))
+        root.addView(summary)
+        val total = TextView(this).apply {
+            text = "Общее количество репортов: ${stats.totalReports}"
+            textSize = 13f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(Color.rgb(239, 224, 255))
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(34, 24, 48)); setStroke(dp(1), Color.rgb(139, 76, 184)) }
+        }
+        root.addView(total, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5); bottomMargin = dp(6) })
+        val table = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(22, 16, 32)); setStroke(dp(1), Color.rgb(105, 64, 139)) }
+            setPadding(dp(5), dp(4), dp(5), dp(4))
+        }
+        val header = horizontal()
+        listOf("День (МСК)", "Репорты", "Время в игре").forEach { label ->
+            header.addView(TextView(this).apply {
+                text = label; textSize = 10f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER; setTextColor(Color.rgb(210, 173, 246)); setPadding(dp(2), dp(5), dp(2), dp(5))
+            }, LinearLayout.LayoutParams(0, dp(30), 1f))
+        }
+        table.addView(header)
+        val dayNames = listOf("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
+        stats.days.forEachIndexed { index, day ->
+            val row = horizontal()
+            listOf(dayNames[index], day.reports.toString(), formatDuration(day.playMillis)).forEachIndexed { column, value ->
+                row.addView(TextView(this).apply {
+                    text = value; textSize = if (column == 0) 10f else 11f; gravity = Gravity.CENTER
+                    setTextColor(if (day.isToday) Color.rgb(224, 179, 255) else Color.WHITE)
+                    setPadding(dp(1), dp(5), dp(1), dp(5))
+                    background = android.graphics.drawable.ColorDrawable(if (day.isToday) Color.rgb(65, 35, 91) else Color.TRANSPARENT)
+                }, LinearLayout.LayoutParams(0, dp(29), 1f))
+            }
+            table.addView(row)
+        }
+        root.addView(table, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3); bottomMargin = dp(6) })
+        addAction(root, "Очистить неделю") { ActivityStats.clearCurrentWeek(this); refreshKeyboard() }
+        addAction(root, "⌨ Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
+    }
+
+    private fun activityStatCard(label: String, value: String): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(5), dp(5), dp(5), dp(5))
+        background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(35, 23, 51)); setStroke(dp(1), Color.rgb(151, 75, 194)) }
+        addView(TextView(this@GKeyboardService).apply { text = label; textSize = 9f; gravity = Gravity.CENTER; setTextColor(Color.rgb(211, 188, 231)) })
+        addView(TextView(this@GKeyboardService).apply { text = value; textSize = 16f; typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Color.rgb(220, 170, 255)) })
+    }
+
+    private fun formatDuration(milliseconds: Long): String {
+        val totalMinutes = milliseconds.coerceAtLeast(0L) / 60000L
+        return "${totalMinutes / 60L} ч ${(totalMinutes % 60L).toString().padStart(2, '0')} мин"
     }
 
     private fun showAdminCommands(root: LinearLayout) {
@@ -2272,6 +2337,7 @@ class GKeyboardService : InputMethodService() {
         val outgoing = if (level != null && level > currentAdminLevel() && !command.trimStart().startsWith("/a ")) "/a $command" else command
         currentInputConnection?.commitText(outgoing, 1)
         pressEnter()
+        if (token.equals("/ans", ignoreCase = true)) ActivityStats.recordAnsweredReport(this)
     }
 
     private fun pressEnter() {
