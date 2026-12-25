@@ -897,8 +897,8 @@ class MainActivity : Activity() {
                     savePersonalT9Words(existing)
                     AlertDialog.Builder(this)
                         .setTitle("Импорт завершён")
-                        .setMessage("Добавлено: $added\\nУже было в словаре: " + (imported.size - added) +
-                            "\\nПропущено некорректных строк: $skipped\\nВсего записей в личном словаре: " + existing.size)
+                        .setMessage("Добавлено: $added\nУже было в словаре: " + (imported.size - added) +
+                            "\nПропущено некорректных строк: $skipped\nВсего записей в личном словаре: " + existing.size)
                         .setPositiveButton("ОК", null)
                         .create().also { styleGothicDialog(it); it.show() }
                     showT9DictionarySettings(); return
