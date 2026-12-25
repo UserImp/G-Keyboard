@@ -191,7 +191,7 @@ class GKeyboardService : InputMethodService() {
                 val targetHeight = when (screen) {
                     Screen.KEYBOARD -> (if (keyboardBaseHeightPx > 0) keyboardBaseHeightPx else lastKeyboardHeightPx) +
                         if (!symbols && suggestionsRow?.visibility == View.VISIBLE) dp(28) else 0
-                    Screen.ADMIN_COMMANDS, Screen.SPEC_ACTIVE, Screen.QUICK_RESPONSE_TEMPLATES -> minOf(
+                    Screen.ADMIN_COMMANDS, Screen.SPEC_ACTIVE, Screen.PUNISHMENT_TEMPLATES, Screen.QUICK_RESPONSE_TEMPLATES -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
@@ -2078,42 +2078,67 @@ class GKeyboardService : InputMethodService() {
             }
             root.addView(note, LinearLayout.LayoutParams(-1, dp(52)))
         } else {
+            // Match the Commands screen: adaptive multi-column command tiles
+            // inside an independently scrolling area; the Back action stays fixed.
             val scroll = android.widget.ScrollView(this).apply {
                 isFillViewport = false
                 clipToPadding = false
                 overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                setPadding(0, 0, 0, dp(2))
             }
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val availableWidthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+            val columns = when {
+                availableWidthDp >= 520f -> 6
+                availableWidthDp >= 410f -> 5
+                else -> 4
+            }
             templates.forEach { template ->
                 val level = listedCommandLevel(template.command)
                 val restricted = level != null && level > currentAdminLevel()
                 val blocked = level == 0
-                val tile = commandTile(template.name, commandIcon(template.name), template.command,
-                    {
-                        val targetId = if (punishmentFromObserverReport) playerId else if (activeSpecId.isNotBlank()) activeSpecId else playerId
-                        val parts = mutableListOf(template.command.trim(), targetId)
-                        if (template.time.isNotBlank()) parts.add(template.time.trim())
-                        if (template.reason.isNotBlank()) parts.add(template.reason.trim())
-                        sendCommand(parts.filter { it.isNotBlank() }.joinToString(" "))
-                        val returnToObserver = punishmentFromObserverReport
-                        punishmentFromObserverReport = false
-                        punishmentReportTime = ""
-                        punishmentReportNick = ""
-                        punishmentReportAuthorId = ""
-                        punishmentReportMessage = ""
-                        if (returnToObserver) {
-                            screen = Screen.TELEPORT
-                            refreshKeyboard()
-                        }
-                    }).apply {
-                        isEnabled = !blocked
-                        alpha = if (blocked) 0.48f else if (restricted) 0.72f else 1f
+                val tile = commandTile(template.name, commandIcon(template.name), template.command, {
+                    val targetId = if (punishmentFromObserverReport) playerId else if (activeSpecId.isNotBlank()) activeSpecId else playerId
+                    val parts = mutableListOf(template.command.trim(), targetId)
+                    if (template.time.isNotBlank()) parts.add(template.time.trim())
+                    if (template.reason.isNotBlank()) parts.add(template.reason.trim())
+                    sendCommand(parts.filter { it.isNotBlank() }.joinToString(" "))
+                    val returnToObserver = punishmentFromObserverReport
+                    punishmentFromObserverReport = false
+                    punishmentReportTime = ""
+                    punishmentReportNick = ""
+                    punishmentReportAuthorId = ""
+                    punishmentReportMessage = ""
+                    if (returnToObserver) {
+                        screen = Screen.TELEPORT
+                        refreshKeyboard()
                     }
-                list.addView(tile, LinearLayout.LayoutParams(-1, dp(38)).apply {
+                }).apply {
+                    isEnabled = !blocked
+                    alpha = if (blocked) 0.48f else if (restricted) 0.72f else 1f
+                }
+                list.addView(tile, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
                     setMargins(dp(2), dp(3), dp(2), dp(3))
                 })
             }
-            scroll.addView(list)
+            // Build rows after sizing the tiles so every row shares the same grid width.
+            val tiles = (0 until list.childCount).map { list.getChildAt(it) }
+            list.removeAllViews()
+            tiles.chunked(columns).forEach { group ->
+                val row = horizontal().apply { weightSum = columns.toFloat() }
+                group.forEach { tile ->
+                    row.addView(tile, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                        setMargins(dp(2), dp(3), dp(2), dp(3))
+                    })
+                }
+                repeat(columns - group.size) {
+                    row.addView(View(this), LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                        setMargins(dp(2), dp(3), dp(2), dp(3))
+                    })
+                }
+                list.addView(row)
+            }
+            scroll.addView(list, android.view.ViewGroup.LayoutParams(-1, -2))
             root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         addBack(root, Screen.PUNISHMENT_TYPES)
