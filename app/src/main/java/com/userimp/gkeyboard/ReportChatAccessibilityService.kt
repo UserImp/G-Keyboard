@@ -432,7 +432,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             """^((?:\d{1,2}:\d{2})\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:(?:\s.*)?$"""
         )
         private val PLAYER_HEADER_PARTS = Regex(
-            """(?:^|\\s)(?:\\d{1,2}:\\d{2}\\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\[(\\d{1,6})]\\s*:"""
+            """(?:^|\s)(?:\d{1,2}:\d{2}\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\[(\d{1,6})]\s*:"""
         )
         private val PLAYER_LINE_START = Regex(
             """^(?:\d{1,2}:\d{2}\s+)?[A-Za-zА-Яа-яЁё0-9_]{2,24}\[\d{1,6}]: """
