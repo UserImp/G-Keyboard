@@ -412,10 +412,10 @@ class GKeyboardService : InputMethodService() {
     private fun showMovement(root: LinearLayout) {
         addHeading(root, "Перемещения")
         val items = listOf(
-            "АЗ" to { sendMovementCommand("/az") },
-            "Поставить маркер" to { sendMovementCommand("/mark") },
-            "Переместиться к маркеру" to { sendMovementCommand("/gotomark") },
-            "Заспавниться" to {
+            Triple("АЗ", "/az") { sendMovementCommand("/az") },
+            Triple("Поставить маркер", "/mark") { sendMovementCommand("/mark") },
+            Triple("Переместиться к маркеру", "/gotomark") { sendMovementCommand("/gotomark") },
+            Triple("Заспавниться", "/spawn") {
                 beginCommandInput("Заспавниться", "ID игрока", true,
                     validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID игрока" },
                     backScreen = Screen.MOVEMENT
@@ -428,14 +428,14 @@ class GKeyboardService : InputMethodService() {
         )
         items.chunked(2).forEach { group ->
             val row = horizontal()
-            group.forEach { (label, action) ->
+            group.forEach { (label, command, action) ->
                 val icon = when (label) {
                     "АЗ" -> 25
                     "Поставить маркер" -> 26
                     "Переместиться к маркеру" -> 27
                     else -> 28
                 }
-                row.addView(commandTile(label, icon, action), weightedParams(1f, 40))
+                row.addView(commandTile(label, icon, command, action), weightedParams(1f, 40))
             }
             if (group.size == 1) row.addView(View(this), weightedParams(1f, 40))
             root.addView(row)
@@ -877,25 +877,25 @@ class GKeyboardService : InputMethodService() {
     private fun showTeleports(root: LinearLayout) {
         addHeading(root, "Телепорты")
         val items = listOf(
-            "ТП к игроку" to 36 to {
+            Triple("ТП к игроку" to 36, "/goto") {
                 beginCommandInput("ТП к игроку", "ID игрока", true,
                     validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID игрока" },
                     backScreen = Screen.TELEPORTS
                 ) { value -> sendMovementCommand("/goto $value") }
             },
-            "ТП игрока к себе" to 37 to {
+            Triple("ТП игрока к себе" to 37, "/gethere") {
                 beginCommandInput("ТП игрока к себе", "ID игрока", true,
                     validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID игрока" },
                     backScreen = Screen.TELEPORTS
                 ) { value -> sendMovementCommand("/gethere $value") }
             },
-            "ТП к ТС игрока" to 38 to {
+            Triple("ТП к ТС игрока" to 38, "/gotocar") {
                 beginCommandInput("ТП к ТС игрока", "ID транспорта", true,
                     validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID транспорта" },
                     backScreen = Screen.TELEPORTS
                 ) { value -> sendMovementCommand("/gotocar $value") }
             },
-            "ТП ТС к себе" to 39 to {
+            Triple("ТП ТС к себе" to 39, "/getcar") {
                 beginCommandInput("ТП ТС к себе", "ID транспорта", true,
                     validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID транспорта" },
                     backScreen = Screen.TELEPORTS
@@ -904,9 +904,9 @@ class GKeyboardService : InputMethodService() {
         )
         items.chunked(2).forEach { group ->
             val row = horizontal()
-            group.forEach { (entry, action) ->
+            group.forEach { (entry, command, action) ->
                 val (label, icon) = entry
-                row.addView(commandTile(label, icon, action), weightedParams(1f, 40))
+                row.addView(commandTile(label, icon, command, action), weightedParams(1f, 40))
             }
             root.addView(row)
         }
@@ -916,8 +916,8 @@ class GKeyboardService : InputMethodService() {
     private fun showUtilities(root: LinearLayout) {
         addHeading(root, "Утилиты")
         val items = listOf(
-            "Неуязвимость" to 29 to { sendCommand("/gm") },
-            "Здоровье" to 30 to {
+            Triple("Неуязвимость" to 29, "/gm") { sendCommand("/gm") },
+            Triple("Здоровье" to 30, "/hp") {
                 beginTwoCommandInputs(
                     "Здоровье", "ID игрока", "Значение (0–100)",
                     firstNumeric = true, secondNumeric = true,
@@ -931,7 +931,7 @@ class GKeyboardService : InputMethodService() {
                     }
                 ) { id, value -> sendCommand("/hp $id $value") }
             },
-            "Бронежилет" to 31 to {
+            Triple("Бронежилет" to 31, "/arm") {
                 beginTwoCommandInputs(
                     "Бронежилет", "ID игрока", "Значение (0–100)",
                     firstNumeric = true, secondNumeric = true,
@@ -945,10 +945,10 @@ class GKeyboardService : InputMethodService() {
                     }
                 ) { id, value -> sendCommand("/arm $id $value") }
             },
-            "ID Транспорта" to 32 to { sendCommand("/dl") },
-            "Маска" to 35 to { sendCommand("/clist") },
-            "Анти-экзорцист" to 33 to { sendCommand("/headmove") },
-            "Модный приговор" to 34 to {
+            Triple("ID Транспорта" to 32, "/dl") { sendCommand("/dl") },
+            Triple("Маска" to 35, "/clist") { sendCommand("/clist") },
+            Triple("Анти-экзорцист" to 33, "/headmove") { sendCommand("/headmove") },
+            Triple("Модный приговор" to 34, "/setskin") {
                 beginTwoCommandInputs(
                     "Модный приговор", "ID игрока", "ID одежды",
                     firstNumeric = true, secondNumeric = true,
@@ -965,9 +965,9 @@ class GKeyboardService : InputMethodService() {
         )
         items.chunked(2).forEach { group ->
             val row = horizontal()
-            group.forEach { (entry, action) ->
+            group.forEach { (entry, command, action) ->
                 val (label, icon) = entry
-                row.addView(commandTile(label, icon, action), weightedParams(1f, 40))
+                row.addView(commandTile(label, icon, command, action), weightedParams(1f, 40))
             }
             if (group.size == 1) row.addView(View(this), weightedParams(1f, 40))
             root.addView(row)
