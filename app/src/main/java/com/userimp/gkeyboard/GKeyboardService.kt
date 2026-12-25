@@ -1387,7 +1387,7 @@ class GKeyboardService : InputMethodService() {
         }
     }
 
-    private fun commandTile(label: String, iconKind: Int, command: String? = null, showIcon: Boolean = true, action: () -> Unit): View {
+    private fun commandTile(label: String, iconKind: Int, command: String? = null, action: () -> Unit): View {
         val level = command?.let { listedCommandLevel(it) }
         val blocked = level == 0
         val elevated = level != null && level > currentAdminLevel()
@@ -1406,11 +1406,9 @@ class GKeyboardService : InputMethodService() {
             isFocusable = !blocked
             setOnClickListener { if (blocked) showCommandLevelMissing() else action() }
         }
-        if (showIcon) {
-            tile.addView(commandIconView(iconKind), LinearLayout.LayoutParams(dp(20), dp(20)).apply {
-                rightMargin = dp(5)
-            })
-        }
+        tile.addView(commandIconView(iconKind), LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+            rightMargin = dp(5)
+        })
         tile.addView(TextView(this).apply {
             text = label.replace("\\n", " ")
             textSize = 9.5f
@@ -2096,7 +2094,7 @@ class GKeyboardService : InputMethodService() {
                 val level = listedCommandLevel(template.command)
                 val restricted = level != null && level > currentAdminLevel()
                 val blocked = level == 0
-                val tile = commandTile(template.name, commandIcon(template.name), template.command, showIcon = false) {
+                val tile = commandTile(template.name, commandIcon(template.name), template.command) {
                     val targetId = if (punishmentFromObserverReport) playerId else if (activeSpecId.isNotBlank()) activeSpecId else playerId
                     val parts = mutableListOf(template.command.trim(), targetId)
                     if (template.time.isNotBlank()) parts.add(template.time.trim())
@@ -2113,6 +2111,9 @@ class GKeyboardService : InputMethodService() {
                         refreshKeyboard()
                     }
                 }.apply {
+                    // Punishment templates are text-only; keep the shared tile style.
+                    removeViewAt(0)
+                    (getChildAt(0) as? TextView)?.gravity = Gravity.CENTER
                     isEnabled = !blocked
                     alpha = if (blocked) 0.48f else if (restricted) 0.72f else 1f
                 }
