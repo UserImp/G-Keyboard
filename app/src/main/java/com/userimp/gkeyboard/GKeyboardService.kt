@@ -1820,78 +1820,94 @@ class GKeyboardService : InputMethodService() {
         fun runForTarget(command: String) {
             if (target.isNotBlank()) sendCommand("$command $target")
         }
-        fun inputForTarget(title: String, hint: String = "ID игрока", numeric: Boolean = true, command: String) {
-            beginCommandInput(title, hint, numeric, backScreen = Screen.SPEC_ACTIVE) { value ->
-                sendCommand("$command $value")
+        val commandItems = mutableListOf<Triple<String, String?, () -> Unit>>()
+        fun tile(label: String, command: String? = null, action: () -> Unit) {
+            commandItems += Triple(label, command, action)
+        }
+
+        tile("Наказать игрока") {
+            playerId = target
+            punishmentReturnScreen = Screen.SPEC_ACTIVE
+            screen = Screen.PUNISHMENT_TYPES
+            refreshKeyboard()
+        }
+        tile("К игроку", "/goto") {
+            if (target.isNotBlank()) {
+                lastSpecId = target
+                sendCommand("/spoff")
+                activeSpecId = ""
+                sendCommand("/goto $lastSpecId")
                 screen = Screen.SPEC_ACTIVE
                 refreshKeyboard()
             }
         }
-        fun tile(label: String, action: () -> Unit) = label to action
-
-        // The compact action grid is shared by manual and report-based spec entry.
-        addActionGrid(root, listOf(
-            tile("Наказать игрока") {
-                playerId = target
-                punishmentReturnScreen = Screen.SPEC_ACTIVE
-                screen = Screen.PUNISHMENT_TYPES
-                refreshKeyboard()
-            },
-            tile("К игроку") {
-                if (target.isNotBlank()) {
-                    lastSpecId = target
-                    sendCommand("/spoff")
-                    activeSpecId = ""
-                    sendCommand("/goto $lastSpecId")
-                    screen = Screen.SPEC_ACTIVE
-                    refreshKeyboard()
-                }
-            },
-            tile("Вернуться в спек") {
-                if (lastSpecId.isNotBlank()) sendCommand("/ps $lastSpecId")
-                else showObserverActionPending("Сначала используйте «К игроку»")
-            },
-            tile("Починить ТС") { runForTarget("/fixcar") },
-            tile("Перевернуть ТС") { runForTarget("/flip") },
-            tile("Подкинуть") { runForTarget("/slap") },
-            tile("Лицензии") { runForTarget("/alic") },
-            tile("Статистика") { runForTarget("/stats") },
-            tile("Активные наказания") { runForTarget("/getinfo") },
-            tile("Оружие игрока") { runForTarget("/weap") },
-            tile("Заморозить / разморозить") { runForTarget("/freeze") },
-            tile("Игрока к себе") { runForTarget("/gethere") },
-            tile("Отобрать оружие") { runForTarget("/rgun") },
-            tile("Снять наручники") { runForTarget("/uncuff") },
-            tile("Снять мешок") { runForTarget("/untie") },
-            tile("Нужна помощь") {
-                beginCommandInput("Нужна помощь", "ID игрока", true, backScreen = Screen.SPEC_ACTIVE) { id ->
-                    showSpecHelpChoices(id)
-                }
-            },
-            tile("Поднять игрока") { runForTarget("/heal") },
-            tile("Машину к себе") {
-                beginTwoCommandInputs("Машину к себе", "ID игрока", "Автомобиль", firstNumeric = true,
-                    backScreen = Screen.SPEC_ACTIVE,
-                    validate = { id, vehicle -> when {
-                        id.toIntOrNull() == null -> "Введите корректный ID игрока"
-                        vehicle.isBlank() -> "Укажите автомобиль"
-                        else -> null
-                    } }) { id, vehicle -> sendCommand("/getcar $id $vehicle"); screen = Screen.SPEC_ACTIVE; refreshKeyboard() }
-            },
-            tile("Заправить") {
-                beginTwoCommandInputs("Заправить ТС", "ID транспорта", "Бензин (0–150)",
-                    firstNumeric = true, secondNumeric = true, backScreen = Screen.SPEC_ACTIVE,
-                    validate = { id, fuel -> when {
-                        id.toIntOrNull() == null -> "Введите корректный ID транспорта"
-                        fuel.toIntOrNull() !in 0..150 -> "Количество бензина: от 0 до 150"
-                        else -> null
-                    } }) { id, fuel -> sendCommand("/setfuel $id $fuel"); screen = Screen.SPEC_ACTIVE; refreshKeyboard() }
+        tile("Вернуться в спек", "/ps") {
+            if (lastSpecId.isNotBlank()) sendCommand("/ps $lastSpecId")
+            else showObserverActionPending("Сначала используйте «К игроку»")
+        }
+        tile("Починить ТС", "/fixcar") { runForTarget("/fixcar") }
+        tile("Перевернуть ТС", "/flip") { runForTarget("/flip") }
+        tile("Подкинуть", "/slap") { runForTarget("/slap") }
+        tile("Лицензии", "/alic") { runForTarget("/alic") }
+        tile("Статистика", "/stats") { runForTarget("/stats") }
+        tile("Активные наказания", "/getinfo") { runForTarget("/getinfo") }
+        tile("Оружие игрока", "/weap") { runForTarget("/weap") }
+        tile("Заморозить / разморозить", "/freeze") { runForTarget("/freeze") }
+        tile("Игрока к себе", "/gethere") { runForTarget("/gethere") }
+        tile("Отобрать оружие", "/rgun") { runForTarget("/rgun") }
+        tile("Снять наручники", "/uncuff") { runForTarget("/uncuff") }
+        tile("Снять мешок", "/untie") { runForTarget("/untie") }
+        tile("Нужна помощь") {
+            beginCommandInput("Нужна помощь", "ID игрока", true, backScreen = Screen.SPEC_ACTIVE) { id ->
+                showSpecHelpChoices(id)
             }
-        ), columns = 3)
-
-        addAction(root, "Телепорт на координаты") {
+        }
+        tile("Поднять игрока", "/heal") { runForTarget("/heal") }
+        tile("Машину к себе", "/getcar") {
+            beginTwoCommandInputs("Машину к себе", "ID игрока", "Автомобиль", firstNumeric = true,
+                backScreen = Screen.SPEC_ACTIVE,
+                validate = { id, vehicle -> when {
+                    id.toIntOrNull() == null -> "Введите корректный ID игрока"
+                    vehicle.isBlank() -> "Укажите автомобиль"
+                    else -> null
+                } }) { id, vehicle -> sendCommand("/getcar $id $vehicle"); screen = Screen.SPEC_ACTIVE; refreshKeyboard() }
+        }
+        tile("Заправить", "/setfuel") {
+            beginTwoCommandInputs("Заправить ТС", "ID транспорта", "Бензин (0–150)",
+                firstNumeric = true, secondNumeric = true, backScreen = Screen.SPEC_ACTIVE,
+                validate = { id, fuel -> when {
+                    id.toIntOrNull() == null -> "Введите корректный ID транспорта"
+                    fuel.toIntOrNull() !in 0..150 -> "Количество бензина: от 0 до 150"
+                    else -> null
+                } }) { id, fuel -> sendCommand("/setfuel $id $fuel"); screen = Screen.SPEC_ACTIVE; refreshKeyboard() }
+        }
+        tile("Телепорт на координаты") {
             showObserverActionPending("Телепорт по координатам пока не подключён к карте")
         }
+
+        // Match the exact adaptive compact tile layout used by Admin -> Commands.
+        val availableWidthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+        val columns = when {
+            availableWidthDp >= 520f -> 6
+            availableWidthDp >= 410f -> 5
+            else -> 4
+        }
+        commandItems.chunked(columns).forEach { group ->
+            val row = horizontal().apply { weightSum = columns.toFloat() }
+            group.forEach { (label, command, action) ->
+                row.addView(commandTile(label, commandIcon(label), command, action),
+                    LinearLayout.LayoutParams(0, -1, 1f).apply {
+                        setMargins(dp(2), dp(3), dp(2), dp(3))
+                    })
+            }
+            repeat(columns - group.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, -1, 1f).apply {
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                })
+            }
+            root.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+
         addAction(root, "Выйти из спека", true) {
             if (target.isNotBlank()) lastSpecId = target
             sendCommand("/spoff")
