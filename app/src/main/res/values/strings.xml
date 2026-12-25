@@ -4,5 +4,7 @@
     <string name="keyboard_name">KSG KeyboarD</string>
     <string name="welcome">KSG KeyboarD</string>
     <string name="setup_hint">Включите KSG KeyboarD в настройках экранной клавиатуры Android.</string>
-    <string name="observer_accessibility_description">KSG KeyboarD</string>
+    <string name="observer_accessibility_description">О функции: KSG KeyboarD
+
+Включи данное разрешение, чтобы Наблюдатель смог работать.</string>
 </resources>
