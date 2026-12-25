@@ -175,9 +175,8 @@ class GKeyboardService : InputMethodService() {
 
     private fun refreshKeyboard() {
         keyboardRoot?.let { root ->
-            if (renderedScreen == Screen.KEYBOARD && root.height > 0) {
-                lastKeyboardHeightPx = root.height
-            }
+            // Never use the currently rendered height as the next baseline:
+            // it may already include the 28dp suggestions expansion.
             if (lastKeyboardHeightPx > 0) {
                 // Standard panels match the normal keyboard height.
                 // Expanded panels: Commands and text-entry input, which needs
@@ -280,9 +279,14 @@ class GKeyboardService : InputMethodService() {
         root.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
             if (screen == Screen.KEYBOARD && bottom > top) {
                 val measured = bottom - top
-                val expandedForSuggestions = suggestionsRow?.visibility == View.VISIBLE
-                if (!expandedForSuggestions) keyboardBaseHeightPx = measured
-                lastKeyboardHeightPx = if (keyboardBaseHeightPx > 0) keyboardBaseHeightPx else measured
+                // Capture the natural keyboard height once, while it is first laid out.
+                // Later layout changes may include the suggestions expansion and must not
+                // become a new baseline (otherwise each layout switch shifts the IME upward).
+                if (keyboardBaseHeightPx <= 0 && suggestionsRow?.visibility != View.VISIBLE) {
+                    keyboardBaseHeightPx = measured
+                }
+                if (keyboardBaseHeightPx > 0) lastKeyboardHeightPx = keyboardBaseHeightPx
+                else lastKeyboardHeightPx = measured
             }
         }
         refreshKeyboard()
