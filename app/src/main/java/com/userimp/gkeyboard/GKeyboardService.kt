@@ -191,7 +191,7 @@ class GKeyboardService : InputMethodService() {
                 val targetHeight = when (screen) {
                     Screen.KEYBOARD -> (if (keyboardBaseHeightPx > 0) keyboardBaseHeightPx else lastKeyboardHeightPx) +
                         if (!symbols && suggestionsRow?.visibility == View.VISIBLE) dp(28) else 0
-                    Screen.ADMIN_COMMANDS -> minOf(
+                    Screen.ADMIN_COMMANDS, Screen.SPEC_ACTIVE -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
@@ -314,7 +314,7 @@ class GKeyboardService : InputMethodService() {
             val specBar = horizontal()
             specBar.addView(actionTile("Вернуться в слежку", true) {
                 activeSpecId = returnToSpecId
-                sendCommand("/ps $returnToSpecId")
+                sendCommand("/sp $returnToSpecId")
                 screen = Screen.SPEC_ACTIVE
                 refreshKeyboard()
             }, weightedParams(2f, 34))
@@ -1894,13 +1894,10 @@ class GKeyboardService : InputMethodService() {
         }
         tile("Поднять игрока", "/heal") { runForTarget("/heal") }
         tile("Машину к себе", "/getcar") {
-            beginTwoCommandInputs("Машину к себе", "ID игрока", "Автомобиль", firstNumeric = true,
+            beginCommandInput("Машину к себе", "ID автомобиля", true,
                 backScreen = Screen.SPEC_ACTIVE,
-                validate = { id, vehicle -> when {
-                    id.toIntOrNull() == null -> "Введите корректный ID игрока"
-                    vehicle.isBlank() -> "Укажите автомобиль"
-                    else -> null
-                } }) { id, vehicle -> sendCommand("/getcar $id $vehicle"); screen = Screen.SPEC_ACTIVE; refreshKeyboard() }
+                validate = { vehicle -> if (vehicle.toIntOrNull() != null) null else "Введите корректный ID автомобиля" }
+            ) { vehicle -> sendCommand("/getcar $vehicle"); screen = Screen.SPEC_ACTIVE; refreshKeyboard() }
         }
         tile("Заправить", "/setfuel") {
             beginTwoCommandInputs("Заправить ТС", "ID транспорта", "Бензин (0–150)",
@@ -1915,7 +1912,8 @@ class GKeyboardService : InputMethodService() {
             showObserverActionPending("Телепорт по координатам пока не подключён к карте")
         }
 
-        // Match the exact adaptive compact tile layout used by Admin -> Commands.
+        // Use the same weighted grid container and tile sizing as Admin -> Commands.
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val availableWidthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
         val columns = when {
             availableWidthDp >= 520f -> 6
@@ -1935,8 +1933,9 @@ class GKeyboardService : InputMethodService() {
                     setMargins(dp(2), dp(3), dp(2), dp(3))
                 })
             }
-            root.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
+            list.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
         }
+        root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
 
         addAction(root, "Выйти из спека", true) {
             if (target.isNotBlank()) lastSpecId = target
