@@ -321,19 +321,6 @@ class GKeyboardService : InputMethodService() {
             // While returning from an active spec, keep only the return-to-spec action.
             root.addView(specBar)
         }
-        if (reportContextActive && !specReturnAvailable) {
-            val reportBar = horizontal()
-            reportBar.addView(actionTile("Вернуться к репорту", true) {
-                screen = reportReturnScreen
-                refreshKeyboard()
-            }, weightedParams(2f, 34))
-            reportBar.addView(actionTile("Закончил") {
-                reportContextActive = false
-                specReturnScreen = Screen.KEYBOARD
-                refreshKeyboard()
-            }, weightedParams(1f, 31))
-            root.addView(reportBar)
-        }
         val categories = horizontal()
         categories.addView(iconActionTile("Админ", R.drawable.ic_admin) { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 31))
         if (!reportContextActive) {
