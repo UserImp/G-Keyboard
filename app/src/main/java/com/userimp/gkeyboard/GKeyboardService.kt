@@ -2337,17 +2337,20 @@ class GKeyboardService : InputMethodService() {
         val outgoing = if (level != null && level > currentAdminLevel() && !command.trimStart().startsWith("/a ")) "/a $command" else command
         currentInputConnection?.commitText(outgoing, 1)
         pressEnter()
-        if (token.equals("/ans", ignoreCase = true)) ActivityStats.recordAnsweredReport(this)
     }
 
     private fun pressEnter() {
         val connection = currentInputConnection
         val before = connection?.getTextBeforeCursor(4096, 0)?.toString().orEmpty()
         val after = connection?.getTextAfterCursor(4096, 0)?.toString().orEmpty()
-        val isCommand = (before + after).trimStart().startsWith("/")
+        val enteredText = (before + after).trimStart()
+        val isCommand = enteredText.startsWith("/")
+        val isAnsweredReport = enteredText.equals("/ans", ignoreCase = true) ||
+            enteredText.startsWith("/ans ", ignoreCase = true)
         if (!isCommand) applyChatModePrefix()
         connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
         connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        if (isAnsweredReport && connection != null) ActivityStats.recordAnsweredReport(this)
         if (idModeIndicator && isCommand) {
             idModeIndicator = false
             refreshKeyboard()
