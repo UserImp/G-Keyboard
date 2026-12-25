@@ -447,7 +447,8 @@ class MainActivity : Activity() {
     }
 
     private fun showT9WordList() {
-        base("Личный словарь")        val words = personalT9Words().sorted()
+        base("Личный словарь")
+        val words = personalT9Words().sorted()
         if (words.isEmpty()) content.addView(TextView(this).apply {
             text = "Словарь пока пуст."; setTextColor(silver); setPadding(8, 14, 8, 14)
         }) else {
@@ -896,7 +897,8 @@ class MainActivity : Activity() {
                         when (val value = json.get(key)) {
                             is String -> editor.putString(key, value)
                             is Boolean -> editor.putBoolean(key, value)
-                            is Int -> editor.putInt(key, value)                            is Long -> editor.putLong(key, value)
+                            is Int -> editor.putInt(key, value)
+                            is Long -> editor.putLong(key, value)
                             is Double -> editor.putFloat(key, value.toFloat())
                             is JSONArray -> {
                                 val values = mutableSetOf<String>()
