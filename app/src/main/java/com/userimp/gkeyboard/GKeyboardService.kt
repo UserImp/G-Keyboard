@@ -1856,13 +1856,6 @@ class GKeyboardService : InputMethodService() {
                 refreshKeyboard()
             }
         }
-        tile("Выйти из спека", "/spoff") {
-            if (target.isNotBlank()) lastSpecId = target
-            sendCommand("/spoff")
-            activeSpecId = ""
-            screen = Screen.KEYBOARD
-            refreshKeyboard()
-        }
         tile("Наказать игрока") {
             playerId = target
             punishmentReturnScreen = Screen.SPEC_ACTIVE
@@ -1878,10 +1871,6 @@ class GKeyboardService : InputMethodService() {
                 screen = Screen.SPEC_ACTIVE
                 refreshKeyboard()
             }
-        }
-        tile("Вернуться в спек", "/ps") {
-            if (lastSpecId.isNotBlank()) sendCommand("/ps $lastSpecId")
-            else showObserverActionPending("Сначала используйте «К игроку»")
         }
         tile("Починить ТС", "/fixcar") { runForTarget("/fixcar") }
         tile("Перевернуть ТС", "/flip") { runForTarget("/flip") }
