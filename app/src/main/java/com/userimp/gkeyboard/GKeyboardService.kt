@@ -187,6 +187,10 @@ class GKeyboardService : InputMethodService() {
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
+                    Screen.ACTIVITY -> minOf(
+                        lastKeyboardHeightPx + dp(170),
+                        (resources.displayMetrics.heightPixels * 0.82f).toInt()
+                    )
                     // The numeric ID panel should use its compact natural height,
                     // matching the existing report-ID keypad rather than expanding
                     // to the taller command-entry layout.
@@ -990,6 +994,17 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showActivityPanel(root: LinearLayout) {
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            clipToPadding = false
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), 0, dp(2), dp(2))
+        }
+        scroll.addView(panel, android.widget.ScrollView.LayoutParams(-1, -2))
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         val stats = ActivityStats.snapshot(this)
         val smartEnabled = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("smart_time_enabled", false)
         val primaryPlaytime = if (smartEnabled) stats.weekSmartPlayMillis else stats.weekPlayMillis
@@ -1004,7 +1019,7 @@ class GKeyboardService : InputMethodService() {
             setPadding(0, dp(2), 0, dp(1))
         }
         root.addView(brand, LinearLayout.LayoutParams(-1, dp(20)))
-        addHeading(root, "Актив")
+        addHeading(panel, "Актив")
         val summary = horizontal()
         summary.addView(activityStatCard("Репорты за неделю", stats.weekReports.toString()), weightedParams(1f, 58))
         summary.addView(activityStatCard(if (smartEnabled) "Время в игре · умное" else "Время в игре", formatDuration(primaryPlaytime)), weightedParams(1f, 58))
@@ -1049,7 +1064,7 @@ class GKeyboardService : InputMethodService() {
             table.addView(row)
         }
         root.addView(table, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3); bottomMargin = dp(6) })
-        addAction(root, "Очистить неделю") { ActivityStats.clearCurrentWeek(this); refreshKeyboard() }
+        addAction(panel, "Очистить неделю") { ActivityStats.clearCurrentWeek(this); refreshKeyboard() }
         addAction(root, "⌨ Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
     }
 
