@@ -773,20 +773,29 @@ class GKeyboardService : InputMethodService() {
 
     private fun observerActionButton(label: String, tone: String, action: () -> Unit): Button =
         Button(this).apply {
-            text = label
+            val visual = when {
+                tone == "accept" -> Triple("✓", Color.rgb(13, 76, 48), Color.rgb(69, 226, 151))
+                tone == "decline" -> Triple("✕", Color.rgb(83, 25, 43), Color.rgb(239, 103, 132))
+                label.startsWith("Ответы") -> Triple("☏", Color.rgb(48, 34, 72), Color.rgb(183, 126, 255))
+                label.startsWith("Мой ответ") -> Triple("✎", Color.rgb(48, 34, 72), Color.rgb(183, 126, 255))
+                label.startsWith("Навигатор") -> Triple("⌖", Color.rgb(48, 34, 72), Color.rgb(183, 126, 255))
+                label.startsWith("Передать репорт") -> Triple("➜", Color.rgb(48, 34, 72), Color.rgb(183, 126, 255))
+                label.startsWith("Наказать") -> Triple("⚒", Color.rgb(67, 48, 36), Color.rgb(230, 177, 105))
+                else -> Triple("•", Color.rgb(42, 30, 60), Color.rgb(143, 91, 190))
+            }
+            text = "${visual.first}  $label"
             textSize = 10f
             isAllCaps = false
             minHeight = 0
             minimumHeight = 0
-            setPadding(dp(1), 0, dp(1), 0)
+            setPadding(dp(2), 0, dp(2), 0)
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(8).toFloat()
-                when (tone) {
-                    "accept" -> { setColor(Color.rgb(12, 105, 49)); setStroke(dp(1), Color.rgb(31, 194, 91)) }
-                    "decline" -> { setColor(Color.rgb(105, 16, 43)); setStroke(dp(1), Color.rgb(195, 35, 79)) }
-                    else -> { setColor(Color.rgb(48, 34, 65)); setStroke(dp(1), Color.rgb(112, 69, 145)) }
-                }
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(visual.second, Color.rgb(25, 18, 38))
+            ).apply {
+                cornerRadius = dp(9).toFloat()
+                setStroke(dp(2), visual.third)
             }
             setOnClickListener { action() }
         }
