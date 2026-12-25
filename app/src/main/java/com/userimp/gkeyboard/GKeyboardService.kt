@@ -2665,7 +2665,7 @@ class GKeyboardService : InputMethodService() {
         val prefix = when (chatMode) {
             ChatMode.OFF -> return
             ChatMode.A -> "/a "
-            ChatMode.N -> "/n [Admin]: "
+            ChatMode.N -> "/n "
         }
         val connection = currentInputConnection ?: return
         val before = connection.getTextBeforeCursor(4096, 0)?.toString() ?: return
