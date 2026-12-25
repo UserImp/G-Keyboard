@@ -978,27 +978,27 @@ class GKeyboardService : InputMethodService() {
     private fun showAdminCommands(root: LinearLayout) {
         addHeading(root, "Команды")
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val commandItems = mutableListOf<Pair<String, () -> Unit>>()
-        fun tile(label: String, action: () -> Unit) {
-            commandItems += label to action
+        val commandItems = mutableListOf<Triple<String, String?, () -> Unit>>()
+        fun tile(label: String, command: String? = null, action: () -> Unit) {
+            commandItems += Triple(label, command, action)
         }
         fun idCommand(title: String, command: String) {
-            tile(title) { beginCommandInput(title, "ID игрока", true) { value -> sendCommand("$command $value") } }
+            tile(title, command) { beginCommandInput(title, "ID игрока", true) { value -> sendCommand("$command $value") } }
         }
-        tile("Заспавнить ТС в радиусе") {
+        tile("Заспавнить ТС в радиусе", "/spcars") {
             beginCommandInput("Заспавнить ТС в радиусе", "Количество (1–3)", true,
                 validate = { value -> if (value.toIntOrNull() in 1..3) null else "Введите число от 1 до 3" }) { value ->
                 sendCommand("/spcars ${value.toInt()}")
             }
         }
-        tile("Заспавнить ТС") { beginCommandInput("Заспавнить ТС", "ID автомобиля", true) { value -> sendCommand("/spcar $value") } }
+        tile("Заспавнить ТС", "/spcar") { beginCommandInput("Заспавнить ТС", "ID автомобиля", true) { value -> sendCommand("/spcar $value") } }
         idCommand("Починить ТС", "/fixcar")
         idCommand("Перевернуть ТС", "/flip")
-        tile("Госволна") { sendCommand("/acceptgnews") }
+        tile("Госволна", "/acceptgnews") { sendCommand("/acceptgnews") }
         idCommand("Подкинуть", "/slap")
         idCommand("Заспавнить", "/spawn")
         idCommand("Статистика", "/stats")
-        tile("Заправить ТС") {
+        tile("Заправить ТС", "/setfuel") {
             beginTwoCommandInputs("Заправить ТС", "ID транспорта", "Бензин (0–150)",
                 firstNumeric = true, secondNumeric = true,
                 validate = { id, fuel ->
@@ -1010,12 +1010,12 @@ class GKeyboardService : InputMethodService() {
                 }) { id, fuel -> sendCommand("/setfuel $id $fuel") }
         }
         idCommand("Лицензии", "/alic")
-        tile("Заморозить\nРазморозить") { sendCommand("/freeze") }
+        tile("Заморозить\nРазморозить", "/freeze") { sendCommand("/freeze") }
         idCommand("Оружие игрока", "/weap")
         idCommand("Забрать оружие", "/rgun")
         idCommand("Снять наручники", "/uncuff")
         idCommand("Снять мешок", "/untie")
-        tile("История наказаний") {
+        tile("История наказаний", "/checkpunish") {
             beginTwoCommandInputs("История наказаний", "ID игрока или никнейм", "Количество дней",
                 firstNumeric = false, secondNumeric = true,
                 validate = { target, days ->
@@ -1029,11 +1029,11 @@ class GKeyboardService : InputMethodService() {
         idCommand("Активные наказания", "/getinfo")
         idCommand("Поднять игрока", "/heal")
         idCommand("Deaths игрока", "/deadlist")
-        tile("Сообщение в радиусе") { beginCommandInput("Сообщение в радиусе", "Текст сообщения", false) { value -> sendCommand("/as $value") } }
-        tile("Инвайт") { sendCommand("/tempfrac") }
+        tile("Сообщение в радиусе", "/as") { beginCommandInput("Сообщение в радиусе", "Текст сообщения", false) { value -> sendCommand("/as $value") } }
+        tile("Инвайт", "/tempfrac") { sendCommand("/tempfrac") }
         tile("Нужна помощь") { showAdminHelpIdDialog() }
-        tile("Админы") { sendCommand("/admins") }
-        tile("Лидеры") { sendCommand("/leaders") }
+        tile("Админы", "/admins") { sendCommand("/admins") }
+        tile("Лидеры", "/leaders") { sendCommand("/leaders") }
         // Adaptive compact grid: more columns make each command tile narrower;
         // fewer rows give each tile a little more vertical room.
         val availableWidthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
@@ -1044,8 +1044,8 @@ class GKeyboardService : InputMethodService() {
         }
         commandItems.chunked(columns).forEach { group ->
             val row = horizontal().apply { weightSum = columns.toFloat() }
-            group.forEach { (label, action) ->
-                row.addView(commandTile(label, commandIcon(label), action),
+            group.forEach { (label, command, action) ->
+                row.addView(commandTile(label, commandIcon(label), command, action),
                     LinearLayout.LayoutParams(0, -1, 1f).apply {
                         setMargins(dp(2), dp(3), dp(2), dp(3))
                     })
@@ -1210,7 +1210,10 @@ class GKeyboardService : InputMethodService() {
         }
     }
 
-    private fun commandTile(label: String, iconKind: Int, action: () -> Unit): View {
+    private fun commandTile(label: String, iconKind: Int, command: String? = null, action: () -> Unit): View {
+        val level = command?.let { listedCommandLevel(it) }
+        val blocked = level == 0
+        val elevated = level != null && level > currentAdminLevel()
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1218,12 +1221,13 @@ class GKeyboardService : InputMethodService() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(8).toFloat()
-                setColor(Color.rgb(38, 29, 52))
-                setStroke(dp(1), Color.rgb(112, 76, 151))
+                setColor(when { blocked -> Color.rgb(43, 38, 53); elevated -> Color.rgb(76, 37, 49); else -> Color.rgb(38, 29, 52) })
+                setStroke(dp(1), when { blocked -> Color.rgb(105, 91, 119); elevated -> Color.rgb(190, 82, 105); else -> Color.rgb(112, 76, 151) })
             }
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { action() }
+            alpha = if (blocked) 0.82f else 1f
+            isClickable = !blocked
+            isFocusable = !blocked
+            setOnClickListener { if (blocked) showCommandLevelMissing() else action() }
         }
         tile.addView(commandIconView(iconKind), LinearLayout.LayoutParams(dp(20), dp(20)).apply {
             rightMargin = dp(5)
@@ -1768,16 +1772,22 @@ class GKeyboardService : InputMethodService() {
         addBack(root, punishmentReturnScreen)
     }
 
-    private fun requiredAdminLevel(command: String): Int? {
+    // null = command absent from the list; 0 = listed without an assigned level.
+    private fun listedCommandLevel(command: String): Int? {
         val token = command.trim().split(Regex("\\s+")).firstOrNull()?.lowercase() ?: return null
         val raw = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getString("admin_commands", "[]") ?: "[]"
         return try {
             val array = JSONArray(raw)
-            (0 until array.length()).firstNotNullOfOrNull { i ->
+            for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
-                if (item.optString("command").equals(token, true)) item.optInt("level", 0).takeIf { it in 1..5 } else null
+                if (item.optString("command").equals(token, true)) return item.optInt("level", 0).coerceIn(0, 5)
             }
+            null
         } catch (_: Exception) { null }
+    }
+
+    private fun showCommandLevelMissing() {
+        android.widget.Toast.makeText(this, "У этой команды не задан уровень администратора. Отправка заблокирована.", android.widget.Toast.LENGTH_SHORT).show()
     }
     private fun currentAdminLevel(): Int = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getInt("admin_personal_level", 1).coerceIn(1,5)
 
@@ -1795,15 +1805,16 @@ class GKeyboardService : InputMethodService() {
             root.addView(note, LinearLayout.LayoutParams(-1, dp(52)))
         } else {
             templates.forEach { template ->
-                val required = requiredAdminLevel(template.command)
-                val restricted = required != null && currentAdminLevel() < required
-                root.addView(actionTile(template.name, azure = true, danger = restricted) {
+                val level = listedCommandLevel(template.command)
+                val restricted = level != null && level > currentAdminLevel()
+                val blocked = level == 0
+                root.addView(actionTile(template.name, azure = true, danger = restricted, muted = blocked, enabled = !blocked) {
                     val targetId = if (punishmentFromObserverReport) playerId else if (activeSpecId.isNotBlank()) activeSpecId else playerId
                     val parts = mutableListOf(template.command.trim(), targetId)
                     if (template.time.isNotBlank()) parts.add(template.time.trim())
                     if (template.reason.isNotBlank()) parts.add(template.reason.trim())
                     val command = parts.filter { it.isNotBlank() }.joinToString(" ")
-                    sendCommand(if (restricted) "/a $command" else command)
+                    sendCommand(command)
                     val returnToObserver = punishmentFromObserverReport
                     // Keep the observer report card after punishment template selection.
                     punishmentFromObserverReport = false
@@ -1954,7 +1965,7 @@ class GKeyboardService : InputMethodService() {
             contentDescription = label
         }
 
-    private fun actionTile(label: String, azure: Boolean = false, danger: Boolean = false, action: () -> Unit): Button =
+    private fun actionTile(label: String, azure: Boolean = false, danger: Boolean = false, muted: Boolean = false, enabled: Boolean = true, action: () -> Unit): Button =
         Button(this).apply {
             text = label
             textSize = 11f
@@ -1962,16 +1973,18 @@ class GKeyboardService : InputMethodService() {
             // Keep touch targets readable and comfortably sized in every panel.
             minHeight = dp(38)
             minimumHeight = dp(38)
-            setTextColor(when { danger -> Color.rgb(255, 224, 241); azure -> Color.rgb(220, 248, 255); else -> Color.rgb(239, 232, 255) })
+            setTextColor(when { muted -> Color.rgb(196, 187, 207); danger -> Color.rgb(255, 224, 241); azure -> Color.rgb(220, 248, 255); else -> Color.rgb(239, 232, 255) })
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(9).toFloat()
-                setColor(when { danger -> Color.rgb(83, 31, 48); azure -> Color.rgb(27, 65, 82); else -> Color.rgb(48, 37, 62) })
-                setStroke(dp(1), when { danger -> Color.rgb(207, 82, 112); azure -> Color.rgb(76, 190, 224); else -> Color.rgb(139, 92, 190) })
+                setColor(when { muted -> Color.rgb(43, 38, 53); danger -> Color.rgb(83, 31, 48); azure -> Color.rgb(27, 65, 82); else -> Color.rgb(48, 37, 62) })
+                setStroke(dp(1), when { muted -> Color.rgb(105, 91, 119); danger -> Color.rgb(207, 82, 112); azure -> Color.rgb(76, 190, 224); else -> Color.rgb(139, 92, 190) })
             }
             elevation = dp(1).toFloat()
             setPadding(dp(4), 0, dp(4), 0)
-            setOnClickListener { action() }
+            isEnabled = enabled
+            alpha = if (enabled) 1f else 0.82f
+            setOnClickListener { if (enabled) action() else showCommandLevelMissing() }
         }
 
     private fun horizontal() = LinearLayout(this).apply {
@@ -2241,7 +2254,14 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun sendCommand(command: String) {
-        currentInputConnection?.commitText(command, 1)
+        val token = command.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
+        val level = listedCommandLevel(token)
+        if (level == 0) {
+            showCommandLevelMissing()
+            return
+        }
+        val outgoing = if (level != null && level > currentAdminLevel() && !command.trimStart().startsWith("/a ")) "/a $command" else command
+        currentInputConnection?.commitText(outgoing, 1)
         pressEnter()
     }
 
