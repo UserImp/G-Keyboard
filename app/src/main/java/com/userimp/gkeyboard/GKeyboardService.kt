@@ -2269,10 +2269,10 @@ class GKeyboardService : InputMethodService() {
                     updateCharacterButtonLabels()
                 }
                 updateT9Suggestions()
-            }.also { button -> characterButtons.add(button to char) }, weightedParams(1f, 34))
+            }.also { button -> characterButtons.add(button to char) }, weightedParams(1f, 32))
         }
         if (includeBackspace) {
-            row.addView(backspaceButton(), weightedParams(1.1f, 34))
+            row.addView(backspaceButton(), weightedParams(1.1f, 32))
         }
         root.addView(row)
     }
