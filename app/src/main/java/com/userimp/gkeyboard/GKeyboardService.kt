@@ -2548,8 +2548,21 @@ class GKeyboardService : InputMethodService() {
             return
         }
         val outgoing = if (level != null && level > currentAdminLevel() && !command.trimStart().startsWith("/a ")) "/a $command" else command
-        currentInputConnection?.commitText(outgoing, 1)
-        pressEnter()
+        val connection = currentInputConnection
+        if (connection != null) {
+            // A command replaces the entire current chat draft, including accidental characters
+            // before or after the cursor, instead of being appended to it.
+            val before = connection.getTextBeforeCursor(4096, 0)?.length ?: 0
+            val after = connection.getTextAfterCursor(4096, 0)?.length ?: 0
+            connection.beginBatchEdit()
+            try {
+                connection.deleteSurroundingText(before, after)
+                connection.commitText(outgoing, 1)
+            } finally {
+                connection.endBatchEdit()
+            }
+            pressEnter()
+        }
     }
 
     private fun pressEnter() {
