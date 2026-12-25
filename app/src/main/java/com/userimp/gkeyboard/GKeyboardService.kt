@@ -188,8 +188,8 @@ class GKeyboardService : InputMethodService() {
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
                     Screen.ACTIVITY -> minOf(
-                        lastKeyboardHeightPx + dp(170),
-                        (resources.displayMetrics.heightPixels * 0.82f).toInt()
+                        lastKeyboardHeightPx + dp(145),
+                        (resources.displayMetrics.heightPixels * 0.78f).toInt()
                     )
                     // The numeric ID panel should use its compact natural height,
                     // matching the existing report-ID keypad rather than expanding
@@ -304,21 +304,21 @@ class GKeyboardService : InputMethodService() {
                 reportContextActive = false
                 specReturnScreen = Screen.KEYBOARD
                 refreshKeyboard()
-            }, weightedParams(1f, 34))
+            }, weightedParams(1f, 31))
             root.addView(reportBar)
         }
         val categories = horizontal()
-        categories.addView(iconActionTile("Админ", R.drawable.ic_admin) { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(iconActionTile("Админ", R.drawable.ic_admin) { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 31))
         if (!reportContextActive) {
-            categories.addView(iconActionTile("Ответы", R.drawable.ic_responses) { quickResponseFromObserverReport = false; playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 34))
+            categories.addView(iconActionTile("Ответы", R.drawable.ic_responses) { quickResponseFromObserverReport = false; playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 31))
         }
         val observerTile = iconActionTile(observerButtonLabel(), R.drawable.ic_observer) {
             screen = Screen.TELEPORT
             refreshKeyboard()
         }
         observerButton = observerTile
-        categories.addView(observerTile, weightedParams(1f, 34))
-        categories.addView(iconActionTile("Спек", R.drawable.ic_spec, true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 34))
+        categories.addView(observerTile, weightedParams(1f, 31))
+        categories.addView(iconActionTile("Спек", R.drawable.ic_spec, true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 31))
         lateinit var chatModeButton: Button
         chatModeButton = keyButton("◈") { showChatModeMenu(chatModeButton) }.apply {
             text = if (idModeIndicator) "ID" else chatMode.name
@@ -487,7 +487,7 @@ class GKeyboardService : InputMethodService() {
         val heading = TextView(this).apply {
             text = "Наблюдатель  ·  Репорты: ${entries.length()}"
             textSize = 16f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             setTextColor(Color.WHITE)
             setPadding(dp(2), dp(3), dp(2), dp(9))
         }
@@ -560,7 +560,7 @@ class GKeyboardService : InputMethodService() {
                 text = "◷  $time"
                 textSize = 13f
                 setTextColor(Color.rgb(221, 190, 255))
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             }
             topLine.addView(timeLabel, LinearLayout.LayoutParams(0, -2, 1f))
             val countLabel = observerInfoPill("РЕПОРТ · $reportCount", Color.rgb(255, 218, 137),
@@ -582,7 +582,7 @@ class GKeyboardService : InputMethodService() {
                 text = identity
                 textSize = 14f
                 setTextColor(Color.rgb(218, 211, 230))
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             }, LinearLayout.LayoutParams(0, -2, 1f))
             if (suspectId.isNotBlank()) {
                 val suspectPill = observerInfoPill("Подозреваемый: ID $suspectId",
@@ -766,7 +766,7 @@ class GKeyboardService : InputMethodService() {
         TextView(this).apply {
             text = label
             textSize = 11f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             setTextColor(textColor)
             setPadding(dp(8), dp(5), dp(8), dp(5))
             background = GradientDrawable().apply {
@@ -837,7 +837,7 @@ class GKeyboardService : InputMethodService() {
                         screen = Screen.NAVIGATOR_ITEMS
                         refreshKeyboard()
                     }
-                }, LinearLayout.LayoutParams(-1, dp(40)).apply { bottomMargin = dp(4) })
+                }, LinearLayout.LayoutParams(-1, dp(36)).apply { bottomMargin = dp(4) })
             }
         }
         root.addView(observerActionButton("← Назад к репортам", "normal") {
@@ -1015,37 +1015,37 @@ class GKeyboardService : InputMethodService() {
             typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
             setTextColor(Color.rgb(177, 158, 194))
             paint.style = android.graphics.Paint.Style.FILL_AND_STROKE
-            paint.strokeWidth = 0.65f
+            paint.strokeWidth = 0f
             setPadding(0, dp(2), 0, dp(1))
         }
         panel.addView(brand, LinearLayout.LayoutParams(-1, dp(20)))
         addHeading(panel, "Актив")
         val summary = horizontal()
-        summary.addView(activityStatCard("Репорты за неделю", stats.weekReports.toString()), weightedParams(1f, 58))
-        summary.addView(activityStatCard(if (smartEnabled) "Время в игре · умное" else "Время в игре", formatDuration(primaryPlaytime)), weightedParams(1f, 58))
+        summary.addView(activityStatCard("Репорты за неделю", stats.weekReports.toString()), weightedParams(1f, 50))
+        summary.addView(activityStatCard(if (smartEnabled) "Время в игре · умное" else "Время в игре", formatDuration(primaryPlaytime)), weightedParams(1f, 50))
         panel.addView(summary)
         val smartSummary = horizontal()
-        smartSummary.addView(activityStatCard("Время 08:00–00:00 МСК", formatDuration(stats.weekSmartPlayMillis)), weightedParams(1f, 58))
+        smartSummary.addView(activityStatCard("Время 08:00–00:00 МСК", formatDuration(stats.weekSmartPlayMillis)), weightedParams(1f, 50))
         panel.addView(smartSummary)
         val total = TextView(this).apply {
             text = "Общее количество репортов: ${stats.totalReports}"
             textSize = 13f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             gravity = Gravity.CENTER_VERTICAL
             setTextColor(Color.rgb(239, 224, 255))
-            setPadding(dp(10), dp(9), dp(10), dp(9))
-            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(34, 24, 48)); setStroke(dp(1), Color.rgb(139, 76, 184)) }
+            setPadding(dp(9), dp(7), dp(9), dp(7))
+            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(34, 24, 48)); setStroke(dp(1), Color.rgb(105, 66, 133)) }
         }
-        panel.addView(total, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5); bottomMargin = dp(6) })
+        panel.addView(total, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(5); bottomMargin = dp(6) })
         val table = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(22, 16, 32)); setStroke(dp(1), Color.rgb(105, 64, 139)) }
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(22, 16, 32)); setStroke(dp(1), Color.rgb(82, 57, 105)) }
+            setPadding(dp(3), dp(3), dp(3), dp(3))
         }
         val header = horizontal()
         listOf("День", "Реп.", if (smartEnabled) "Учёт" else "Всё", "08–00").forEach { label ->
             header.addView(TextView(this).apply {
-                text = label; textSize = 9f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+                text = label; textSize = 9f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 gravity = Gravity.CENTER; setTextColor(Color.rgb(210, 173, 246)); setPadding(dp(1), dp(5), dp(1), dp(5))
             }, LinearLayout.LayoutParams(0, dp(29), if (label == "День") 1.25f else 1f))
         }
@@ -1069,10 +1069,10 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun activityStatCard(label: String, value: String): View = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(5), dp(5), dp(5), dp(5))
-        background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(35, 23, 51)); setStroke(dp(1), Color.rgb(151, 75, 194)) }
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(4), dp(3), dp(4), dp(3))
+        background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(Color.rgb(31, 22, 43)); setStroke(dp(1), Color.rgb(112, 78, 139)) }
         addView(TextView(this@GKeyboardService).apply { text = label; textSize = 9f; gravity = Gravity.CENTER; setTextColor(Color.rgb(211, 188, 231)) })
-        addView(TextView(this@GKeyboardService).apply { text = value; textSize = 16f; typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Color.rgb(220, 170, 255)) })
+        addView(TextView(this@GKeyboardService).apply { text = value; textSize = 15f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL); gravity = Gravity.CENTER; setTextColor(Color.rgb(220, 170, 255)) })
     }
 
     private fun formatDuration(milliseconds: Long): String {
@@ -1408,7 +1408,7 @@ class GKeyboardService : InputMethodService() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+            setPadding(dp(3), dp(3), dp(3), dp(3))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))).apply {
                 setStroke(dp(1), Color.rgb(104, 78, 132)); cornerRadius = dp(14).toFloat()
@@ -1447,7 +1447,7 @@ class GKeyboardService : InputMethodService() {
                 digits.forEach { digit -> row.addView(actionTile(digit) {
                     if (commandInputStep == 1) commandInputSecondValue += digit else commandInputValue += digit
                     refreshKeyboard()
-                }, weightedParams(1f, 32)) }
+                }, weightedParams(1f, 30)) }
                 panel.addView(row)
             }
             val actions = horizontal()
@@ -1681,7 +1681,7 @@ class GKeyboardService : InputMethodService() {
                 setStroke(dp(1), Color.rgb(104, 78, 132))
             }
         }
-        panel.addView(value, LinearLayout.LayoutParams(-1, dp(40)).apply {
+        panel.addView(value, LinearLayout.LayoutParams(-1, dp(36)).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
 
@@ -1734,7 +1734,7 @@ class GKeyboardService : InputMethodService() {
         actions.getChildAt(1).layoutParams = LinearLayout.LayoutParams(0, dp(36), 1.35f).apply {
             setMargins(dp(1), dp(1), dp(1), dp(1))
         }
-        panel.addView(actions, LinearLayout.LayoutParams(-1, dp(40)))
+        panel.addView(actions, LinearLayout.LayoutParams(-1, dp(36)))
         root.gravity = Gravity.TOP
         root.addView(panel, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             setMargins(dp(2), dp(2), dp(2), dp(2))
@@ -1747,7 +1747,7 @@ class GKeyboardService : InputMethodService() {
             specReturnScreen = if (reportContextActive) screen else Screen.KEYBOARD
             screen = Screen.SPEC_ADMIN
             refreshKeyboard()
-        }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 34))
+        }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 31))
         categories.addView(actionTile("Спек", true, action = {
             // Start a fresh spec target without discarding the unfinished report context.
             // The report return bar and "Закончил" remain available until explicitly closed.
@@ -1758,13 +1758,13 @@ class GKeyboardService : InputMethodService() {
             activeSpecIsSender = true
             screen = Screen.SPEC_ID
             refreshKeyboard()
-        }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 34))
+        }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 31))
         if (reportContextActive) {
             categories.addView(actionTile("Закончил", action = {
                 reportContextActive = false
                 specReturnScreen = Screen.KEYBOARD
                 refreshKeyboard()
-            }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 34))
+            }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 31))
         }
         root.addView(categories)
     }
@@ -2029,7 +2029,7 @@ class GKeyboardService : InputMethodService() {
             setPadding(dp(4), 0, dp(4), 0)
         }
         tile.addView(labelText, FrameLayout.LayoutParams(-1, -1))
-        root.addView(tile, LinearLayout.LayoutParams(-1, dp(40)).apply {
+        root.addView(tile, LinearLayout.LayoutParams(-1, dp(36)).apply {
             setMargins(dp(2), dp(2), dp(2), dp(2))
         })
     }
@@ -2231,11 +2231,11 @@ class GKeyboardService : InputMethodService() {
                 row.addView(keyButton(char.toString()) {
                     commitKeyboardText(char.toString())
                     updateT9Suggestions()
-                }, weightedParams(1f, 34))
+                }, weightedParams(1f, 31))
             }
             symbolsColumn.addView(row, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(34)
-            ).apply { bottomMargin = dp(2) })
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(31)
+            ).apply { bottomMargin = dp(1) })
         }
         layout.addView(symbolsColumn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 7f))
 
@@ -2243,16 +2243,16 @@ class GKeyboardService : InputMethodService() {
         listOf("123", "456", "789").forEach { digits ->
             val row = horizontal()
             digits.forEach { digit ->
-                row.addView(numberKey(digit), weightedParams(1f, 34))
+                row.addView(numberKey(digit), weightedParams(1f, 31))
             }
             numbersColumn.addView(row, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(34)
-            ).apply { bottomMargin = dp(2) })
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(31)
+            ).apply { bottomMargin = dp(1) })
         }
         val zeroRow = horizontal()
-        zeroRow.addView(android.view.View(this), weightedParams(1f, 34))
-        zeroRow.addView(numberKey('0'), weightedParams(1f, 34))
-        zeroRow.addView(android.view.View(this), weightedParams(1f, 34))
+        zeroRow.addView(android.view.View(this), weightedParams(1f, 31))
+        zeroRow.addView(numberKey('0'), weightedParams(1f, 31))
+        zeroRow.addView(android.view.View(this), weightedParams(1f, 31))
         numbersColumn.addView(zeroRow)
         layout.addView(numbersColumn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3f))
         root.addView(layout)
@@ -2284,10 +2284,10 @@ class GKeyboardService : InputMethodService() {
                     updateCharacterButtonLabels()
                 }
                 updateT9Suggestions()
-            }.also { button -> characterButtons.add(button to char) }, weightedParams(1f, 32))
+            }.also { button -> characterButtons.add(button to char) }, weightedParams(1f, 30))
         }
         if (includeBackspace) {
-            row.addView(backspaceButton(), weightedParams(1.1f, 32))
+            row.addView(backspaceButton(), weightedParams(1.1f, 30))
         }
         root.addView(row)
     }
