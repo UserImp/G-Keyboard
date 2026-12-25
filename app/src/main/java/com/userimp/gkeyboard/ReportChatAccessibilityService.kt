@@ -162,9 +162,13 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val nick = match.groupValues[2].trim()
             val playerId = match.groupValues[3].trim()
             if (nick.isBlank() || playerId.isBlank()) continue
-            editor.putString("spec_nick_$playerId", nick)
-                .putLong("spec_nick_seen_$playerId", now)
-            changed = true
+            val previousNick = prefs.getString("spec_nick_$playerId", "").orEmpty()
+            val previousSeen = prefs.getLong("spec_nick_seen_$playerId", 0L)
+            if (previousNick != nick || now - previousSeen >= 60_000L) {
+                editor.putString("spec_nick_$playerId", nick)
+                    .putLong("spec_nick_seen_$playerId", now)
+                changed = true
+            }
         }
         if (changed) editor.apply()
     }
@@ -412,7 +416,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
 
         private val CHAT_TIME = Regex("""^\d{1,2}:\d{2}$""")
         private val PLAYER_HEADER = Regex(
-            """^((?:\\d{1,2}:\\d{2})\\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\\[(\\d{1,6})]:(?:\\s.*)?$"""
+            """^((?:\d{1,2}:\d{2})\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:(?:\s.*)?$"""
         )
         private val PLAYER_LINE_START = Regex(
             """^(?:\d{1,2}:\d{2}\s+)?[A-Za-zА-Яа-яЁё0-9_]{2,24}\[\d{1,6}]: """
