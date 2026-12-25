@@ -999,8 +999,8 @@ class GKeyboardService : InputMethodService() {
             gravity = Gravity.CENTER
             typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
             setTextColor(Color.rgb(177, 158, 194))
-            paint.style = android.graphics.Paint.Style.STROKE
-            paint.strokeWidth = dp(0.65f)
+            paint.style = android.graphics.Paint.Style.FILL_AND_STROKE
+            paint.strokeWidth = 0.65f
             setPadding(0, dp(2), 0, dp(1))
         }
         root.addView(brand, LinearLayout.LayoutParams(-1, dp(20)))
