@@ -2057,30 +2057,43 @@ class GKeyboardService : InputMethodService() {
             }
             root.addView(note, LinearLayout.LayoutParams(-1, dp(52)))
         } else {
+            val scroll = android.widget.ScrollView(this).apply {
+                isFillViewport = false
+                clipToPadding = false
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            }
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             templates.forEach { template ->
                 val level = listedCommandLevel(template.command)
                 val restricted = level != null && level > currentAdminLevel()
                 val blocked = level == 0
-                root.addView(actionTile(template.name, azure = true, danger = restricted, muted = blocked, enabled = !blocked) {
-                    val targetId = if (punishmentFromObserverReport) playerId else if (activeSpecId.isNotBlank()) activeSpecId else playerId
-                    val parts = mutableListOf(template.command.trim(), targetId)
-                    if (template.time.isNotBlank()) parts.add(template.time.trim())
-                    if (template.reason.isNotBlank()) parts.add(template.reason.trim())
-                    val command = parts.filter { it.isNotBlank() }.joinToString(" ")
-                    sendCommand(command)
-                    val returnToObserver = punishmentFromObserverReport
-                    // Keep the observer report card after punishment template selection.
-                    punishmentFromObserverReport = false
-                    punishmentReportTime = ""
-                    punishmentReportNick = ""
-                    punishmentReportAuthorId = ""
-                    punishmentReportMessage = ""
-                    if (returnToObserver) {
-                        screen = Screen.TELEPORT
-                        refreshKeyboard()
+                val tile = commandTile(template.name, commandIcon(template.name), template.command,
+                    {
+                        val targetId = if (punishmentFromObserverReport) playerId else if (activeSpecId.isNotBlank()) activeSpecId else playerId
+                        val parts = mutableListOf(template.command.trim(), targetId)
+                        if (template.time.isNotBlank()) parts.add(template.time.trim())
+                        if (template.reason.isNotBlank()) parts.add(template.reason.trim())
+                        sendCommand(parts.filter { it.isNotBlank() }.joinToString(" "))
+                        val returnToObserver = punishmentFromObserverReport
+                        punishmentFromObserverReport = false
+                        punishmentReportTime = ""
+                        punishmentReportNick = ""
+                        punishmentReportAuthorId = ""
+                        punishmentReportMessage = ""
+                        if (returnToObserver) {
+                            screen = Screen.TELEPORT
+                            refreshKeyboard()
+                        }
+                    }).apply {
+                        isEnabled = !blocked
+                        alpha = if (blocked) 0.48f else if (restricted) 0.72f else 1f
                     }
-                }, LinearLayout.LayoutParams(-1, dp(34)).apply { setMargins(dp(2),dp(2),dp(2),dp(2)) })
+                list.addView(tile, LinearLayout.LayoutParams(-1, dp(38)).apply {
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                })
             }
+            scroll.addView(list)
+            root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         addBack(root, Screen.PUNISHMENT_TYPES)
     }
