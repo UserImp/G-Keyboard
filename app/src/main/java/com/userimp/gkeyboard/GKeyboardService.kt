@@ -240,7 +240,11 @@ class GKeyboardService : InputMethodService() {
                 Screen.COMMAND_INPUT -> showCommandInputPanel(root)
                 Screen.SPEC_ADMIN -> showAdmin(root, specReturnScreen)
                 Screen.TELEPORT -> showObserver(root)
-                Screen.SPEC_ID -> showIdPad(root, "Спек · введите ID", if (reportContextActive) Screen.REPORT_SPEC_CHOICES else Screen.KEYBOARD)
+                Screen.SPEC_ID -> showIdPad(
+                    root,
+                    "Спек · введите ID",
+                    if (reportContextActive && (playerId.isNotBlank() || suspectId.isNotBlank())) Screen.REPORT_SPEC_CHOICES else Screen.KEYBOARD
+                )
                 Screen.SPEC_ACTIVE -> showSpecActive(root)
                 Screen.REPORT_ID -> showIdPad(root, "Ответ на репорт", Screen.ADMIN)
                 Screen.REPORT_ACTIONS -> showReportActions(root)
@@ -2035,9 +2039,11 @@ class GKeyboardService : InputMethodService() {
     private fun showReportSpecChoices(root: LinearLayout) {
         addSpecAdminBar(root)
         addHeading(root, "Выберите, за кем следить")
-        addAction(root, "Следить за отправителем · ID $playerId", true) {
-            activateSpec(playerId, true)
-            refreshKeyboard()
+        if (playerId.isNotBlank()) {
+            addAction(root, "Следить за отправителем · ID $playerId", true) {
+                activateSpec(playerId, true)
+                refreshKeyboard()
+            }
         }
         if (suspectId.isNotBlank()) {
             addAction(root, "Следить за подозреваемым · ID $suspectId", true) {
