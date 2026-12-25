@@ -447,8 +447,7 @@ class MainActivity : Activity() {
     }
 
     private fun showT9WordList() {
-        base("Личный словарь")
-        val words = personalT9Words().sorted()
+        base("Личный словарь")        val words = personalT9Words().sorted()
         if (words.isEmpty()) content.addView(TextView(this).apply {
             text = "Словарь пока пуст."; setTextColor(silver); setPadding(8, 14, 8, 14)
         }) else {
@@ -471,14 +470,14 @@ class MainActivity : Activity() {
     private fun showSettingsPage() {
         base("Настройки")
         button("Настройки клавиатуры") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-        button("Навигатор") { showNavigatorSettings() }
-        button("Умное время") { showSmartTimeSettings() }
-        button("Специальные возможности для Наблюдателя") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         button("Выбрать KSG KeyboarD") {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         }
+        button("Специальные возможности для Наблюдателя") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        button("Умное время") { showSmartTimeSettings() }
         button("Администратор") { showAdministratorSettings() }
+        button("Навигатор") { showNavigatorSettings() }
         button("Импорт и экспорт") { showImportExportMenu() }
     }
 
@@ -897,8 +896,7 @@ class MainActivity : Activity() {
                         when (val value = json.get(key)) {
                             is String -> editor.putString(key, value)
                             is Boolean -> editor.putBoolean(key, value)
-                            is Int -> editor.putInt(key, value)
-                            is Long -> editor.putLong(key, value)
+                            is Int -> editor.putInt(key, value)                            is Long -> editor.putLong(key, value)
                             is Double -> editor.putFloat(key, value.toFloat())
                             is JSONArray -> {
                                 val values = mutableSetOf<String>()
