@@ -56,22 +56,39 @@ class ReportChatAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val eventPackage = event.packageName?.toString().orEmpty()
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            if (eventPackage in gamePackages) {
-                startGameSession(eventPackage)
-            } else if (activeGamePackage != null && eventPackage.isNotBlank()) {
-                stopGameSession()
+        if (eventPackage != packageName && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            updateGameForeground(eventPackage)
+        } else if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            val foregroundPackage = rootInActiveWindow?.packageName?.toString().orEmpty()
+            if (foregroundPackage.isNotBlank() && foregroundPackage != packageName) {
+                updateGameForeground(foregroundPackage)
             }
         }
         if (eventPackage == packageName) return
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_SCROLLED,
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> scheduleScan(EVENT_DEBOUNCE_MS)
             else -> Unit
         }
+    }
+
+    private fun updateGameForeground(appPackage: String) {
+        if (appPackage.isBlank() || appPackage == packageName) return
+        if (appPackage in gamePackages) {
+            startGameSession(appPackage)
+            return
+        }
+        if (appPackage == "com.android.systemui" ||
+            appPackage.startsWith("com.android.inputmethod") ||
+            appPackage.startsWith("com.google.android.inputmethod") ||
+            appPackage.startsWith("com.miui.") ||
+            appPackage.startsWith("com.swiftkey")
+        ) return
+        if (activeGamePackage != null) stopGameSession()
     }
 
     private fun resolveGamePackages() {
@@ -401,7 +418,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        stopGameSession()
+        // Interruptions can be temporary (for example, the IME opening).
+        // Keep the foreground session; onDestroy or a real app switch will close it.
     }
 
     override fun onDestroy() {
