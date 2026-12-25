@@ -63,6 +63,7 @@ class GKeyboardService : InputMethodService() {
     private var returnToSpecId = ""
     private var specReturnAvailable = false
     private var lastSpecId = ""
+    private var lastSpecIsSender = true
     private var pendingSpecGotoId = ""
     private var specReturnScreen = Screen.SPEC_ACTIVE
     private var reportContextActive = false
@@ -1716,7 +1717,7 @@ class GKeyboardService : InputMethodService() {
             if (lastSpecId.isNotBlank()) {
                 val returnToSpec = actionTile("Вернуться в спек") {
                     activeSpecId = lastSpecId
-                    activeSpecIsSender = true
+                    activeSpecIsSender = lastSpecIsSender
                     sendCommand("/sp $lastSpecId")
                     screen = Screen.SPEC_ACTIVE
                     refreshKeyboard()
@@ -1868,6 +1869,7 @@ class GKeyboardService : InputMethodService() {
         if (targetId.isBlank()) return
         activeSpecId = targetId
         lastSpecId = targetId
+        lastSpecIsSender = isSender
         activeSpecIsSender = isSender
         sendCommand("/sp $targetId")
         screen = Screen.SPEC_ACTIVE
@@ -2001,10 +2003,7 @@ class GKeyboardService : InputMethodService() {
         addHeading(root, "Ответ отправлен · ID $playerId")
         addAction(root, "Следить за отправителем", true) {
             if (playerId.isNotBlank()) {
-                activeSpecIsSender = true
-                activeSpecId = playerId
-                sendCommand("/sp $playerId")
-                screen = Screen.SPEC_ACTIVE
+                activateSpec(playerId, true)
                 refreshKeyboard()
             } else {
                 showObserverActionPending("Не удалось начать слежение: отсутствует ID отправителя")
