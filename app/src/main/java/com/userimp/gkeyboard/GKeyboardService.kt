@@ -1034,71 +1034,101 @@ class GKeyboardService : InputMethodService() {
         }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(2), 0, dp(2), dp(2))
+            setPadding(dp(1), 0, dp(1), dp(1))
         }
         scroll.addView(panel, ViewGroup.LayoutParams(-1, -2))
         root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+
         val stats = ActivityStats.snapshot(this)
-        val smartEnabled = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("smart_time_enabled", false)
+        val smartEnabled = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+            .getBoolean("smart_time_enabled", false)
         val primaryPlaytime = if (smartEnabled) stats.weekSmartPlayMillis else stats.weekPlayMillis
-        val brand = TextView(this).apply {
-            text = "KSG Keyboard"
-            textSize = 12f
-            gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
-            setTextColor(Color.rgb(177, 158, 194))
-            paint.style = android.graphics.Paint.Style.FILL_AND_STROKE
-            paint.strokeWidth = 0f
-            setPadding(0, dp(2), 0, dp(1))
-        }
-        panel.addView(brand, LinearLayout.LayoutParams(-1, dp(20)))
+
         addHeading(panel, "Актив")
         val summary = horizontal()
-        summary.addView(activityStatCard("Репорты за неделю", stats.weekReports.toString()), weightedParams(1f, 50))
-        summary.addView(activityStatCard(if (smartEnabled) "Время в игре · умное" else "Время в игре", formatDuration(primaryPlaytime)), weightedParams(1f, 50))
+        summary.addView(activityStatCard("Репорты · неделя", stats.weekReports.toString()), weightedParams(1f, 42))
+        summary.addView(activityStatCard(if (smartEnabled) "Игра · учёт" else "Игра · неделя", formatDuration(primaryPlaytime)), weightedParams(1f, 42))
+        summary.addView(activityStatCard("Репорты · всего", stats.totalReports.toString()), weightedParams(1f, 42))
         panel.addView(summary)
-        val smartSummary = horizontal()
-        smartSummary.addView(activityStatCard("Время 08:00–00:00 МСК", formatDuration(stats.weekSmartPlayMillis)), weightedParams(1f, 50))
-        panel.addView(smartSummary)
-        val total = TextView(this).apply {
-            text = "Общее количество репортов: ${stats.totalReports}"
-            textSize = 13f
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            gravity = Gravity.CENTER_VERTICAL
-            setTextColor(Color.rgb(239, 224, 255))
-            setPadding(dp(9), dp(7), dp(9), dp(7))
-            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(34, 24, 48)); setStroke(dp(1), Color.rgb(105, 66, 133)) }
+
+        val smartLine = TextView(this).apply {
+            text = "Игровое время 08:00–00:00 МСК: ${formatDuration(stats.weekSmartPlayMillis)}"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(190, 164, 215))
+            setPadding(0, dp(2), 0, dp(3))
         }
-        panel.addView(total, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(5); bottomMargin = dp(6) })
+        panel.addView(smartLine, LinearLayout.LayoutParams(-1, dp(19)))
+
         val table = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(22, 16, 32)); setStroke(dp(1), Color.rgb(82, 57, 105)) }
-            setPadding(dp(3), dp(3), dp(3), dp(3))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(7).toFloat()
+                setColor(Color.rgb(22, 16, 32))
+                setStroke(dp(1), Color.rgb(82, 57, 105))
+            }
+            setPadding(dp(2), dp(1), dp(2), dp(1))
         }
-        val header = horizontal()
-        listOf("День", "Реп.", if (smartEnabled) "Учёт" else "Всё", "08–00").forEach { label ->
-            header.addView(TextView(this).apply {
-                text = label; textSize = 9f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                gravity = Gravity.CENTER; setTextColor(Color.rgb(210, 173, 246)); setPadding(dp(1), dp(5), dp(1), dp(5))
-            }, LinearLayout.LayoutParams(0, dp(29), if (label == "День") 1.25f else 1f))
-        }
-        table.addView(header)
-        val dayNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-        stats.days.forEachIndexed { index, day ->
+        fun addCellRow(values: List<String>, isHeader: Boolean = false, today: Boolean = false) {
             val row = horizontal()
-            listOf(dayNames[index], day.reports.toString(), formatDuration(if (smartEnabled) day.smartPlayMillis else day.playMillis), formatDuration(day.smartPlayMillis)).forEachIndexed { column, value ->
+            values.forEachIndexed { column, value ->
                 row.addView(TextView(this).apply {
-                    text = value; textSize = if (column == 0) 10f else 9f; gravity = Gravity.CENTER
-                    setTextColor(if (day.isToday) Color.rgb(224, 179, 255) else Color.WHITE)
-                    setPadding(dp(1), dp(5), dp(1), dp(5))
-                    background = android.graphics.drawable.ColorDrawable(if (day.isToday) Color.rgb(65, 35, 91) else Color.TRANSPARENT)
-                }, LinearLayout.LayoutParams(0, dp(29), if (column == 0) 1.25f else 1f))
+                    text = value
+                    textSize = if (isHeader) 8f else 9f
+                    typeface = if (isHeader) android.graphics.Typeface.create("sans-serif-medium", 0) else android.graphics.Typeface.create("sans-serif", 0)
+                    gravity = Gravity.CENTER
+                    setTextColor(when {
+                        isHeader -> Color.rgb(210, 173, 246)
+                        today -> Color.rgb(224, 179, 255)
+                        else -> Color.WHITE
+                    })
+                    setPadding(dp(1), dp(1), dp(1), dp(1))
+                    if (today && !isHeader) background = android.graphics.drawable.ColorDrawable(Color.rgb(65, 35, 91))
+                }, LinearLayout.LayoutParams(0, dp(if (isHeader) 19 else 21), if (column == 0) 1.1f else 1f))
             }
             table.addView(row)
         }
-        panel.addView(table, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3); bottomMargin = dp(6) })
-        addAction(panel, "Очистить неделю") { ActivityStats.clearCurrentWeek(this); refreshKeyboard() }
-        addAction(panel, "⌨ Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
+        addCellRow(listOf("День", "Реп.", if (smartEnabled) "Учёт" else "Всё", "08–00"), true)
+        val dayNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+        stats.days.forEachIndexed { index, day ->
+            addCellRow(listOf(
+                dayNames[index],
+                day.reports.toString(),
+                formatDuration(if (smartEnabled) day.smartPlayMillis else day.playMillis),
+                formatDuration(day.smartPlayMillis)
+            ), today = day.isToday)
+        }
+        panel.addView(table, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(2)
+            bottomMargin = dp(3)
+        })
+
+        val actions = horizontal()
+        fun compactAction(label: String, action: () -> Unit): Button = Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 10f
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(3), 0, dp(3), 0)
+            setTextColor(Color.rgb(224, 205, 244))
+            backgroundTintList = null
+            background = GradientDrawable().apply {
+                cornerRadius = dp(7).toFloat()
+                setColor(Color.rgb(42, 25, 59))
+                setStroke(dp(1), Color.rgb(105, 72, 135))
+            }
+            setOnClickListener { action() }
+        }
+        actions.addView(compactAction("Очистить неделю") {
+            ActivityStats.clearCurrentWeek(this)
+            refreshKeyboard()
+        }, LinearLayout.LayoutParams(0, dp(29), 1f).apply { setMargins(dp(1), 0, dp(2), 0) })
+        actions.addView(compactAction("⌨ Клавиатура") {
+            screen = Screen.KEYBOARD
+            refreshKeyboard()
+        }, LinearLayout.LayoutParams(0, dp(29), 1f).apply { setMargins(dp(2), 0, dp(1), 0) })
+        panel.addView(actions)
     }
 
     private fun activityStatCard(label: String, value: String): View = LinearLayout(this).apply {
