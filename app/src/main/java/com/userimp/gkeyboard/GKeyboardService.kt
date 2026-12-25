@@ -60,6 +60,7 @@ class GKeyboardService : InputMethodService() {
     private var suspectId = ""
     private var activeSpecIsSender = true
     private var activeSpecId = ""
+    private var lastSpecId = ""
     private var specReturnScreen = Screen.SPEC_ACTIVE
     private var reportContextActive = false
     private var reportReturnScreen = Screen.REPORT_ACTIONS
@@ -1802,6 +1803,7 @@ class GKeyboardService : InputMethodService() {
         val observedNick = activeSpecNick()
         val specLabel = if (observedNick.isNotBlank()) "Спек активен · ID $activeSpecId · $observedNick" else "Спек активен · ID $activeSpecId"
         addHeading(root, specLabel)
+
         if (reportContextActive && activeSpecIsSender && suspectId.isNotBlank()) {
             addSpecTargetTile(root, "Следить за нарушителем", suspectId) {
                 activateSpec(suspectId, false)
@@ -1813,21 +1815,109 @@ class GKeyboardService : InputMethodService() {
                 refreshKeyboard()
             }
         }
-        addAction(root, "Наказать игрока") {
-            playerId = activeSpecId
-            punishmentReturnScreen = Screen.SPEC_ACTIVE
-            screen = Screen.PUNISHMENT_TYPES
-            refreshKeyboard()
+
+        val target = activeSpecId
+        fun runForTarget(command: String) {
+            if (target.isNotBlank()) sendCommand("$command $target")
+        }
+        fun inputForTarget(title: String, hint: String = "ID игрока", numeric: Boolean = true, command: String) {
+            beginCommandInput(title, hint, numeric, backScreen = Screen.SPEC_ACTIVE) { value ->
+                sendCommand("$command $value")
+                screen = Screen.SPEC_ACTIVE
+                refreshKeyboard()
+            }
+        }
+        fun tile(label: String, action: () -> Unit) = label to action
+
+        // The compact action grid is shared by manual and report-based spec entry.
+        addActionGrid(root, listOf(
+            tile("Наказать игрока") {
+                playerId = target
+                punishmentReturnScreen = Screen.SPEC_ACTIVE
+                screen = Screen.PUNISHMENT_TYPES
+                refreshKeyboard()
+            },
+            tile("К игроку") {
+                if (target.isNotBlank()) {
+                    lastSpecId = target
+                    sendCommand("/spoff")
+                    activeSpecId = ""
+                    sendCommand("/goto $lastSpecId")
+                    screen = Screen.SPEC_ACTIVE
+                    refreshKeyboard()
+                }
+            },
+            tile("Вернуться в спек") {
+                if (lastSpecId.isNotBlank()) sendCommand("/ps $lastSpecId")
+                else showObserverActionPending("Сначала используйте «К игроку»")
+            },
+            tile("Починить ТС") { runForTarget("/fixcar") },
+            tile("Перевернуть ТС") { runForTarget("/flip") },
+            tile("Подкинуть") { runForTarget("/slap") },
+            tile("Лицензии") { runForTarget("/alic") },
+            tile("Статистика") { runForTarget("/stats") },
+            tile("Активные наказания") { runForTarget("/getinfo") },
+            tile("Оружие игрока") { runForTarget("/weap") },
+            tile("Заморозить / разморозить") { runForTarget("/freeze") },
+            tile("Игрока к себе") { runForTarget("/gethere") },
+            tile("Отобрать оружие") { runForTarget("/rgun") },
+            tile("Снять наручники") { runForTarget("/uncuff") },
+            tile("Снять мешок") { runForTarget("/untie") },
+            tile("Нужна помощь") {
+                beginCommandInput("Нужна помощь", "ID игрока", true, backScreen = Screen.SPEC_ACTIVE) { id ->
+                    showSpecHelpChoices(id)
+                }
+            },
+            tile("Поднять игрока") { runForTarget("/heal") },
+            tile("Машину к себе") {
+                beginTwoCommandInputs("Машину к себе", "ID игрока", "Автомобиль", firstNumeric = true,
+                    backScreen = Screen.SPEC_ACTIVE,
+                    validate = { id, vehicle -> when {
+                        id.toIntOrNull() == null -> "Введите корректный ID игрока"
+                        vehicle.isBlank() -> "Укажите автомобиль"
+                        else -> null
+                    } }) { id, vehicle -> sendCommand("/getcar $id $vehicle"); screen = Screen.SPEC_ACTIVE; refreshKeyboard() }
+            },
+            tile("Заправить") {
+                beginTwoCommandInputs("Заправить ТС", "ID транспорта", "Бензин (0–150)",
+                    firstNumeric = true, secondNumeric = true, backScreen = Screen.SPEC_ACTIVE,
+                    validate = { id, fuel -> when {
+                        id.toIntOrNull() == null -> "Введите корректный ID транспорта"
+                        fuel.toIntOrNull() !in 0..150 -> "Количество бензина: от 0 до 150"
+                        else -> null
+                    } }) { id, fuel -> sendCommand("/setfuel $id $fuel"); screen = Screen.SPEC_ACTIVE; refreshKeyboard() }
+            }
+        ), columns = 3)
+
+        addAction(root, "Телепорт на координаты") {
+            showObserverActionPending("Телепорт по координатам пока не подключён к карте")
         }
         addAction(root, "Выйти из спека", true) {
+            if (target.isNotBlank()) lastSpecId = target
             sendCommand("/spoff")
             activeSpecId = ""
-            // Return to the normal keyboard; the report bar remains available while reportContextActive.
             screen = Screen.KEYBOARD
             refreshKeyboard()
         }
+    }
 
-
+    private fun showSpecHelpChoices(id: String) {
+        val choices = listOf(
+            "Вода" to "Игроку с ID: $id нужна помощь! Находится в воде.",
+            "Игрок и машина в воде" to "Игроку с ID: $id нужна помощь! Он и ТС находятся в воде.",
+            "Не вижу ТС" to (if (getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getString("admin_gender", "М") == "Ж")
+                "Игроку с ID: $id нужна помощь! Не смогла найти его ТС."
+                else "Игроку с ID: $id нужна помощь! Не смог найти его ТС."),
+            "Пропустить" to "Игроку с ID: $id нужна помощь! Давайте же поможем!"
+        )
+        val root = keyboardRoot ?: return
+        root.removeAllViews()
+        root.setPadding(dp(5), dp(5), dp(5), dp(5))
+        addHeading(root, "Выберите ситуацию")
+        choices.forEach { (label, message) ->
+            addAction(root, label) { sendCommand("/a $message"); screen = Screen.SPEC_ACTIVE; refreshKeyboard() }
+        }
+        addBack(root, Screen.SPEC_ACTIVE)
     }
 
     private fun showReportExtra(root: LinearLayout) {
