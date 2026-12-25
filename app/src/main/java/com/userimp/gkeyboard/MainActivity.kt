@@ -381,7 +381,7 @@ class MainActivity : Activity() {
     }
 
     private fun isValidT9Entry(value: String): Boolean =
-        value.length <= 64 && Regex("""[\\p{L}]+(?:[- ][\\p{L}]+)*""").matches(value)
+        value.length <= 64 && Regex("""[\p{L}]+(?:[- ][\p{L}]+)*""").matches(value)
 
     private fun personalT9Words(): MutableSet<String> =
         getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
