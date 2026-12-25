@@ -96,6 +96,10 @@ class GKeyboardService : InputMethodService() {
     private val observerPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "captured_player_lines") {
             observerHandler.post { updateObserverButtonCount() }
+        } else if (activeSpecId.isNotBlank() &&
+            (key == "spec_nick_$activeSpecId" || key == "spec_nick_seen_$activeSpecId")
+        ) {
+            observerHandler.post { if (screen == Screen.SPEC_ACTIVE) refreshKeyboard() }
         }
     }
     private val observerHandler = Handler(Looper.getMainLooper())
@@ -1778,9 +1782,19 @@ class GKeyboardService : InputMethodService() {
         root.addView(categories)
     }
 
+    private fun activeSpecNick(): String {
+        if (activeSpecId.isBlank()) return ""
+        val nick = observerPrefs.getString("spec_nick_$activeSpecId", "").orEmpty().trim()
+        val seenAt = observerPrefs.getLong("spec_nick_seen_$activeSpecId", 0L)
+        if (nick.isBlank() || seenAt <= 0L || System.currentTimeMillis() - seenAt > 10 * 60 * 1000L) return ""
+        return nick
+    }
+
     private fun showSpecActive(root: LinearLayout) {
         addSpecAdminBar(root)
-        addHeading(root, "Спек активен · ID $activeSpecId")
+        val observedNick = activeSpecNick()
+        val specLabel = if (observedNick.isNotBlank()) "Спек активен · ID $activeSpecId · $observedNick" else "Спек активен · ID $activeSpecId"
+        addHeading(root, specLabel)
         if (reportContextActive && activeSpecIsSender && suspectId.isNotBlank()) {
             addSpecTargetTile(root, "Следить за нарушителем", suspectId) {
                 activeSpecIsSender = false
