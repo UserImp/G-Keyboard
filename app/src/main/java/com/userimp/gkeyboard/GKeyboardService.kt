@@ -183,7 +183,7 @@ class GKeyboardService : InputMethodService() {
                 // extra room above the on-screen text keyboard.
                 val targetHeight = when (screen) {
                     Screen.KEYBOARD -> (if (keyboardBaseHeightPx > 0) keyboardBaseHeightPx else lastKeyboardHeightPx) +
-                        if (suggestionsRow?.visibility == View.VISIBLE) dp(28) else 0
+                        if (!symbols && suggestionsRow?.visibility == View.VISIBLE) dp(28) else 0
                     Screen.ADMIN_COMMANDS -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
