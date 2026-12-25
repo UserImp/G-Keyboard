@@ -2181,7 +2181,7 @@ class GKeyboardService : InputMethodService() {
         val row = horizontal()
         // Reserve the suggestion strip's height from the first layout pass.
         // Showing predictions must not push the letter rows downward.
-        row.visibility = View.INVISIBLE
+        row.visibility = View.GONE
         suggestionsRow = row
         root.addView(row, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(28)
@@ -2193,13 +2193,13 @@ class GKeyboardService : InputMethodService() {
         val row = suggestionsRow ?: return
         row.removeAllViews()
         if (!t9Enabled() || !t9PredictionsEnabled() || symbols) {
-            row.visibility = View.INVISIBLE
+            row.visibility = View.GONE
             return
         }
         val word = currentWord()
         val suggestions = suggestionsFor(word)
         if (suggestions.isEmpty()) {
-            row.visibility = View.INVISIBLE
+            row.visibility = View.GONE
             return
         }
         row.visibility = View.VISIBLE
