@@ -508,11 +508,11 @@ class MainActivity : Activity() {
             text = "Если включишь «Умное время», основное игровое время будет считаться только с 08:00 до 00:00 по МСК. Если выключишь — время будет считаться как обычно, без ограничений.\n\nТы в любом случае сможешь посмотреть отдельный показатель за период с 08:00 до 00:00 МСК — даже если играл ночью или после полуночи."
             textSize = 14f
             setTextColor(Color.rgb(220, 210, 235))
-            setPadding(dp(10), dp(10), dp(10), dp(12))
+            setPadding(10, 10, 10, 12)
             background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
+                cornerRadius = 10f
                 setColor(Color.rgb(24, 17, 34))
-                setStroke(dp(1), Color.rgb(93, 68, 117))
+                setStroke(1, Color.rgb(93, 68, 117))
             }
         })
         content.addView(TextView(this).apply {
@@ -520,7 +520,7 @@ class MainActivity : Activity() {
             textSize = 14f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.rgb(205, 185, 225))
-            setPadding(dp(4), dp(8), dp(4), dp(8))
+            setPadding(4, 8, 4, 8)
         })
         button("← Назад") { showSettingsPage() }
     }
