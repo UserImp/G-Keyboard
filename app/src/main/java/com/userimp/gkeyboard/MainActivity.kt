@@ -997,7 +997,22 @@ class MainActivity : Activity() {
     private fun showQuickResponseList() {
         base("Список ответов")
         val items = QuickResponseStorage.load(this)
-        if (items.isEmpty()) content.addView(TextView(this).apply { text = "Список пока пуст."; setTextColor(silver) })
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, 8)
+        }
+        if (items.isEmpty()) {
+            list.addView(TextView(this).apply {
+                text = "Список пока пуст."
+                setTextColor(silver)
+                setPadding(8, 12, 8, 12)
+            })
+        }
         items.forEachIndexed { index, item ->
             val card = templateCard()
             card.addView(TextView(this).apply {
@@ -1018,8 +1033,10 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, -2, 1f))
             card.addView(row)
             val params = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 12) }
-            content.addView(card, params)
+            list.addView(card, params)
         }
+        scroll.addView(list)
+        content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         button("← Назад") { showQuickResponseMenu() }
     }
     private fun showCategoryActions() {
