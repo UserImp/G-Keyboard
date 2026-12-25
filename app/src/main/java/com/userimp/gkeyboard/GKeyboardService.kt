@@ -1003,7 +1003,7 @@ class GKeyboardService : InputMethodService() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(2), 0, dp(2), dp(2))
         }
-        scroll.addView(panel, android.widget.ScrollView.LayoutParams(-1, -2))
+        scroll.addView(panel, ViewGroup.LayoutParams(-1, -2))
         root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         val stats = ActivityStats.snapshot(this)
         val smartEnabled = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("smart_time_enabled", false)
