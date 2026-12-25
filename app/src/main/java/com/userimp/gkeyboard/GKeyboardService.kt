@@ -191,7 +191,7 @@ class GKeyboardService : InputMethodService() {
                 val targetHeight = when (screen) {
                     Screen.KEYBOARD -> (if (keyboardBaseHeightPx > 0) keyboardBaseHeightPx else lastKeyboardHeightPx) +
                         if (!symbols && suggestionsRow?.visibility == View.VISIBLE) dp(28) else 0
-                    Screen.ADMIN_COMMANDS, Screen.SPEC_ACTIVE -> minOf(
+                    Screen.ADMIN_COMMANDS, Screen.SPEC_ACTIVE, Screen.QUICK_RESPONSE_TEMPLATES -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
@@ -318,15 +318,7 @@ class GKeyboardService : InputMethodService() {
                 screen = Screen.SPEC_ACTIVE
                 refreshKeyboard()
             }, weightedParams(2f, 34))
-            specBar.addView(actionTile("Закончил") {
-                sendCommand("/spoff")
-                activeSpecId = ""
-                returnToSpecId = ""
-                specReturnAvailable = false
-                reportContextActive = false
-                specReturnScreen = Screen.KEYBOARD
-                refreshKeyboard()
-            }, weightedParams(1f, 31))
+            // While returning from an active spec, keep only the return-to-spec action.
             root.addView(specBar)
         }
         if (reportContextActive && !specReturnAvailable) {
@@ -1801,13 +1793,6 @@ class GKeyboardService : InputMethodService() {
             screen = Screen.SPEC_ID
             refreshKeyboard()
         }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 31))
-        if (reportContextActive) {
-            categories.addView(actionTile("Закончил", action = {
-                reportContextActive = false
-                specReturnScreen = Screen.KEYBOARD
-                refreshKeyboard()
-            }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 31))
-        }
         root.addView(categories)
     }
 
@@ -1834,18 +1819,6 @@ class GKeyboardService : InputMethodService() {
         val specLabel = if (observedNick.isNotBlank()) "Спек активен · ID $activeSpecId · $observedNick" else "Спек активен · ID $activeSpecId"
         addHeading(root, specLabel)
 
-        if (reportContextActive && activeSpecIsSender && suspectId.isNotBlank()) {
-            addSpecTargetTile(root, "Следить за нарушителем", suspectId) {
-                activateSpec(suspectId, false)
-                refreshKeyboard()
-            }
-        } else if (reportContextActive && !activeSpecIsSender && playerId.isNotBlank()) {
-            addSpecTargetTile(root, "Следить за отправителем", playerId) {
-                activateSpec(playerId, true)
-                refreshKeyboard()
-            }
-        }
-
         val target = activeSpecId
         fun runForTarget(command: String) {
             if (target.isNotBlank()) sendCommand("$command $target")
@@ -1855,6 +1828,24 @@ class GKeyboardService : InputMethodService() {
             commandItems += Triple(label, command, action)
         }
 
+        if (reportContextActive && activeSpecIsSender && suspectId.isNotBlank()) {
+            tile("Следить за нарушителем") {
+                activateSpec(suspectId, false)
+                refreshKeyboard()
+            }
+        } else if (reportContextActive && !activeSpecIsSender && playerId.isNotBlank()) {
+            tile("Следить за отправителем") {
+                activateSpec(playerId, true)
+                refreshKeyboard()
+            }
+        }
+        tile("Выйти из спека", "/spoff") {
+            if (target.isNotBlank()) lastSpecId = target
+            sendCommand("/spoff")
+            activeSpecId = ""
+            screen = Screen.KEYBOARD
+            refreshKeyboard()
+        }
         tile("Наказать игрока") {
             playerId = target
             punishmentReturnScreen = Screen.SPEC_ACTIVE
@@ -1937,13 +1928,6 @@ class GKeyboardService : InputMethodService() {
         }
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        addAction(root, "Выйти из спека", true) {
-            if (target.isNotBlank()) lastSpecId = target
-            sendCommand("/spoff")
-            activeSpecId = ""
-            screen = Screen.KEYBOARD
-            refreshKeyboard()
-        }
     }
 
     private fun showSpecHelpChoices(id: String) {
@@ -2117,8 +2101,14 @@ class GKeyboardService : InputMethodService() {
                 overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             }
             val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            items.forEach { item ->
-                val tile = commandTile(item.name, commandIcon(item.name), "/ans", {
+            val availableWidthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+            val columns = when {
+                availableWidthDp >= 520f -> 6
+                availableWidthDp >= 410f -> 5
+                else -> 4
+            }
+            val tiles = items.map { item ->
+                commandTile(item.name, commandIcon(item.name), "/ans") {
                     if (playerId.isBlank()) {
                         showObserverActionPending("Не удалось отправить ответ: отсутствует ID отправителя")
                         return@commandTile
@@ -2138,10 +2128,19 @@ class GKeyboardService : InputMethodService() {
                     quickResponseReportMessage = ""
                     screen = if (returnToObserver) Screen.TELEPORT else Screen.KEYBOARD
                     refreshKeyboard()
-                })
-                list.addView(tile, LinearLayout.LayoutParams(-1, dp(38)).apply {
-                    setMargins(dp(2), dp(3), dp(2), dp(3))
-                })
+                }
+            }
+            tiles.chunked(columns).forEach { group ->
+                val row = horizontal().apply { weightSum = columns.toFloat() }
+                group.forEach { tile ->
+                    row.addView(tile, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                        setMargins(dp(2), dp(3), dp(2), dp(3))
+                    })
+                }
+                repeat(columns - group.size) {
+                    row.addView(View(this), LinearLayout.LayoutParams(0, dp(44), 1f))
+                }
+                list.addView(row)
             }
             scroll.addView(list)
             root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
