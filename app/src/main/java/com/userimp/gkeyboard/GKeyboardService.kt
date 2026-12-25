@@ -2230,7 +2230,6 @@ class GKeyboardService : InputMethodService() {
             chars.filterNot { it.isWhitespace() }.forEach { char ->
                 row.addView(keyButton(char.toString()) {
                     commitKeyboardText(char.toString())
-                    updateT9Suggestions()
                 }, weightedParams(1f, 31))
             }
             symbolsColumn.addView(row, LinearLayout.LayoutParams(
@@ -2261,7 +2260,6 @@ class GKeyboardService : InputMethodService() {
     private fun numberKey(digit: Char): Button =
         keyButton(digit.toString()) {
             commitKeyboardText(digit.toString())
-            updateT9Suggestions()
         }.apply {
             setTextColor(Color.rgb(255, 210, 145))
             background = GradientDrawable().apply {
@@ -2283,7 +2281,6 @@ class GKeyboardService : InputMethodService() {
                     shiftOnce = false
                     updateCharacterButtonLabels()
                 }
-                updateT9Suggestions()
             }.also { button -> characterButtons.add(button to char) }, weightedParams(1f, 30))
         }
         if (includeBackspace) {
