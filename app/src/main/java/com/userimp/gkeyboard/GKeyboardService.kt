@@ -2345,8 +2345,8 @@ class GKeyboardService : InputMethodService() {
         val after = connection?.getTextAfterCursor(4096, 0)?.toString().orEmpty()
         val enteredText = (before + after).trimStart()
         val isCommand = enteredText.startsWith("/")
-        val isAnsweredReport = enteredText.equals("/ans", ignoreCase = true) ||
-            enteredText.startsWith("/ans ", ignoreCase = true)
+        val isAnsweredReport = Regex("^(?:/a\\s+)?/ans(?:\\s|$)", RegexOption.IGNORE_CASE)
+            .containsMatchIn(enteredText)
         if (!isCommand) applyChatModePrefix()
         connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
         connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
