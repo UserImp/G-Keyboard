@@ -15,10 +15,11 @@ object ActivityStats {
     private const val TOTAL_REPORTS = "total_reports"
     private val zone: TimeZone get() = TimeZone.getTimeZone("Europe/Moscow")
 
-    data class Day(val reports: Int, val playMillis: Long, val isToday: Boolean)
+    data class Day(val reports: Int, val playMillis: Long, val smartPlayMillis: Long, val isToday: Boolean)
     data class Snapshot(
         val weekReports: Int,
         val weekPlayMillis: Long,
+        val weekSmartPlayMillis: Long,
         val totalReports: Int,
         val days: List<Day>
     )
@@ -31,6 +32,7 @@ object ActivityStats {
         val day = data.optJSONObject(key) ?: JSONObject()
         day.put("reports", day.optInt("reports", 0) + 1)
         day.put("play_ms", day.optLong("play_ms", 0L))
+        day.put("smart_play_ms", day.optLong("smart_play_ms", 0L))
         data.put(key, day)
         prefs.edit()
             .putString(DAYS, data.toString())
@@ -58,6 +60,13 @@ object ActivityStats {
             val day = data.optJSONObject(key) ?: JSONObject()
             day.put("reports", day.optInt("reports", 0))
             day.put("play_ms", day.optLong("play_ms", 0L) + (segmentEnd - cursor))
+            val smartStart = (calendar.clone() as Calendar).apply {
+                timeInMillis = cursor
+                set(Calendar.HOUR_OF_DAY, 8); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val smartSegmentStart = maxOf(cursor, smartStart)
+            val smartDuration = (segmentEnd - smartSegmentStart).coerceAtLeast(0L)
+            day.put("smart_play_ms", day.optLong("smart_play_ms", 0L) + smartDuration)
             data.put(key, day)
             cursor = segmentEnd
         }
@@ -78,11 +87,12 @@ object ActivityStats {
             val dayCalendar = (monday.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, index) }
             val key = dayKey(dayCalendar.timeInMillis)
             val value = data.optJSONObject(key) ?: JSONObject()
-            Day(value.optInt("reports", 0), value.optLong("play_ms", 0L), key == dayKey(System.currentTimeMillis()))
+            Day(value.optInt("reports", 0), value.optLong("play_ms", 0L), value.optLong("smart_play_ms", 0L), key == dayKey(System.currentTimeMillis()))
         }
         return Snapshot(
             weekReports = days.sumOf { it.reports },
             weekPlayMillis = days.sumOf { it.playMillis },
+            weekSmartPlayMillis = days.sumOf { it.smartPlayMillis },
             totalReports = prefs.getInt(TOTAL_REPORTS, 0),
             days = days
         )
