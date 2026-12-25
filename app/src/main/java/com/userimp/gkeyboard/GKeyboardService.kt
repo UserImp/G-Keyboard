@@ -2112,8 +2112,10 @@ class GKeyboardService : InputMethodService() {
                     }
                 }.apply {
                     // Punishment templates are text-only; keep the shared tile style.
-                    removeViewAt(0)
-                    (getChildAt(0) as? TextView)?.gravity = Gravity.CENTER
+                    (this as? LinearLayout)?.let { tileLayout ->
+                        if (tileLayout.childCount > 1) tileLayout.removeViewAt(0)
+                        (tileLayout.getChildAt(0) as? TextView)?.gravity = Gravity.CENTER
+                    }
                     isEnabled = !blocked
                     alpha = if (blocked) 0.48f else if (restricted) 0.72f else 1f
                 }
