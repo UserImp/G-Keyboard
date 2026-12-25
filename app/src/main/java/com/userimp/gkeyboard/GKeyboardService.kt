@@ -1732,9 +1732,7 @@ class GKeyboardService : InputMethodService() {
                     }
                     heading.startsWith("Быстрый ответ") -> Screen.QUICK_RESPONSE_TEMPLATES
                     heading.startsWith("Спек") -> {
-                        activeSpecId = playerId
-                        activeSpecIsSender = true
-                        sendCommand("/sp $playerId")
+                        activateSpec(playerId, true)
                         Screen.SPEC_ACTIVE
                     }
                     else -> Screen.PUNISHMENT_TYPES
@@ -1790,6 +1788,15 @@ class GKeyboardService : InputMethodService() {
         return nick
     }
 
+    // Every entry point (manual ID or a report target) opens the same SPEC_ACTIVE panel.
+    private fun activateSpec(targetId: String, isSender: Boolean = true) {
+        if (targetId.isBlank()) return
+        activeSpecId = targetId
+        activeSpecIsSender = isSender
+        sendCommand("/sp $targetId")
+        screen = Screen.SPEC_ACTIVE
+    }
+
     private fun showSpecActive(root: LinearLayout) {
         addSpecAdminBar(root)
         val observedNick = activeSpecNick()
@@ -1797,16 +1804,12 @@ class GKeyboardService : InputMethodService() {
         addHeading(root, specLabel)
         if (reportContextActive && activeSpecIsSender && suspectId.isNotBlank()) {
             addSpecTargetTile(root, "Следить за нарушителем", suspectId) {
-                activeSpecIsSender = false
-                activeSpecId = suspectId
-                sendCommand("/sp $suspectId")
+                activateSpec(suspectId, false)
                 refreshKeyboard()
             }
         } else if (reportContextActive && !activeSpecIsSender && playerId.isNotBlank()) {
             addSpecTargetTile(root, "Следить за отправителем", playerId) {
-                activeSpecIsSender = true
-                activeSpecId = playerId
-                sendCommand("/sp $playerId")
+                activateSpec(playerId, true)
                 refreshKeyboard()
             }
         }
@@ -1867,18 +1870,12 @@ class GKeyboardService : InputMethodService() {
         addSpecAdminBar(root)
         addHeading(root, "Выберите, за кем следить")
         addAction(root, "Следить за отправителем · ID $playerId", true) {
-            activeSpecIsSender = true
-            activeSpecId = playerId
-            sendCommand("/sp $playerId")
-            screen = Screen.SPEC_ACTIVE
+            activateSpec(playerId, true)
             refreshKeyboard()
         }
         if (suspectId.isNotBlank()) {
             addAction(root, "Следить за подозреваемым · ID $suspectId", true) {
-                activeSpecIsSender = false
-                activeSpecId = suspectId
-                sendCommand("/sp $suspectId")
-                screen = Screen.SPEC_ACTIVE
+                activateSpec(suspectId, false)
                 refreshKeyboard()
             }
         }
