@@ -22,6 +22,18 @@ class ReportChatAccessibilityService : AccessibilityService() {
     private var scanQueued = false
     private var lastScanAt = 0L
     private var lastSnapshot = ""
+    private val gamePackages = mutableSetOf<String>()
+    private var activeGamePackage: String? = null
+    private var playSessionStartedAt = 0L
+    private val playtimeTick = object : Runnable {
+        override fun run() {
+            if (activeGamePackage == null || playSessionStartedAt <= 0L) return
+            val now = System.currentTimeMillis()
+            ActivityStats.addPlaytime(this@ReportChatAccessibilityService, playSessionStartedAt, now)
+            playSessionStartedAt = now
+            mainHandler.postDelayed(this, PLAYTIME_FLUSH_MS)
+        }
+    }
 
     private val scanRunnable = Runnable {
         scanQueued = false
@@ -34,8 +46,24 @@ class ReportChatAccessibilityService : AccessibilityService() {
         scanActiveWindow()
     }
 
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        resolveGamePackages()
+        val current = rootInActiveWindow?.packageName?.toString()
+        if (current != null && current in gamePackages) startGameSession(current)
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.packageName?.toString() == packageName) return
+        if (event == null) return
+        val eventPackage = event.packageName?.toString().orEmpty()
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (eventPackage in gamePackages) {
+                startGameSession(eventPackage)
+            } else if (activeGamePackage != null && eventPackage.isNotBlank()) {
+                stopGameSession()
+            }
+        }
+        if (eventPackage == packageName) return
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
@@ -44,6 +72,40 @@ class ReportChatAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> scheduleScan(EVENT_DEBOUNCE_MS)
             else -> Unit
         }
+    }
+
+    private fun resolveGamePackages() {
+        try {
+            @Suppress("DEPRECATION")
+            val apps = packageManager.getInstalledApplications(0)
+            apps.forEach { app ->
+                val label = packageManager.getApplicationLabel(app).toString().lowercase(java.util.Locale.ROOT)
+                val pkg = app.packageName.lowercase(java.util.Locale.ROOT)
+                if (label.contains("grand mobile") || label.contains("гранд мобайл") ||
+                    pkg.contains("grandmobile") || pkg.contains("grand_mobile")
+                ) gamePackages.add(app.packageName)
+            }
+        } catch (_: Exception) {
+            // Do not count unrelated applications if package visibility is restricted.
+        }
+    }
+
+    private fun startGameSession(appPackage: String) {
+        if (activeGamePackage == appPackage) return
+        stopGameSession()
+        activeGamePackage = appPackage
+        playSessionStartedAt = System.currentTimeMillis()
+        mainHandler.removeCallbacks(playtimeTick)
+        mainHandler.postDelayed(playtimeTick, PLAYTIME_FLUSH_MS)
+    }
+
+    private fun stopGameSession() {
+        mainHandler.removeCallbacks(playtimeTick)
+        if (activeGamePackage != null && playSessionStartedAt > 0L) {
+            ActivityStats.addPlaytime(this, playSessionStartedAt, System.currentTimeMillis())
+        }
+        activeGamePackage = null
+        playSessionStartedAt = 0L
     }
 
     private fun scheduleScan(delay: Long) {
@@ -299,10 +361,14 @@ class ReportChatAccessibilityService : AccessibilityService() {
         )
     }
 
-    override fun onInterrupt() = Unit
+    override fun onInterrupt() {
+        stopGameSession()
+    }
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(scanRunnable)
+        stopGameSession()
+        mainHandler.removeCallbacks(playtimeTick)
         super.onDestroy()
     }
 
@@ -312,6 +378,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         private const val KEY_KNOWN = "known_report_fingerprints"
 
         private const val EVENT_DEBOUNCE_MS = 90L
+        private const val PLAYTIME_FLUSH_MS = 30_000L
         private const val MIN_SCAN_GAP_MS = 180L
         private const val MAX_NODES = 650
         private const val MAX_DEPTH = 22
