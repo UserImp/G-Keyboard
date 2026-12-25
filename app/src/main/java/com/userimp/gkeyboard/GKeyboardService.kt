@@ -2311,7 +2311,7 @@ class GKeyboardService : InputMethodService() {
     private fun reloadT9Cache() {
         personalWordsCache = t9Prefs.getStringSet("t9_personal_words", emptySet()).orEmpty()
             .map { it.trim().lowercase() }
-            .filter { it.length <= 64 && Regex("""[\\p{L}]+(?:[- ][\\p{L}]+)*""").matches(it) }.toSet()
+            .filter { it.length <= 64 && Regex("""[\p{L}]+(?:[- ][\p{L}]+)*""").matches(it) }.toSet()
         russianIndex = (russianWords + personalWordsCache.filter { it.any { ch -> ch in 'а'..'я' || ch == 'ё' } }).distinct()
         englishIndex = (englishWords + personalWordsCache.filter { it.any { ch -> ch in 'a'..'z' } }).distinct()
     }
