@@ -615,7 +615,7 @@ class GKeyboardService : InputMethodService() {
                             activeSpecIsSender = true
                             reportContextActive = true
                             reportReturnScreen = Screen.TELEPORT
-                            sendCommand("/ans $authorId Доброго времени суток. По Вашему репорту, игрок с ID: $suspectId нарушает правила игры. Наблюдаю за ним.")
+                            sendCommand("/ans $authorId Доброго времени суток. Вы указали игрока с ID: $suspectId. Наблюдаю за ним.")
                             removeObserverEntry(time, nick, authorId, message)
                             screen = Screen.REPORT_SPEC_CHOICES
                             refreshKeyboard()
