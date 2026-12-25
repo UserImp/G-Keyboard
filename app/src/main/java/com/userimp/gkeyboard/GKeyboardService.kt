@@ -323,11 +323,13 @@ class GKeyboardService : InputMethodService() {
                 activeSpecId = ""
                 returnToSpecId = ""
                 specReturnAvailable = false
+                reportContextActive = false
+                specReturnScreen = Screen.KEYBOARD
                 refreshKeyboard()
             }, weightedParams(1f, 31))
             root.addView(specBar)
         }
-        if (reportContextActive) {
+        if (reportContextActive && !specReturnAvailable) {
             val reportBar = horizontal()
             reportBar.addView(actionTile("Вернуться к репорту", true) {
                 screen = reportReturnScreen
@@ -351,7 +353,13 @@ class GKeyboardService : InputMethodService() {
         }
         observerButton = observerTile
         categories.addView(observerTile, weightedParams(1f, 31))
-        categories.addView(iconActionTile("Спек", R.drawable.ic_spec, true) { playerId = ""; screen = Screen.SPEC_ID; refreshKeyboard() }, weightedParams(1f, 31))
+        categories.addView(iconActionTile("Спек", R.drawable.ic_spec, true) {
+            specReturnAvailable = false
+            returnToSpecId = ""
+            playerId = ""
+            screen = Screen.SPEC_ID
+            refreshKeyboard()
+        }, weightedParams(1f, 31))
         lateinit var chatModeButton: Button
         chatModeButton = keyButton("◈") { showChatModeMenu(chatModeButton) }.apply {
             text = if (idModeIndicator) "ID" else chatMode.name
