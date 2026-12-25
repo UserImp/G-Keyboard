@@ -792,14 +792,14 @@ class MainActivity : Activity() {
 
     private fun showImportExportMenu() {
         base("Импорт и экспорт")
-        settingsTile("Импорт", "Загрузить настройки из файла") {
+        settingsTile("Импорт", "Загрузить настройки из файла", centerText = true) {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "application/json"
             }
             startActivityForResult(intent, REQUEST_IMPORT_SETTINGS)
         }
-        settingsTile("Экспорт", "Сохранить настройки в файл") {
+        settingsTile("Экспорт", "Сохранить настройки в файл", centerText = true) {
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "application/json"
