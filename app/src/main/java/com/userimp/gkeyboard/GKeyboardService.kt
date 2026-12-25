@@ -2239,7 +2239,7 @@ class GKeyboardService : InputMethodService() {
         layout.addView(symbolsColumn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 7f))
 
         val numbersColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        listOf("123", "456", "789").forEach { digits ->
+        listOf("123", "456", "7890").forEach { digits ->
             val row = horizontal()
             digits.forEach { digit ->
                 row.addView(numberKey(digit), weightedParams(1f, 31))
@@ -2248,11 +2248,6 @@ class GKeyboardService : InputMethodService() {
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(31)
             ).apply { bottomMargin = dp(1) })
         }
-        val zeroRow = horizontal()
-        zeroRow.addView(android.view.View(this), weightedParams(1f, 31))
-        zeroRow.addView(numberKey('0'), weightedParams(1f, 31))
-        zeroRow.addView(android.view.View(this), weightedParams(1f, 31))
-        numbersColumn.addView(zeroRow)
         layout.addView(numbersColumn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3f))
         root.addView(layout)
     }
