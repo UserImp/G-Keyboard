@@ -1713,6 +1713,27 @@ class GKeyboardService : InputMethodService() {
         }
         header.addView(title, LinearLayout.LayoutParams(0, dp(28), 1f))
         if (heading.startsWith("Спек")) {
+            if (lastSpecId.isNotBlank()) {
+                val returnToSpec = actionTile("Вернуться в спек") {
+                    activeSpecId = lastSpecId
+                    activeSpecIsSender = true
+                    sendCommand("/sp $lastSpecId")
+                    screen = Screen.SPEC_ACTIVE
+                    refreshKeyboard()
+                }.apply {
+                    textSize = 10f
+                    setTextColor(Color.rgb(239, 226, 198))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(8).toFloat()
+                        setColor(Color.rgb(67, 49, 31))
+                        setStroke(dp(1), Color.rgb(171, 128, 67))
+                    }
+                }
+                header.addView(returnToSpec, LinearLayout.LayoutParams(dp(88), dp(28)).apply {
+                    setMargins(dp(2), dp(1), dp(2), dp(1))
+                })
+            }
             val quickExit = actionTile("Выйти из спека") {
                 sendCommand("/spoff")
                 activeSpecId = ""
@@ -1846,6 +1867,7 @@ class GKeyboardService : InputMethodService() {
     private fun activateSpec(targetId: String, isSender: Boolean = true) {
         if (targetId.isBlank()) return
         activeSpecId = targetId
+        lastSpecId = targetId
         activeSpecIsSender = isSender
         sendCommand("/sp $targetId")
         screen = Screen.SPEC_ACTIVE
