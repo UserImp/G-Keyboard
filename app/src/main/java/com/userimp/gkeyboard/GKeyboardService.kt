@@ -36,6 +36,7 @@ class GKeyboardService : InputMethodService() {
     private var lastShiftTap = 0L
     private var keyboardRoot: LinearLayout? = null
     private var lastKeyboardHeightPx = 0
+    private var keyboardBaseHeightPx = 0
     private var renderedScreen: Screen? = null
     private var suggestionsRow: LinearLayout? = null
     private val characterButtons = mutableListOf<Pair<Button, Char>>()
@@ -182,7 +183,8 @@ class GKeyboardService : InputMethodService() {
                 // Expanded panels: Commands and text-entry input, which needs
                 // extra room above the on-screen text keyboard.
                 val targetHeight = when (screen) {
-                    Screen.KEYBOARD -> lastKeyboardHeightPx
+                    Screen.KEYBOARD -> (if (keyboardBaseHeightPx > 0) keyboardBaseHeightPx else lastKeyboardHeightPx) +
+                        if (suggestionsRow?.visibility == View.VISIBLE) dp(28) else 0
                     Screen.ADMIN_COMMANDS -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
@@ -277,7 +279,10 @@ class GKeyboardService : InputMethodService() {
         keyboardRoot = root
         root.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
             if (screen == Screen.KEYBOARD && bottom > top) {
-                lastKeyboardHeightPx = bottom - top
+                val measured = bottom - top
+                val expandedForSuggestions = suggestionsRow?.visibility == View.VISIBLE
+                if (!expandedForSuggestions) keyboardBaseHeightPx = measured
+                lastKeyboardHeightPx = if (keyboardBaseHeightPx > 0) keyboardBaseHeightPx else measured
             }
         }
         refreshKeyboard()
@@ -2193,16 +2198,16 @@ class GKeyboardService : InputMethodService() {
         val row = suggestionsRow ?: return
         row.removeAllViews()
         if (!t9Enabled() || !t9PredictionsEnabled() || symbols) {
-            row.visibility = View.GONE
+            setSuggestionsVisible(row, false)
             return
         }
         val word = currentWord()
         val suggestions = suggestionsFor(word)
         if (suggestions.isEmpty()) {
-            row.visibility = View.GONE
+            setSuggestionsVisible(row, false)
             return
         }
-        row.visibility = View.VISIBLE
+        setSuggestionsVisible(row, true)
         suggestions.forEach { suggestion ->
             row.addView(actionTile(suggestion) {
                 currentInputConnection?.deleteSurroundingText(word.length, 0)
@@ -2213,6 +2218,22 @@ class GKeyboardService : InputMethodService() {
             }, weightedParams(1f, 28))
         }
         repeat(3 - suggestions.size) { row.addView(View(this), weightedParams(1f, 28)) }
+    }
+
+    /** Expands the IME upward for predictions: category tiles rise, while the bottom-anchored
+     * letter rows keep their screen position because the suggestion strip fills the added height. */
+    private fun setSuggestionsVisible(row: LinearLayout, visible: Boolean) {
+        val wasVisible = row.visibility == View.VISIBLE
+        row.visibility = if (visible) View.VISIBLE else View.GONE
+        if (wasVisible == visible || screen != Screen.KEYBOARD) return
+        val baseHeight = keyboardBaseHeightPx.takeIf { it > 0 } ?: lastKeyboardHeightPx
+        if (baseHeight <= 0) return
+        keyboardRoot?.let { root ->
+            val params = root.layoutParams ?: return@let
+            params.height = baseHeight + if (visible) dp(28) else 0
+            root.layoutParams = params
+            root.requestLayout()
+        }
     }
 
     private fun updateCharacterButtonLabels() {
