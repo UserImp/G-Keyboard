@@ -141,10 +141,32 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 .thenBy { it.left }
         )
         val lines = visibleText.map { it.text }
+        captureVisiblePlayerNames(lines)
         val signature = lines.joinToString("\n")
         if (signature == lastSnapshot) return
         lastSnapshot = signature
         processCandidates(lines)
+    }
+
+    /**
+     * Cache explicit Nick[ID] chat headers. The keyboard matches the active ID
+     * and rejects entries older than ten minutes.
+     */
+    private fun captureVisiblePlayerNames(lines: List<String>) {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val editor = prefs.edit()
+        var changed = false
+        for (line in lines) {
+            val match = PLAYER_HEADER.matchEntire(line.trim()) ?: continue
+            val nick = match.groupValues[2].trim()
+            val playerId = match.groupValues[3].trim()
+            if (nick.isBlank() || playerId.isBlank()) continue
+            editor.putString("spec_nick_$playerId", nick)
+                .putLong("spec_nick_seen_$playerId", now)
+            changed = true
+        }
+        if (changed) editor.apply()
     }
 
     /**
@@ -389,6 +411,9 @@ class ReportChatAccessibilityService : AccessibilityService() {
         private const val MAX_KNOWN_FINGERPRINTS = 500
 
         private val CHAT_TIME = Regex("""^\d{1,2}:\d{2}$""")
+        private val PLAYER_HEADER = Regex(
+            """^((?:\\d{1,2}:\\d{2})\\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\\[(\\d{1,6})]:(?:\\s.*)?$"""
+        )
         private val PLAYER_LINE_START = Regex(
             """^(?:\d{1,2}:\d{2}\s+)?[A-Za-zА-Яа-яЁё0-9_]{2,24}\[\d{1,6}]: """
         )
