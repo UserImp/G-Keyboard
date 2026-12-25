@@ -1004,7 +1004,7 @@ class GKeyboardService : InputMethodService() {
             setPadding(dp(2), 0, dp(2), dp(2))
         }
         scroll.addView(panel, android.widget.ScrollView.LayoutParams(-1, -2))
-        panel.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
         val stats = ActivityStats.snapshot(this)
         val smartEnabled = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("smart_time_enabled", false)
         val primaryPlaytime = if (smartEnabled) stats.weekSmartPlayMillis else stats.weekPlayMillis
@@ -1018,15 +1018,15 @@ class GKeyboardService : InputMethodService() {
             paint.strokeWidth = 0.65f
             setPadding(0, dp(2), 0, dp(1))
         }
-        root.addView(brand, LinearLayout.LayoutParams(-1, dp(20)))
+        panel.addView(brand, LinearLayout.LayoutParams(-1, dp(20)))
         addHeading(panel, "Актив")
         val summary = horizontal()
         summary.addView(activityStatCard("Репорты за неделю", stats.weekReports.toString()), weightedParams(1f, 58))
         summary.addView(activityStatCard(if (smartEnabled) "Время в игре · умное" else "Время в игре", formatDuration(primaryPlaytime)), weightedParams(1f, 58))
-        root.addView(summary)
+        panel.addView(summary)
         val smartSummary = horizontal()
         smartSummary.addView(activityStatCard("Время 08:00–00:00 МСК", formatDuration(stats.weekSmartPlayMillis)), weightedParams(1f, 58))
-        root.addView(smartSummary)
+        panel.addView(smartSummary)
         val total = TextView(this).apply {
             text = "Общее количество репортов: ${stats.totalReports}"
             textSize = 13f
@@ -1036,7 +1036,7 @@ class GKeyboardService : InputMethodService() {
             setPadding(dp(10), dp(9), dp(10), dp(9))
             background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(34, 24, 48)); setStroke(dp(1), Color.rgb(139, 76, 184)) }
         }
-        root.addView(total, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5); bottomMargin = dp(6) })
+        panel.addView(total, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(5); bottomMargin = dp(6) })
         val table = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(22, 16, 32)); setStroke(dp(1), Color.rgb(105, 64, 139)) }
@@ -1063,9 +1063,9 @@ class GKeyboardService : InputMethodService() {
             }
             table.addView(row)
         }
-        root.addView(table, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3); bottomMargin = dp(6) })
+        panel.addView(table, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3); bottomMargin = dp(6) })
         addAction(panel, "Очистить неделю") { ActivityStats.clearCurrentWeek(this); refreshKeyboard() }
-        addAction(root, "⌨ Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
+        addAction(panel, "⌨ Вернуться к клавиатуре") { screen = Screen.KEYBOARD; refreshKeyboard() }
     }
 
     private fun activityStatCard(label: String, value: String): View = LinearLayout(this).apply {
