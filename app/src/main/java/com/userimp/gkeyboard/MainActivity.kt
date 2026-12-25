@@ -380,10 +380,13 @@ class MainActivity : Activity() {
         button("Языки и словарь") { showT9DictionarySettings() }
     }
 
+    private fun isValidT9Entry(value: String): Boolean =
+        value.length <= 64 && Regex("""[\\p{L}]+(?:[- ][\\p{L}]+)*""").matches(value)
+
     private fun personalT9Words(): MutableSet<String> =
         getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
             .getStringSet("t9_personal_words", emptySet()).orEmpty()
-            .map { it.trim().lowercase() }.filter { it.isNotBlank() && it.all(Char::isLetter) }.toMutableSet()
+            .map { it.trim().lowercase() }.filter { isValidT9Entry(it) }.toMutableSet()
 
     private fun savePersonalT9Words(words: Set<String>) {
         getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).edit()
@@ -437,10 +440,13 @@ class MainActivity : Activity() {
             .setView(input).setNegativeButton("Отмена", null)
             .setPositiveButton("Сохранить") { _, _ ->
                 val word = input.text.toString().trim().lowercase()
-                if (word.isNotEmpty() && word.all(Char::isLetter)) {
+                if (isValidT9Entry(word)) {
                     val words = personalT9Words()
                     if (existing.isNotBlank()) words.remove(existing)
                     words.add(word); savePersonalT9Words(words)
+                } else {
+                    input.error = "Допустимы буквы, внутренние пробелы и дефисы (до 64 символов)"
+                    return@setPositiveButton
                 }
                 showT9WordList()
             }.create().also { styleGothicDialog(it); it.show() }
@@ -867,12 +873,35 @@ class MainActivity : Activity() {
                     showT9DictionarySettings(); return
                 }
                 REQUEST_IMPORT_T9_WORDS -> {
-                    val raw = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                        ?: throw IllegalStateException("Не удалось прочитать файл")
-                    val imported = raw.lineSequence().map { it.trim().lowercase() }
-                        .filter { it.isNotBlank() && it.all(Char::isLetter) }.toSet()
-                    val merged = personalT9Words().apply { addAll(imported) }
-                    savePersonalT9Words(merged); showT9DictionarySettings(); return
+                    val bytes = contentResolver.openInputStream(uri)?.use { stream ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > 1024 * 1024) throw IllegalArgumentException("Файл больше 1 МБ")
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    } ?: throw IllegalStateException("Не удалось прочитать файл")
+                    val raw = String(bytes, Charsets.UTF_8).removePrefix("\uFEFF")
+                    val lines = raw.lineSequence().map { it.trim().lowercase() }.filter { it.isNotBlank() }.toList()
+                    if (lines.size > 10000) throw IllegalArgumentException("В файле больше 10 000 непустых строк")
+                    val imported = lines.filter { isValidT9Entry(it) }.toSet()
+                    val existing = personalT9Words()
+                    val added = imported.count { it !in existing }
+                    val skipped = lines.size - imported.size
+                    existing.addAll(imported)
+                    savePersonalT9Words(existing)
+                    AlertDialog.Builder(this)
+                        .setTitle("Импорт завершён")
+                        .setMessage("Добавлено: $added\\nУже было в словаре: " + (imported.size - added) +
+                            "\\nПропущено некорректных строк: $skipped\\nВсего записей в личном словаре: " + existing.size)
+                        .setPositiveButton("ОК", null)
+                        .create().also { styleGothicDialog(it); it.show() }
+                    showT9DictionarySettings(); return
                 }
                 REQUEST_EXPORT_SETTINGS -> {
                     val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).all
