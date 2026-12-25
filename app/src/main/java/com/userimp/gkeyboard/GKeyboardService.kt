@@ -1387,7 +1387,7 @@ class GKeyboardService : InputMethodService() {
         }
     }
 
-    private fun commandTile(label: String, iconKind: Int, command: String? = null, action: () -> Unit): View {
+    private fun commandTile(label: String, iconKind: Int, command: String? = null, showIcon: Boolean = true, action: () -> Unit): View {
         val level = command?.let { listedCommandLevel(it) }
         val blocked = level == 0
         val elevated = level != null && level > currentAdminLevel()
@@ -1406,13 +1406,15 @@ class GKeyboardService : InputMethodService() {
             isFocusable = !blocked
             setOnClickListener { if (blocked) showCommandLevelMissing() else action() }
         }
-        tile.addView(commandIconView(iconKind), LinearLayout.LayoutParams(dp(20), dp(20)).apply {
-            rightMargin = dp(5)
-        })
+        if (showIcon) {
+            tile.addView(commandIconView(iconKind), LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+                rightMargin = dp(5)
+            })
+        }
         tile.addView(TextView(this).apply {
             text = label.replace("\\n", " ")
             textSize = 9.5f
-            gravity = Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.CENTER
             setTextColor(Color.rgb(239, 232, 255))
             maxLines = 2
             includeFontPadding = false
@@ -1814,10 +1816,10 @@ class GKeyboardService : InputMethodService() {
     private fun addSpecAdminBar(root: LinearLayout) {
         val categories = horizontal()
         categories.addView(actionTile("Админ", action = {
-            if (activeSpecId.isNotBlank()) {
-                returnToSpecId = activeSpecId
-                specReturnAvailable = true
-            }
+            // Opening the admin panel from an active report must not leave
+            // a "return to surveillance" shortcut on the main keyboard.
+            returnToSpecId = ""
+            specReturnAvailable = false
             screen = Screen.KEYBOARD
             refreshKeyboard()
         }).apply { isEnabled = true; isClickable = true; isFocusable = true }, weightedParams(1f, 31))
@@ -2094,7 +2096,7 @@ class GKeyboardService : InputMethodService() {
                 val level = listedCommandLevel(template.command)
                 val restricted = level != null && level > currentAdminLevel()
                 val blocked = level == 0
-                val tile = commandTile(template.name, commandIcon(template.name), template.command, {
+                val tile = commandTile(template.name, commandIcon(template.name), template.command, showIcon = false) {
                     val targetId = if (punishmentFromObserverReport) playerId else if (activeSpecId.isNotBlank()) activeSpecId else playerId
                     val parts = mutableListOf(template.command.trim(), targetId)
                     if (template.time.isNotBlank()) parts.add(template.time.trim())
@@ -2110,7 +2112,7 @@ class GKeyboardService : InputMethodService() {
                         screen = Screen.TELEPORT
                         refreshKeyboard()
                     }
-                }).apply {
+                }.apply {
                     isEnabled = !blocked
                     alpha = if (blocked) 0.48f else if (restricted) 0.72f else 1f
                 }
