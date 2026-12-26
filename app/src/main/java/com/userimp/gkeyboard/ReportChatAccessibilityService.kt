@@ -176,7 +176,10 @@ class ReportChatAccessibilityService : AccessibilityService() {
             root.recycle()
         }
 
-        if (visibleText.isEmpty()) return
+        if (visibleText.isEmpty()) {
+            updateAntiMpOverlay()
+            return
+        }
         // Accessibility traversal order is not visual order. Sort by screen
         // row and then left edge so a chat timestamp is placed before its
         // message even when Android exposes them as separate nodes.
@@ -188,7 +191,12 @@ class ReportChatAccessibilityService : AccessibilityService() {
         val lines = visibleText.map { it.text }
         captureVisiblePlayerNames(lines)
         val signature = lines.joinToString("\n")
-        if (signature == lastSnapshot) return
+        if (signature == lastSnapshot) {
+            // Keep retrying the floating Anti-MP control even when chat text
+            // has not changed (for example, after a transient window attach failure).
+            updateAntiMpOverlay()
+            return
+        }
         lastSnapshot = signature
         processCandidates(lines)
     }
