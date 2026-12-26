@@ -503,7 +503,7 @@ class MainActivity : Activity() {
             })
             val edit = EditText(this).apply {
                 this.hint = hint
-                setText(prefs.getString(key, if (key == "anti_mp_trigger") "+" else "") ?: "")
+                setText(prefs.getString(key, "") ?: "")
                 setTextColor(Color.WHITE)
                 setHintTextColor(Color.LTGRAY)
                 textSize = 16f
