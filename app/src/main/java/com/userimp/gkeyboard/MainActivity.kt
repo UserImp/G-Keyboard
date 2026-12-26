@@ -677,9 +677,9 @@ class MainActivity : Activity() {
                     val itemActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) }
                     addEditorActionRow(itemActions, listOf(
                         "✎" to { showNavigatorNameEditor("Название пункта", item.name) { value -> val updated = group.items.toMutableList(); updated[itemIndex] = item.copy(name = value); navigatorEditorGroups[index] = group.copy(items = updated); saveNavigatorDraft(); showNavigatorVisualEditor() } },
-                        "↑" to { if (itemIndex > 0) { val updated = group.items.toMutableList(); val v = updated.removeAt(itemIndex); updated.add(itemIndex - 1, v); navigatorEditorGroups[index] = group.copy(items = updated); showNavigatorVisualEditor() } },
-                        "↓" to { if (itemIndex < group.items.lastIndex) { val updated = group.items.toMutableList(); val v = updated.removeAt(itemIndex); updated.add(itemIndex + 1, v); navigatorEditorGroups[index] = group.copy(items = updated); showNavigatorVisualEditor() } },
-                        "×" to { val updated = group.items.toMutableList(); updated.removeAt(itemIndex); navigatorEditorGroups[index] = group.copy(items = updated); showNavigatorVisualEditor() }
+                        "↑" to { if (itemIndex > 0) { val updated = group.items.toMutableList(); val v = updated.removeAt(itemIndex); updated.add(itemIndex - 1, v); navigatorEditorGroups[index] = group.copy(items = updated); saveNavigatorDraft(); showNavigatorVisualEditor() } },
+                        "↓" to { if (itemIndex < group.items.lastIndex) { val updated = group.items.toMutableList(); val v = updated.removeAt(itemIndex); updated.add(itemIndex + 1, v); navigatorEditorGroups[index] = group.copy(items = updated); saveNavigatorDraft(); showNavigatorVisualEditor() } },
+                        "×" to { val updated = group.items.toMutableList(); updated.removeAt(itemIndex); navigatorEditorGroups[index] = group.copy(items = updated); saveNavigatorDraft(); showNavigatorVisualEditor() }
                     ))
                     itemBlock.addView(itemActions)
                     card.addView(itemBlock)
@@ -728,18 +728,14 @@ class MainActivity : Activity() {
             setPadding(12, 12, 12, 12)
             background = GradientDrawable().apply { cornerRadius = 14f; setColor(Color.rgb(24, 13, 35)); setStroke(2, Color.rgb(164, 105, 224)) }
         }
-        val rawSaveHandler = android.os.Handler(android.os.Looper.getMainLooper())
-        val rawSaveTask = Runnable { NavigatorStorage.saveRaw(this, editor.text.toString()) }
         editor.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: android.text.Editable?) {
-                rawSaveHandler.removeCallbacks(rawSaveTask)
-                rawSaveHandler.postDelayed(rawSaveTask, 500)
+                NavigatorStorage.saveRaw(this@MainActivity, s?.toString().orEmpty())
             }
         })
         fun finishRawEditing() {
-            rawSaveHandler.removeCallbacks(rawSaveTask)
             NavigatorStorage.saveRaw(this, editor.text.toString())
             navigatorEditorGroups = NavigatorStorage.parse(this).toMutableList()
             navigatorExpandedGroups.clear()
