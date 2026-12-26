@@ -2825,6 +2825,25 @@ class GKeyboardService : InputMethodService() {
         clipboardPrefs.edit().putString("entries", array.toString()).apply()
     }
 
+    private fun loadDeletedClipboardEntries(): MutableSet<String> {
+        val raw = clipboardPrefs.getString("deleted_entries", "[]") ?: "[]"
+        val deleted = mutableSetOf<String>()
+        try {
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val value = array.optString(i).trim()
+                if (value.isNotBlank()) deleted.add(value)
+            }
+        } catch (_: Exception) { }
+        return deleted
+    }
+
+    private fun saveDeletedClipboardEntries(entries: Set<String>) {
+        val array = JSONArray()
+        entries.forEach { array.put(it) }
+        clipboardPrefs.edit().putString("deleted_entries", array.toString()).apply()
+    }
+
     private fun capturePrimaryClip(manager: ClipboardManager, fromChange: Boolean = false) {
         try {
             val clip = manager.primaryClip ?: return
@@ -2844,9 +2863,21 @@ class GKeyboardService : InputMethodService() {
             } else if (ignoredSnapshot != null) {
                 clipboardPrefs.edit().remove("cleared_clip_snapshot").apply()
             }
+
+            // A removed entry stays suppressed while it remains in Android's system
+            // clipboard. Copying that same text again creates a clipboard-change event
+            // and intentionally makes it eligible for history again.
+            val deletedEntries = loadDeletedClipboardEntries()
+            if (fromChange) {
+                copied.forEach { deletedEntries.remove(it) }
+                saveDeletedClipboardEntries(deletedEntries)
+            }
+            val acceptedCopies = copied.filterNot { it in deletedEntries }
+            if (acceptedCopies.isEmpty()) return
+
             val entries = loadClipboardEntries()
             val now = System.currentTimeMillis()
-            copied.asReversed().forEach { value ->
+            acceptedCopies.asReversed().forEach { value ->
                 val pinned = entries.any { it.text == value && it.pinned }
                 entries.removeAll { it.text == value }
                 entries.add(0, ClipboardEntry(value, pinned, now))
@@ -2980,6 +3011,9 @@ class GKeyboardService : InputMethodService() {
             }, LinearLayout.LayoutParams(dp(34), dp(28)))
             card.addView(actionTile("×", danger = true) {
                 showClipboardConfirmation("Удалить запись?", "Эта запись будет удалена из буфера обмена.", "Удалить") {
+                    val deletedEntries = loadDeletedClipboardEntries()
+                    deletedEntries.add(entry.text)
+                    saveDeletedClipboardEntries(deletedEntries)
                     saveClipboardEntries(loadClipboardEntries().filterNot { it.text == entry.text })
                     keyboardRoot?.let { renderClipboardPanel(it) }
                 }
