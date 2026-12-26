@@ -648,6 +648,7 @@ class MainActivity : Activity() {
                 setOnClickListener { if (!navigatorExpandedGroups.add(index)) navigatorExpandedGroups.remove(index); showNavigatorVisualEditor() }
             }
             heading.addView(title, LinearLayout.LayoutParams(-1, dp(52)))
+            card.addView(heading)
             val groupActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4)) }
             fun addEditorActionRow(parent: LinearLayout, actions: List<Pair<String, () -> Unit>>) {
                 actions.forEachIndexed { actionIndex, entry ->
