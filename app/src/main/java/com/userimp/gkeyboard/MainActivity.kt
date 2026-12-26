@@ -503,7 +503,7 @@ class MainActivity : Activity() {
             })
             val edit = EditText(this).apply {
                 this.hint = hint
-                setText(prefs.getString(key, "") ?: "")
+                setText(prefs.getString(key, if (key == "anti_mp_trigger") "+" else "") ?: "")
                 setTextColor(Color.WHITE)
                 setHintTextColor(Color.LTGRAY)
                 textSize = 16f
@@ -529,7 +529,12 @@ class MainActivity : Activity() {
         val action = field("Действие — команда с ID отправителя (необязательно)", "anti_mp_action", "Например: /spec")
         val enabled = prefs.getBoolean("anti_mp_enabled", false)
         button("Анти-МП: " + if (enabled) "Включено" else "Выключено") {
-            prefs.edit().putBoolean("anti_mp_enabled", !enabled).apply()
+            prefs.edit()
+                .putString("anti_mp_trigger", trigger.text.toString())
+                .putString("anti_mp_reply", reply.text.toString().trim())
+                .putString("anti_mp_action", action.text.toString().trim())
+                .putBoolean("anti_mp_enabled", !enabled)
+                .apply()
             showAntiMpSettings()
         }
         button("Сохранить") {
