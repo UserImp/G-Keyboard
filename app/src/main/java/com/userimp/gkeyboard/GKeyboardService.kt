@@ -2753,10 +2753,14 @@ class GKeyboardService : InputMethodService() {
             shiftOnce = false
             refreshKeyboard()
         }
+        addMode("С") {
+            idModeIndicator = false
+            currentInputConnection?.commitText("/f ", 1)
+        }
         addMode("A") { idModeIndicator = false; chatMode = ChatMode.A; updateModeIndicator() }
         addMode("N") { idModeIndicator = false; chatMode = ChatMode.N; updateModeIndicator() }
         addMode("Off") { idModeIndicator = false; chatMode = ChatMode.OFF; updateModeIndicator() }
-        val popup = PopupWindow(menu, dp(92), dp(4 * 38 + 12), false).apply {
+        val popup = PopupWindow(menu, dp(92), dp(5 * 38 + 12), false).apply {
             isOutsideTouchable = true
             elevation = dp(8).toFloat()
             setBackgroundDrawable(GradientDrawable().apply {
