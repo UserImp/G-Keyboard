@@ -529,8 +529,12 @@ class MainActivity : Activity() {
         val action = field("Действие — команда с ID отправителя (необязательно)", "anti_mp_action", "Например: /spec")
         val enabled = prefs.getBoolean("anti_mp_enabled", false)
         button("Анти-МП: " + if (enabled) "Включено" else "Выключено") {
+            if (!enabled && trigger.text.toString().isBlank()) {
+                trigger.error = "Введи свой триггер"
+                return@button
+            }
             prefs.edit()
-                .putString("anti_mp_trigger", trigger.text.toString())
+                .putString("anti_mp_trigger", trigger.text.toString().trim())
                 .putString("anti_mp_reply", reply.text.toString().trim())
                 .putString("anti_mp_action", action.text.toString().trim())
                 .putLong("anti_mp_enabled_since", if (!enabled) System.currentTimeMillis() else 0L)
