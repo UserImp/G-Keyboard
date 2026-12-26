@@ -678,45 +678,81 @@ class ReportChatAccessibilityService : AccessibilityService() {
     }
 
     private fun sendAntiMpCommand(command: String): Boolean {
-        if (Build.VERSION.SDK_INT < 30) return false
-        val root = rootInActiveWindow ?: return false
+        if (Build.VERSION.SDK_INT < 21) return false
+        val root = findGrandMobileWindowRoot() ?: return false
         try {
-            val target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: findEditableNode(root)
-            if (target == null) return false
+            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            val target = if (focused?.isEditable == true && focused.isEnabled) {
+                focused
+            } else {
+                focused?.recycle()
+                findFocusedEditableNode(root)
+            } ?: return false
+
             return try {
-                val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, command) }
+                val args = Bundle().apply {
+                    putCharSequence(
+                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                        command
+                    )
+                }
                 val textSet = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                val submitted = if (textSet) target.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) else false
-                textSet && submitted
+                if (!textSet) return false
+
+                // Submit only through the input field belonging to Grand Mobile.
+                target.performAction(
+                    AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id
+                )
             } finally {
-                if (target !== root) target.recycle()
+                target.recycle()
             }
         } finally {
             root.recycle()
         }
     }
 
-    private fun findEditableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(root)
-        var visited = 0
-        while (queue.isNotEmpty() && visited++ < 120) {
-            val node = queue.removeFirst()
-            if (node.isEditable && node.isEnabled) {
-                if (node !== root) {
-                    // Return a fresh copy so the traversal can recycle its references.
-                    val result = AccessibilityNodeInfo.obtain(node)
+    /**
+     * Never use rootInActiveWindow here: it can belong to KSG or the keyboard.
+     * The command target must come from Grand Mobile's own application window.
+     */
+    private fun findGrandMobileWindowRoot(): AccessibilityNodeInfo? {
+        if (Build.VERSION.SDK_INT < 21) return null
+        val gameWindowRoots = mutableListOf<Pair<AccessibilityNodeInfo, Boolean>>()
+        try {
+            for (window in windows) {
+                if (window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                val node = window.root ?: continue
+                val pkg = node.packageName?.toString().orEmpty()
+                if (pkg != "com.grand.cr") {
                     node.recycle()
-                    while (queue.isNotEmpty()) queue.removeFirst().recycle()
-                    return result
+                    continue
                 }
+                gameWindowRoots.add(node to (window.isActive || window.isFocused))
+            }
+        } catch (_: Exception) {
+            gameWindowRoots.forEach { it.first.recycle() }
+            return null
+        }
+        if (gameWindowRoots.isEmpty()) return null
+        val selected = gameWindowRoots.firstOrNull { it.second } ?: gameWindowRoots.first()
+        gameWindowRoots.forEach { if (it.first !== selected.first) it.first.recycle() }
+        return selected.first
+    }
+
+    private fun findFocusedEditableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(AccessibilityNodeInfo.obtain(root))
+        var visited = 0
+        while (queue.isNotEmpty() && visited++ < 160) {
+            val node = queue.removeFirst()
+            if (node.isEditable && node.isEnabled && node.isFocused) {
                 while (queue.isNotEmpty()) queue.removeFirst().recycle()
-                return root
+                return node
             }
             for (i in 0 until node.childCount) {
                 node.getChild(i)?.let { queue.add(it) }
             }
-            if (node !== root) node.recycle()
+            node.recycle()
         }
         return null
     }
