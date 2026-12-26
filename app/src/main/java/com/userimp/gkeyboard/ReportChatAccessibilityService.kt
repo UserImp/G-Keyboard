@@ -68,7 +68,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         resolveGamePackages()
         val current = rootInActiveWindow?.packageName?.toString()
-        if (current != null && current in gamePackages) startGameSession(current)
+        if (current != null && (current in gamePackages || current == "com.grand.cr")) startGameSession(current)
         registerAntiMpPreferences()
         updateAntiMpOverlay()
     }
@@ -98,7 +98,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
 
     private fun updateGameForeground(appPackage: String) {
         if (appPackage.isBlank() || appPackage == packageName) return
-        if (appPackage in gamePackages) {
+        if (appPackage in gamePackages || appPackage == "com.grand.cr") {
             startGameSession(appPackage)
             updateAntiMpOverlay()
             return
@@ -123,6 +123,12 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 if (label.contains("grand mobile") || label.contains("гранд мобайл") ||
                     pkg.contains("grandmobile") || pkg.contains("grand_mobile")
                 ) gamePackages.add(app.packageName)
+            }
+            try {
+                packageManager.getApplicationInfo("com.grand.cr", 0)
+                gamePackages.add("com.grand.cr")
+            } catch (_: Exception) {
+                // The known package is added only when Grand Mobile is installed.
             }
         } catch (_: Exception) {
             // Do not count unrelated applications if package visibility is restricted.
@@ -279,8 +285,13 @@ class ReportChatAccessibilityService : AccessibilityService() {
      * our exact report signature; ordinary chat lines remain ignored.
      */
     private fun processCandidates(lines: List<String>) {
-        val candidates = LinkedHashSet<String>()
-        candidates.addAll(lines)
+        val candidates = mutableListOf<Pair<Int, String>>()
+        val candidateKeys = HashSet<String>()
+        fun addCandidate(startIndex: Int, value: String) {
+            val key = "$startIndex\u0000$value"
+            if (candidateKeys.add(key)) candidates.add(startIndex to value)
+        }
+        lines.forEachIndexed { index, line -> addCandidate(index, line) }
         for (start in lines.indices) {
             val joined = StringBuilder()
             for (end in start until minOf(lines.size, start + MAX_JOINED_LINES)) {
@@ -291,7 +302,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 if (end > start && PLAYER_LINE_START.containsMatchIn(lines[end])) break
                 if (joined.isNotEmpty()) joined.append(' ')
                 joined.append(lines[end])
-                candidates.add(joined.toString())
+                addCandidate(start, joined.toString())
             }
         }
 
@@ -302,38 +313,40 @@ class ReportChatAccessibilityService : AccessibilityService() {
             JSONArray()
         }
 
-        // Migrate old raw-string fingerprints and remove duplicates already
-        // accumulated in the saved list. Time is deliberately not part of identity.
+        // Version 2 identities include the in-game timestamp and the occurrence
+        // number of identical lines in one visible snapshot. This preserves two
+        // separate, identical reports while keeping rescans idempotent.
         val known = HashSet<String>()
+        val legacyBaseKnown = HashSet<String>()
         val cleanedStored = JSONArray()
+        val storedOccurrences = HashMap<String, Int>()
         for (index in 0 until stored.length()) {
             val item = stored.optJSONObject(index) ?: continue
             val nick = item.optString("nick")
             val playerId = item.optString("player_id")
             val message = item.optString("message")
             val reportCount = item.optInt("report_count", -1)
-            val fingerprint = if (nick.isNotBlank() && playerId.isNotBlank() &&
-                message.isNotBlank() && reportCount >= 0
-            ) {
-                reportFingerprint(nick, playerId, message, reportCount)
+            if (nick.isBlank() || playerId.isBlank() || message.isBlank() || reportCount < 0) continue
+            val displayTime = item.optString("time")
+            val base = reportBaseFingerprint(nick, playerId, message, reportCount)
+            val occurrence = if (item.has("instance_index")) {
+                item.optInt("instance_index", 0)
             } else {
-                fingerprintFromRaw(item.optString("raw"))
+                (storedOccurrences[base + "|" + displayTime] ?: 0).also {
+                    storedOccurrences[base + "|" + displayTime] = it + 1
+                }
             }
-            if (fingerprint.isBlank() || !known.add(fingerprint)) continue
+            if (displayTime.isBlank() && occurrence == 0) legacyBaseKnown.add(base)
+            val fingerprint = reportFingerprint(nick, playerId, message, reportCount, displayTime, occurrence)
+            if (!known.add(fingerprint)) continue
+            item.put("instance_index", occurrence)
             cleanedStored.put(item)
         }
 
-        val legacyKnown = prefs.getStringSet(KEY_KNOWN, emptySet()) ?: emptySet()
-        for (savedFingerprint in legacyKnown) {
-            // Current builds store the stable fingerprint as a JSON object.
-            // Older builds may still contain the original raw chat line.
-            val migrated = fingerprintFromSaved(savedFingerprint)
-            if (migrated.isNotBlank()) known.add(migrated)
-        }
-
         var changed = cleanedStored.length() != stored.length()
-        for (candidate in candidates) {
-            val raw = candidate.trim()
+        val snapshotOccurrences = HashMap<String, Int>()
+        for ((candidateStartIndex, candidateText) in candidates) {
+            val raw = candidateText.trim()
             if (raw.isBlank() || raw.length > MAX_REPORT_LENGTH) continue
             val match = PLAYER_REPORT.matchEntire(raw) ?: continue
             val nick = match.groupValues[2]
@@ -347,9 +360,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             // Never substitute the phone's local clock: it may use another timezone.
             val embeddedTime = match.groupValues[1].trim()
             val adjacentTime = if (embeddedTime.isEmpty()) {
-                val startIndex = lines.indexOfFirst { line ->
-                    raw == line || raw.startsWith(line)
-                }
+                val startIndex = candidateStartIndex
                 if (startIndex > 0) {
                     (startIndex - 1 downTo maxOf(0, startIndex - 3))
                         .firstNotNullOfOrNull { index ->
@@ -360,7 +371,12 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val displayTime = embeddedTime.ifEmpty { adjacentTime }
             val capturedAt = System.currentTimeMillis()
 
-            val fingerprint = reportFingerprint(nick, playerId, message, reportCount)
+            val base = reportBaseFingerprint(nick, playerId, message, reportCount)
+            val occurrenceKey = base + "|" + displayTime
+            val occurrenceIndex = snapshotOccurrences[occurrenceKey] ?: 0
+            snapshotOccurrences[occurrenceKey] = occurrenceIndex + 1
+            if (displayTime.isBlank() && occurrenceIndex == 0 && legacyBaseKnown.contains(base)) continue
+            val fingerprint = reportFingerprint(nick, playerId, message, reportCount, displayTime, occurrenceIndex)
             if (!known.add(fingerprint)) continue
 
             cleanedStored.put(JSONObject().apply {
@@ -370,6 +386,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 put("message", message)
                 put("report_count", reportCount)
                 put("time", displayTime)
+                put("instance_index", occurrenceIndex)
                 put("received_at", capturedAt)
             })
             changed = true
@@ -379,17 +396,13 @@ class ReportChatAccessibilityService : AccessibilityService() {
         while (cleanedStored.length() > MAX_STORED_REPORTS) cleanedStored.remove(0)
         prefs.edit()
             .putString(KEY, cleanedStored.toString())
-            .putStringSet(KEY_KNOWN, known.filter { it.isNotBlank() }.takeLast(MAX_KNOWN_FINGERPRINTS).toSet())
+            .putStringSet(KEY_KNOWN_V2, known.filter { it.isNotBlank() }.takeLast(MAX_KNOWN_FINGERPRINTS).toSet())
             .apply()
         updateAntiMpOverlay()
 
     }
 
-    /**
-     * Stable identity for one report. Display time is intentionally excluded,
-     * because Android may expose the same chat line with or without its timestamp.
-     */
-    private fun reportFingerprint(nick: String, playerId: String, message: String, reportCount: Int): String {
+    private fun reportBaseFingerprint(nick: String, playerId: String, message: String, reportCount: Int): String {
         val normalizedNick = nick.trim().lowercase(java.util.Locale.ROOT)
         val normalizedMessage = message.replace('\u00a0', ' ')
             .trim()
@@ -402,6 +415,20 @@ class ReportChatAccessibilityService : AccessibilityService() {
             put("report_count", reportCount)
         }.toString()
     }
+
+    /** Stable identity for one occurrence of a report in the visible chat. */
+    private fun reportFingerprint(
+        nick: String,
+        playerId: String,
+        message: String,
+        reportCount: Int,
+        displayTime: String,
+        instanceIndex: Int
+    ): String = JSONObject().apply {
+        put("base", reportBaseFingerprint(nick, playerId, message, reportCount))
+        put("time", displayTime.trim())
+        put("instance_index", instanceIndex)
+    }.toString()
 
     /**
      * Restores a known fingerprint saved by this or an older build.
@@ -479,6 +506,10 @@ class ReportChatAccessibilityService : AccessibilityService() {
     }
 
     private fun updateAntiMpOverlay() {
+        if (activeGamePackage == null) {
+            val detectedPackage = findVisibleGamePackage()
+            if (detectedPackage != null) startGameSession(detectedPackage)
+        }
         if (!getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("anti_mp_enabled", false) ||
             activeGamePackage == null || matchingAntiMpReports().isEmpty()
         ) {
@@ -517,6 +548,21 @@ class ReportChatAccessibilityService : AccessibilityService() {
             antiMpOverlay = null
             antiMpWindowParams = null
         }
+    }
+
+    private fun findVisibleGamePackage(): String? {
+        if (Build.VERSION.SDK_INT < 21) return null
+        try {
+            for (window in windows) {
+                if (window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                val root = window.root ?: continue
+                val pkg = try { root.packageName?.toString().orEmpty() } finally { root.recycle() }
+                if (pkg == "com.grand.cr" || pkg in gamePackages) return pkg
+            }
+        } catch (_: Exception) {
+            // Window enumeration can be temporarily unavailable during transitions.
+        }
+        return null
     }
 
     private fun hideAntiMpOverlay() {
@@ -773,6 +819,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         const val PREFS = "ksg_observer"
         const val KEY = "captured_player_lines"
         private const val KEY_KNOWN = "known_report_fingerprints"
+        private const val KEY_KNOWN_V2 = "known_report_fingerprints_v2"
 
         private const val EVENT_DEBOUNCE_MS = 90L
         private const val PLAYTIME_FLUSH_MS = 30_000L
