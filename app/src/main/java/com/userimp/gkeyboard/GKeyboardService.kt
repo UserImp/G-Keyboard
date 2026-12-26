@@ -155,7 +155,7 @@ class GKeyboardService : InputMethodService() {
     private val backspaceHandler = Handler(Looper.getMainLooper())
     private var backspaceRunnable: Runnable? = null
 
-    private enum class ChatMode { OFF, A, N }
+    private enum class ChatMode { OFF, A, N, F }
 
     private enum class Screen {
         KEYBOARD, ADMIN, ADMIN_COMMANDS, MOVEMENT, TELEPORTS, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
@@ -2712,6 +2712,7 @@ class GKeyboardService : InputMethodService() {
             ChatMode.OFF -> return
             ChatMode.A -> "/a "
             ChatMode.N -> "/n "
+            ChatMode.F -> "/f "
         }
         val connection = currentInputConnection ?: return
         val before = connection.getTextBeforeCursor(4096, 0)?.toString() ?: return
@@ -2731,7 +2732,12 @@ class GKeyboardService : InputMethodService() {
 
     private fun updateModeIndicator() {
         modeIndicatorButton?.let { button ->
-            val label = if (idModeIndicator) "ID" else chatMode.name
+            val label = if (idModeIndicator) "ID" else when (chatMode) {
+                ChatMode.OFF -> "Off"
+                ChatMode.A -> "A"
+                ChatMode.N -> "N"
+                ChatMode.F -> "С"
+            }
             button.text = label
             button.contentDescription = "Режим чата: $label"
         }
@@ -2750,13 +2756,19 @@ class GKeyboardService : InputMethodService() {
             }
         }
         fun addMode(label: String, action: () -> Unit) {
+            val selectedLabel = when (chatMode) {
+                ChatMode.OFF -> "Off"
+                ChatMode.A -> "A"
+                ChatMode.N -> "N"
+                ChatMode.F -> "С"
+            }
             menu.addView(keyButton(label) {
                 chatModePopup?.dismiss()
                 chatModePopup = null
                 action()
             }.apply {
                 textSize = 15f
-                setTextColor(if (label == chatMode.name) Color.rgb(255, 211, 105) else Color.rgb(239, 235, 248))
+                setTextColor(if (label == selectedLabel) Color.rgb(255, 211, 105) else Color.rgb(239, 235, 248))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(7).toFloat()
@@ -2774,10 +2786,7 @@ class GKeyboardService : InputMethodService() {
             shiftOnce = false
             refreshKeyboard()
         }
-        addMode("С") {
-            idModeIndicator = false
-            currentInputConnection?.commitText("/f ", 1)
-        }
+        addMode("С") { idModeIndicator = false; chatMode = ChatMode.F; updateModeIndicator() }
         addMode("A") { idModeIndicator = false; chatMode = ChatMode.A; updateModeIndicator() }
         addMode("N") { idModeIndicator = false; chatMode = ChatMode.N; updateModeIndicator() }
         addMode("Off") { idModeIndicator = false; chatMode = ChatMode.OFF; updateModeIndicator() }
