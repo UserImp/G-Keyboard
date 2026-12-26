@@ -552,7 +552,7 @@ class MainActivity : Activity() {
                 textSize = 10f
                 setTextColor(Color.rgb(205, 190, 220))
                 setPadding(6, 8, 6, 12)
-            }, ScrollView.LayoutParams(-1, -2))
+            }, -1, -2)
         }
         val diagnosticHeight = (260 * resources.displayMetrics.density).toInt()
         content.addView(diagnosticScroll, LinearLayout.LayoutParams(-1, diagnosticHeight))
