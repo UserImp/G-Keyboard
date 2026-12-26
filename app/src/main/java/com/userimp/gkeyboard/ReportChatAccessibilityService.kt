@@ -105,12 +105,14 @@ class ReportChatAccessibilityService : AccessibilityService() {
         val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
         val requested = prefs.getString("accessibility_diag_request", "").orEmpty()
         if (requested.isBlank() || eventPackage.isBlank() || eventPackage == packageName) return
-        val root = rootInActiveWindow ?: return
+        val selectedWindow = findExternalApplicationWindow() ?: return
+        val root = selectedWindow
         try {
             val output = StringBuilder()
             output.append("Состояние: ").append(requested).append('\n')
             output.append("Пакет события: ").append(eventPackage).append('\n')
-            output.append("Пакет окна: ").append(root.packageName ?: "—").append('\n')
+            output.append("Пакет игрового окна: ").append(root.packageName ?: "—").append('\n')
+            output.append("Доступные окна: ").append(describeAccessibilityWindows()).append('\n')
             output.append("Событие: ").append(eventType).append('\n')
             output.append("Корневой класс: ").append(root.className ?: "—").append('\n')
             val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
@@ -160,6 +162,57 @@ class ReportChatAccessibilityService : AccessibilityService() {
             prefs.edit().putString("accessibility_diag_request", "").apply()
         } finally {
             root.recycle()
+        }
+    }
+
+    /**
+     * rootInActiveWindow may point to KSG or System UI while an IME/overlay is
+     * visible. Inspect interactive windows and select an external application
+     * window instead. Prefer a package already identified as Grand Mobile.
+     */
+    private fun findExternalApplicationWindow(): AccessibilityNodeInfo? {
+        if (Build.VERSION.SDK_INT < 21) return rootInActiveWindow
+        val candidates = mutableListOf<Pair<AccessibilityNodeInfo, String>>()
+        try {
+            for (window in windows) {
+                if (window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                val node = window.root ?: continue
+                val pkg = node.packageName?.toString().orEmpty()
+                val isSystem = pkg.isBlank() || pkg == packageName ||
+                    pkg == "com.android.systemui" ||
+                    pkg.startsWith("com.android.inputmethod") ||
+                    pkg.startsWith("com.google.android.inputmethod") ||
+                    pkg.startsWith("com.miui.") ||
+                    pkg.startsWith("com.swiftkey")
+                if (isSystem) {
+                    node.recycle()
+                    continue
+                }
+                candidates.add(node to pkg)
+            }
+        } catch (_: Exception) {
+            candidates.forEach { it.first.recycle() }
+            return null
+        }
+        if (candidates.isEmpty()) return null
+        val selected = candidates.firstOrNull { it.second in gamePackages }
+            ?: candidates.firstOrNull { it.first.isActive }
+            ?: candidates.first()
+        candidates.forEach { if (it.first !== selected.first) it.first.recycle() }
+        return selected.first
+    }
+
+    private fun describeAccessibilityWindows(): String {
+        if (Build.VERSION.SDK_INT < 21) return "API ниже 21"
+        return try {
+            windows.joinToString("; ") { window ->
+                val node = window.root
+                val pkg = node?.packageName?.toString().orEmpty().ifBlank { "—" }
+                node?.recycle()
+                "type=${window.type}, active=${window.isActive}, focused=${window.isFocused}, package=$pkg"
+            }.take(2000).ifBlank { "нет окон" }
+        } catch (e: Exception) {
+            "ошибка списка окон: ${e.javaClass.simpleName}"
         }
     }
 
