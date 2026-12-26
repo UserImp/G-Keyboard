@@ -4,6 +4,19 @@ import android.accessibilityservice.AccessibilityService
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.Toast
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONArray
@@ -25,6 +38,11 @@ class ReportChatAccessibilityService : AccessibilityService() {
     private val gamePackages = mutableSetOf<String>()
     private var activeGamePackage: String? = null
     private var playSessionStartedAt = 0L
+
+    private var antiMpOverlay: AntiMpCrossView? = null
+    private var antiMpWindowParams: WindowManager.LayoutParams? = null
+    private var antiMpPrefsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private val antiMpWindowManager by lazy { getSystemService(WINDOW_SERVICE) as WindowManager }
     private val playtimeTick = object : Runnable {
         override fun run() {
             if (activeGamePackage == null || playSessionStartedAt <= 0L) return
@@ -51,6 +69,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
         resolveGamePackages()
         val current = rootInActiveWindow?.packageName?.toString()
         if (current != null && current in gamePackages) startGameSession(current)
+        registerAntiMpPreferences()
+        updateAntiMpOverlay()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -80,6 +100,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         if (appPackage.isBlank() || appPackage == packageName) return
         if (appPackage in gamePackages) {
             startGameSession(appPackage)
+            updateAntiMpOverlay()
             return
         }
         if (appPackage == "com.android.systemui" ||
@@ -89,6 +110,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             appPackage.startsWith("com.swiftkey")
         ) return
         if (activeGamePackage != null) stopGameSession()
+        updateAntiMpOverlay()
     }
 
     private fun resolveGamePackages() {
@@ -359,6 +381,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             .putString(KEY, cleanedStored.toString())
             .putStringSet(KEY_KNOWN, known.filter { it.isNotBlank() }.takeLast(MAX_KNOWN_FINGERPRINTS).toSet())
             .apply()
+        updateAntiMpOverlay()
 
     }
 
@@ -417,6 +440,264 @@ class ReportChatAccessibilityService : AccessibilityService() {
         )
     }
 
+
+    private fun registerAntiMpPreferences() {
+        if (antiMpPrefsListener != null) return
+        val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        antiMpPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "anti_mp_enabled" || key == "anti_mp_trigger" ||
+                key == "anti_mp_reply" || key == "anti_mp_action"
+            ) mainHandler.post { updateAntiMpOverlay() }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(antiMpPrefsListener)
+    }
+
+    private fun matchingAntiMpReports(): List<JSONObject> {
+        val settings = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        if (!settings.getBoolean("anti_mp_enabled", false)) return emptyList()
+        val trigger = settings.getString("anti_mp_trigger", "+") ?: "+"
+        if (trigger.isEmpty()) return emptyList()
+        val raw = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY, "[]") ?: "[]"
+        val array = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+        val matches = mutableListOf<JSONObject>()
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            if (item.optString("message") == trigger && item.optString("player_id").isNotBlank()) {
+                matches.add(item)
+            }
+        }
+        return matches.sortedWith(
+            compareBy<JSONObject> { it.optLong("received_at", Long.MAX_VALUE) }
+                .thenBy { it.optString("time") }
+                .thenBy { it.optString("player_id") }
+                .thenBy { it.optInt("report_count", -1) }
+        )
+    }
+
+    private fun updateAntiMpOverlay() {
+        if (!getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getBoolean("anti_mp_enabled", false) ||
+            activeGamePackage == null || matchingAntiMpReports().isEmpty()
+        ) {
+            hideAntiMpOverlay()
+            return
+        }
+        if (antiMpOverlay != null) return
+        val density = resources.displayMetrics.density
+        val size = (58f * density).toInt()
+        val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        val view = AntiMpCrossView()
+        val params = WindowManager.LayoutParams(
+            size, size,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = prefs.getInt("anti_mp_x", (resources.displayMetrics.widthPixels - size - dp(20)).coerceAtLeast(0))
+            y = prefs.getInt("anti_mp_y", (resources.displayMetrics.heightPixels / 2).coerceAtLeast(0))
+        }
+        view.onTap = { handleAntiMpTap() }
+        view.onMoved = { x, y ->
+            params.x = x
+            params.y = y
+            try { antiMpWindowManager.updateViewLayout(view, params) } catch (_: Exception) { }
+            prefs.edit().putInt("anti_mp_x", x).putInt("anti_mp_y", y).apply()
+        }
+        try {
+            antiMpWindowManager.addView(view, params)
+            antiMpOverlay = view
+            antiMpWindowParams = params
+        } catch (_: Exception) {
+            antiMpOverlay = null
+            antiMpWindowParams = null
+        }
+    }
+
+    private fun hideAntiMpOverlay() {
+        val view = antiMpOverlay ?: return
+        try { antiMpWindowManager.removeView(view) } catch (_: Exception) { }
+        antiMpOverlay = null
+        antiMpWindowParams = null
+    }
+
+    private fun handleAntiMpTap() {
+        val report = matchingAntiMpReports().firstOrNull() ?: run {
+            updateAntiMpOverlay()
+            return
+        }
+        val settings = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        val reply = settings.getString("anti_mp_reply", "").orEmpty()
+        if (reply.isBlank()) {
+            Toast.makeText(this, "Заполни текст ответа в настройках «Анти-МП»", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val authorId = report.optString("player_id")
+        val action = settings.getString("anti_mp_action", "").orEmpty().trim()
+        if (!sendAntiMpCommand("/ans $reply")) {
+            Toast.makeText(this, "Не удалось отправить ответ: открой чат Grand Mobile", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (action.isNotBlank()) {
+            val command = action.trimEnd() + " " + authorId
+            if (!sendAntiMpCommand(command)) {
+                Toast.makeText(this, "Ответ отправлен, но команда действия не выполнена", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
+        removeAntiMpReport(report)
+        Toast.makeText(this, "Анти-МП: репорт обработан", Toast.LENGTH_SHORT).show()
+        updateAntiMpOverlay()
+    }
+
+    private fun sendAntiMpCommand(command: String): Boolean {
+        if (Build.VERSION.SDK_INT < 30) return false
+        val root = rootInActiveWindow ?: return false
+        try {
+            val target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: findEditableNode(root)
+            if (target == null) return false
+            return try {
+                val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, command) }
+                val textSet = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                val submitted = if (textSet) target.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER) else false
+                textSet && submitted
+            } finally {
+                if (target !== root) target.recycle()
+            }
+        } finally {
+            root.recycle()
+        }
+    }
+
+    private fun findEditableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited++ < 120) {
+            val node = queue.removeFirst()
+            if (node.isEditable && node.isEnabled) {
+                if (node !== root) {
+                    // Return a fresh copy so the traversal can recycle its references.
+                    val result = AccessibilityNodeInfo.obtain(node)
+                    node.recycle()
+                    while (queue.isNotEmpty()) queue.removeFirst().recycle()
+                    return result
+                }
+                while (queue.isNotEmpty()) queue.removeFirst().recycle()
+                return root
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.add(it) }
+            }
+            if (node !== root) node.recycle()
+        }
+        return null
+    }
+
+    private fun removeAntiMpReport(target: JSONObject) {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val current = try { JSONArray(prefs.getString(KEY, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val updated = JSONArray()
+        var removed = false
+        for (i in 0 until current.length()) {
+            val item = current.optJSONObject(i) ?: continue
+            val same = !removed &&
+                item.optString("player_id") == target.optString("player_id") &&
+                item.optString("time") == target.optString("time") &&
+                item.optInt("report_count", -1) == target.optInt("report_count", -1) &&
+                item.optLong("received_at", -1L) == target.optLong("received_at", -1L) &&
+                item.optString("message") == target.optString("message")
+            if (same) removed = true else updated.put(item)
+        }
+        if (removed) prefs.edit().putString(KEY, updated.toString()).apply()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private inner class AntiMpCrossView : View(this@ReportChatAccessibilityService) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var downRawX = 0f
+        private var downRawY = 0f
+        private var startX = 0
+        private var startY = 0
+        private var moved = false
+        var onTap: (() -> Unit)? = null
+        var onMoved: ((Int, Int) -> Unit)? = null
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val cx = w / 2f
+            val cy = h / 2f
+            val unit = w / 12f
+            paint.style = Paint.Style.FILL
+            paint.color = Color.rgb(28, 8, 16)
+            paint.setShadowLayer(unit * 1.4f, 0f, unit * 0.4f, Color.RED)
+            val path = Path().apply {
+                moveTo(cx - unit * 2, cy - unit * 5.5f)
+                lineTo(cx, cy - unit * 3.5f)
+                lineTo(cx + unit * 2, cy - unit * 5.5f)
+                lineTo(cx + unit * 2.8f, cy - unit * 2.8f)
+                lineTo(cx + unit * 5.5f, cy - unit * 2)
+                lineTo(cx + unit * 3.5f, cy)
+                lineTo(cx + unit * 5.5f, cy + unit * 2)
+                lineTo(cx + unit * 2.8f, cy + unit * 2.8f)
+                lineTo(cx + unit * 2, cy + unit * 5.5f)
+                lineTo(cx, cy + unit * 3.5f)
+                lineTo(cx - unit * 2, cy + unit * 5.5f)
+                lineTo(cx - unit * 2.8f, cy + unit * 2.8f)
+                lineTo(cx - unit * 5.5f, cy + unit * 2)
+                lineTo(cx - unit * 3.5f, cy)
+                lineTo(cx - unit * 5.5f, cy - unit * 2)
+                lineTo(cx - unit * 2.8f, cy - unit * 2.8f)
+                close()
+            }
+            canvas.drawPath(path, paint)
+            paint.clearShadowLayer()
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = unit * 0.55f
+            paint.color = Color.rgb(236, 75, 92)
+            canvas.drawPath(path, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = unit * 0.45f
+            paint.color = Color.rgb(255, 180, 183)
+            canvas.drawLine(cx - unit * 1.4f, cy - unit * 1.4f, cx + unit * 1.4f, cy + unit * 1.4f, paint)
+            canvas.drawLine(cx + unit * 1.4f, cy - unit * 1.4f, cx - unit * 1.4f, cy + unit * 1.4f, paint)
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            val params = antiMpWindowParams ?: return false
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startX = params.x
+                    startY = params.y
+                    moved = false
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - downRawX).toInt()
+                    val dy = (event.rawY - downRawY).toInt()
+                    if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > dp(7)) moved = true
+                    if (moved) {
+                        val maxX = (resources.displayMetrics.widthPixels - width).coerceAtLeast(0)
+                        val maxY = (resources.displayMetrics.heightPixels - height).coerceAtLeast(0)
+                        onMoved?.invoke((startX + dx).coerceIn(0, maxX), (startY + dy).coerceIn(0, maxY))
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) onTap?.invoke()
+                    return true
+                }
+            }
+            return true
+        }
+    }
+
     override fun onInterrupt() {
         // Interruptions can be temporary (for example, the IME opening).
         // Keep the foreground session; onDestroy or a real app switch will close it.
@@ -426,6 +707,10 @@ class ReportChatAccessibilityService : AccessibilityService() {
         mainHandler.removeCallbacks(scanRunnable)
         stopGameSession()
         mainHandler.removeCallbacks(playtimeTick)
+        antiMpPrefsListener?.let {
+            getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(it)
+        }
+        hideAntiMpOverlay()
         super.onDestroy()
     }
 
