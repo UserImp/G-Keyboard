@@ -541,13 +541,21 @@ class MainActivity : Activity() {
         button("Снять снимок: чат закрыт") { requestAccessibilitySnapshot("ЧАТ ЗАКРЫТ") }
         button("Снять снимок: чат открыт") { requestAccessibilitySnapshot("ЧАТ ОТКРЫТ") }
         val diagnosticSnapshot = prefs.getString("accessibility_diag_last_snapshot", "").orEmpty()
-        content.addView(TextView(this).apply {
-            text = if (diagnosticSnapshot.isBlank()) "Снимков пока нет. Выбери состояние, затем вернись в игру."
-                else diagnosticSnapshot
-            textSize = 10f
-            setTextColor(Color.rgb(205, 190, 220))
-            setPadding(6, 8, 6, 12)
-        })
+        val diagnosticScroll = ScrollView(this).apply {
+            isFillViewport = false
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            setVerticalScrollBarEnabled(true)
+            addView(TextView(this@MainActivity).apply {
+                text = if (diagnosticSnapshot.isBlank()) "Снимков пока нет. Выбери состояние, затем вернись в игру."
+                    else diagnosticSnapshot
+                textSize = 10f
+                setTextColor(Color.rgb(205, 190, 220))
+                setPadding(6, 8, 6, 12)
+            }, ScrollView.LayoutParams(-1, -2))
+        }
+        val diagnosticHeight = (260 * resources.displayMetrics.density).toInt()
+        content.addView(diagnosticScroll, LinearLayout.LayoutParams(-1, diagnosticHeight))
         val enabled = prefs.getBoolean("anti_mp_enabled", false)
         button("Анти-МП: " + if (enabled) "Включено" else "Выключено") {
             if (!enabled && trigger.text.toString().isBlank()) {
