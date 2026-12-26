@@ -321,7 +321,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val fingerprint = if (nick.isNotBlank() && playerId.isNotBlank() &&
                 message.isNotBlank() && reportCount >= 0
             ) {
-                reportFingerprint(nick, playerId, message, reportCount)
+                reportFingerprint(nick, playerId, message, reportCount, item.optString("time"))
             } else {
                 fingerprintFromRaw(item.optString("raw"))
             }
@@ -366,7 +366,10 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val displayTime = embeddedTime.ifEmpty { adjacentTime }
             val capturedAt = System.currentTimeMillis()
 
-            val fingerprint = reportFingerprint(nick, playerId, message, reportCount)
+            // Game chat time is part of report identity. The same player may send
+            // identical text again after the game's one-minute report cooldown.
+            // Re-reading the same visible line keeps the same timestamp and is ignored.
+            val fingerprint = reportFingerprint(nick, playerId, message, reportCount, displayTime)
             if (!known.add(fingerprint)) continue
 
             cleanedStored.put(JSONObject().apply {
@@ -395,7 +398,13 @@ class ReportChatAccessibilityService : AccessibilityService() {
      * Stable identity for one report. Display time is intentionally excluded,
      * because Android may expose the same chat line with or without its timestamp.
      */
-    private fun reportFingerprint(nick: String, playerId: String, message: String, reportCount: Int): String {
+    private fun reportFingerprint(
+        nick: String,
+        playerId: String,
+        message: String,
+        reportCount: Int,
+        displayTime: String = ""
+    ): String {
         val normalizedNick = nick.trim().lowercase(java.util.Locale.ROOT)
         val normalizedMessage = message.replace('\u00a0', ' ')
             .trim()
@@ -406,6 +415,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             put("player_id", playerId.trim())
             put("message", normalizedMessage)
             put("report_count", reportCount)
+            put("time", displayTime.trim())
         }.toString()
     }
 
@@ -425,7 +435,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 if (nick.isNotBlank() && playerId.isNotBlank() &&
                     message.isNotBlank() && reportCount >= 0
                 ) {
-                    return reportFingerprint(nick, playerId, message, reportCount)
+                    return reportFingerprint(nick, playerId, message, reportCount, item.optString("time"))
                 }
             } catch (_: Exception) {
                 // Fall through and try the legacy raw-line format.
