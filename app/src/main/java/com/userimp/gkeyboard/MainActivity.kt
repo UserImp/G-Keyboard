@@ -533,6 +533,7 @@ class MainActivity : Activity() {
                 .putString("anti_mp_trigger", trigger.text.toString())
                 .putString("anti_mp_reply", reply.text.toString().trim())
                 .putString("anti_mp_action", action.text.toString().trim())
+                .putLong("anti_mp_enabled_since", if (!enabled) System.currentTimeMillis() else 0L)
                 .putBoolean("anti_mp_enabled", !enabled)
                 .apply()
             showAntiMpSettings()
