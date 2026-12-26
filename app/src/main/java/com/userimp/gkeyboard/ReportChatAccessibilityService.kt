@@ -172,7 +172,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
      */
     private fun findExternalApplicationWindow(): AccessibilityNodeInfo? {
         if (Build.VERSION.SDK_INT < 21) return rootInActiveWindow
-        val candidates = mutableListOf<Pair<AccessibilityNodeInfo, String>>()
+        val candidates = mutableListOf<Triple<AccessibilityNodeInfo, String, Boolean>>()
         try {
             for (window in windows) {
                 if (window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
@@ -188,15 +188,17 @@ class ReportChatAccessibilityService : AccessibilityService() {
                     node.recycle()
                     continue
                 }
-                candidates.add(node to pkg)
+                candidates.add(Triple(node, pkg, window.isActive))
             }
         } catch (_: Exception) {
             candidates.forEach { it.first.recycle() }
             return null
         }
         if (candidates.isEmpty()) return null
+        // AccessibilityNodeInfo has no isActive property; activity belongs to its window.
+        // Prefer a known Grand Mobile package, then the active application window.
         val selected = candidates.firstOrNull { it.second in gamePackages }
-            ?: candidates.firstOrNull { it.first.isActive }
+            ?: candidates.firstOrNull { it.third }
             ?: candidates.first()
         candidates.forEach { if (it.first !== selected.first) it.first.recycle() }
         return selected.first
