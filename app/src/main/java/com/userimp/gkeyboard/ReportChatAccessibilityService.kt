@@ -85,6 +85,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             }
         }
         if (eventPackage == packageName) return
+        captureRequestedAccessibilitySnapshot(eventPackage, event.eventType)
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
@@ -93,6 +94,71 @@ class ReportChatAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_VIEW_SCROLLED,
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> scheduleScan(EVENT_DEBOUNCE_MS)
             else -> Unit
+        }
+    }
+
+    /**
+     * One-shot diagnostic capture requested from Anti-MP settings.
+     * Captures only the next event from the game, then stops immediately.
+     */
+    private fun captureRequestedAccessibilitySnapshot(eventPackage: String, eventType: Int) {
+        val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        val requested = prefs.getString("accessibility_diag_request", "").orEmpty()
+        if (requested.isBlank() || eventPackage !in gamePackages) return
+        val root = rootInActiveWindow ?: return
+        try {
+            val output = StringBuilder()
+            output.append("Состояние: ").append(requested).append('\n')
+            output.append("Пакет: ").append(root.packageName ?: "—").append('\n')
+            output.append("Событие: ").append(eventType).append('\n')
+            output.append("Корневой класс: ").append(root.className ?: "—").append('\n')
+            val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
+            queue.add(root to 0)
+            var visited = 0
+            while (queue.isNotEmpty() && visited < 140 && output.length < 14000) {
+                val (node, depth) = queue.removeFirst()
+                visited++
+                try {
+                    val bounds = android.graphics.Rect()
+                    node.getBoundsInScreen(bounds)
+                    val text = node.text?.toString().orEmpty().replace('\n', ' ').take(100)
+                    val desc = node.contentDescription?.toString().orEmpty().replace('\n', ' ').take(100)
+                    val viewId = if (Build.VERSION.SDK_INT >= 18) node.viewIdResourceName.orEmpty() else ""
+                    output.append("\n".repeat(1))
+                        .append("  ".repeat(depth))
+                        .append("#").append(visited)
+                        .append(" ").append(node.className ?: "?")
+                        .append(" id=").append(viewId.ifBlank { "—" })
+                        .append(" text=").append(text.ifBlank { "—" })
+                        .append(" desc=").append(desc.ifBlank { "—" })
+                        .append(" click=").append(node.isClickable)
+                        .append(" edit=").append(node.isEditable)
+                        .append(" enabled=").append(node.isEnabled)
+                        .append(" focus=").append(node.isFocused)
+                        .append(" bounds=").append(bounds.flattenToString())
+                    if (depth < 12) {
+                        for (i in 0 until node.childCount) {
+                            node.getChild(i)?.let { queue.add(it to depth + 1) }
+                        }
+                    }
+                } finally {
+                    if (node !== root) node.recycle()
+                }
+            }
+            while (queue.isNotEmpty()) queue.removeFirst().first.recycle()
+            prefs.edit()
+                .putString("accessibility_diag_last_snapshot", output.toString())
+                .putString("accessibility_diag_last_label", requested)
+                .putLong("accessibility_diag_last_at", System.currentTimeMillis())
+                .putString("accessibility_diag_request", "")
+                .apply()
+            mainHandler.post {
+                Toast.makeText(this, "Диагностика «$requested» сохранена", Toast.LENGTH_SHORT).show()
+            }
+        } catch (_: Exception) {
+            prefs.edit().putString("accessibility_diag_request", "").apply()
+        } finally {
+            root.recycle()
         }
     }
 
