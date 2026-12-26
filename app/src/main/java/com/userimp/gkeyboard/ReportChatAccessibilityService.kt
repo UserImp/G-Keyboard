@@ -560,7 +560,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             return try {
                 val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, command) }
                 val textSet = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                val submitted = if (textSet) target.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER) else false
+                val submitted = if (textSet) target.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) else false
                 textSet && submitted
             } finally {
                 if (target !== root) target.recycle()
