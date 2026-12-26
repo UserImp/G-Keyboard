@@ -183,12 +183,10 @@ class GKeyboardService : InputMethodService() {
             shiftOnce = true
         }
         startClipboardMonitoring()
-        registerAntiMpCommandReceiver()
         refreshKeyboard()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        unregisterAntiMpCommandReceiver()
         stopClipboardMonitoring()
         clipboardPopup?.dismiss()
         clipboardPopup = null
@@ -2432,9 +2430,11 @@ class GKeyboardService : InputMethodService() {
         t9Prefs.registerOnSharedPreferenceChangeListener(t9Listener)
         observerPrefs.registerOnSharedPreferenceChangeListener(observerPrefsListener)
         reloadT9Cache()
+        registerAntiMpCommandReceiver()
     }
 
     override fun onDestroy() {
+        unregisterAntiMpCommandReceiver()
         t9Prefs.unregisterOnSharedPreferenceChangeListener(t9Listener)
         observerPrefs.unregisterOnSharedPreferenceChangeListener(observerPrefsListener)
         observerHandler.removeCallbacksAndMessages(null)
