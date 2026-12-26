@@ -648,7 +648,6 @@ class MainActivity : Activity() {
                 setOnClickListener { if (!navigatorExpandedGroups.add(index)) navigatorExpandedGroups.remove(index); showNavigatorVisualEditor() }
             }
             heading.addView(title, LinearLayout.LayoutParams(-1, dp(52)))
-            card.addView(heading)
             val groupActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4)) }
             fun addEditorActionRow(parent: LinearLayout, actions: List<Pair<String, () -> Unit>>) {
                 actions.forEachIndexed { actionIndex, entry ->
@@ -666,7 +665,6 @@ class MainActivity : Activity() {
                 "×" to { navigatorEditorGroups.removeAt(index); navigatorExpandedGroups.clear(); showNavigatorVisualEditor() }
             ))
             card.addView(groupActions)
-            card.addView(heading)
             if (index in navigatorExpandedGroups) {
                 group.items.forEachIndexed { itemIndex, item ->
                     val itemBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), 0, 0) }
@@ -680,7 +678,6 @@ class MainActivity : Activity() {
                     ))
                     itemBlock.addView(itemActions)
                     card.addView(itemBlock)
-                    card.addView(itemRow)
                 }
                 card.addView(actionButton("+ Добавить пункт") { showNavigatorNameEditor("Новый пункт", "") { value -> navigatorEditorGroups[index] = group.copy(items = group.items + NavigatorItem(group.items.size + 1, value)); showNavigatorVisualEditor() } })
             }
