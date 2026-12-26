@@ -445,7 +445,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         if (antiMpPrefsListener != null) return
         val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
         antiMpPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "anti_mp_enabled" || key == "anti_mp_trigger" ||
+            if (key == "anti_mp_enabled" || key == "anti_mp_enabled_since" || key == "anti_mp_trigger" ||
                 key == "anti_mp_reply" || key == "anti_mp_action"
             ) mainHandler.post { updateAntiMpOverlay() }
         }
@@ -455,7 +455,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
     private fun matchingAntiMpReports(): List<JSONObject> {
         val settings = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
         if (!settings.getBoolean("anti_mp_enabled", false)) return emptyList()
-        val trigger = settings.getString("anti_mp_trigger", "+") ?: "+"
+        val trigger = settings.getString("anti_mp_trigger", "") ?: ""
         if (trigger.isEmpty()) return emptyList()
         val enabledSince = settings.getLong("anti_mp_enabled_since", Long.MAX_VALUE)
         val raw = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY, "[]") ?: "[]"
