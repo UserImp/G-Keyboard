@@ -285,13 +285,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
      * our exact report signature; ordinary chat lines remain ignored.
      */
     private fun processCandidates(lines: List<String>) {
-        val candidates = mutableListOf<Pair<Int, String>>()
-        val candidateKeys = HashSet<String>()
-        fun addCandidate(startIndex: Int, value: String) {
-            val key = "$startIndex\u0000$value"
-            if (candidateKeys.add(key)) candidates.add(startIndex to value)
-        }
-        lines.forEachIndexed { index, line -> addCandidate(index, line) }
+        val candidates = LinkedHashSet<String>()
+        candidates.addAll(lines)
         for (start in lines.indices) {
             val joined = StringBuilder()
             for (end in start until minOf(lines.size, start + MAX_JOINED_LINES)) {
@@ -302,7 +297,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 if (end > start && PLAYER_LINE_START.containsMatchIn(lines[end])) break
                 if (joined.isNotEmpty()) joined.append(' ')
                 joined.append(lines[end])
-                addCandidate(start, joined.toString())
+                candidates.add(joined.toString())
             }
         }
 
@@ -313,40 +308,38 @@ class ReportChatAccessibilityService : AccessibilityService() {
             JSONArray()
         }
 
-        // Version 2 identities include the in-game timestamp and the occurrence
-        // number of identical lines in one visible snapshot. This preserves two
-        // separate, identical reports while keeping rescans idempotent.
+        // Migrate old raw-string fingerprints and remove duplicates already
+        // accumulated in the saved list. Time is deliberately not part of identity.
         val known = HashSet<String>()
-        val legacyBaseKnown = HashSet<String>()
         val cleanedStored = JSONArray()
-        val storedOccurrences = HashMap<String, Int>()
         for (index in 0 until stored.length()) {
             val item = stored.optJSONObject(index) ?: continue
             val nick = item.optString("nick")
             val playerId = item.optString("player_id")
             val message = item.optString("message")
             val reportCount = item.optInt("report_count", -1)
-            if (nick.isBlank() || playerId.isBlank() || message.isBlank() || reportCount < 0) continue
-            val displayTime = item.optString("time")
-            val base = reportBaseFingerprint(nick, playerId, message, reportCount)
-            val occurrence = if (item.has("instance_index")) {
-                item.optInt("instance_index", 0)
+            val fingerprint = if (nick.isNotBlank() && playerId.isNotBlank() &&
+                message.isNotBlank() && reportCount >= 0
+            ) {
+                reportFingerprint(nick, playerId, message, reportCount)
             } else {
-                (storedOccurrences[base + "|" + displayTime] ?: 0).also {
-                    storedOccurrences[base + "|" + displayTime] = it + 1
-                }
+                fingerprintFromRaw(item.optString("raw"))
             }
-            if (displayTime.isBlank() && occurrence == 0) legacyBaseKnown.add(base)
-            val fingerprint = reportFingerprint(nick, playerId, message, reportCount, displayTime, occurrence)
-            if (!known.add(fingerprint)) continue
-            item.put("instance_index", occurrence)
+            if (fingerprint.isBlank() || !known.add(fingerprint)) continue
             cleanedStored.put(item)
         }
 
+        val legacyKnown = prefs.getStringSet(KEY_KNOWN, emptySet()) ?: emptySet()
+        for (savedFingerprint in legacyKnown) {
+            // Current builds store the stable fingerprint as a JSON object.
+            // Older builds may still contain the original raw chat line.
+            val migrated = fingerprintFromSaved(savedFingerprint)
+            if (migrated.isNotBlank()) known.add(migrated)
+        }
+
         var changed = cleanedStored.length() != stored.length()
-        val snapshotOccurrences = HashMap<String, Int>()
-        for ((candidateStartIndex, candidateText) in candidates) {
-            val raw = candidateText.trim()
+        for (candidate in candidates) {
+            val raw = candidate.trim()
             if (raw.isBlank() || raw.length > MAX_REPORT_LENGTH) continue
             val match = PLAYER_REPORT.matchEntire(raw) ?: continue
             val nick = match.groupValues[2]
@@ -360,7 +353,9 @@ class ReportChatAccessibilityService : AccessibilityService() {
             // Never substitute the phone's local clock: it may use another timezone.
             val embeddedTime = match.groupValues[1].trim()
             val adjacentTime = if (embeddedTime.isEmpty()) {
-                val startIndex = candidateStartIndex
+                val startIndex = lines.indexOfFirst { line ->
+                    raw == line || raw.startsWith(line)
+                }
                 if (startIndex > 0) {
                     (startIndex - 1 downTo maxOf(0, startIndex - 3))
                         .firstNotNullOfOrNull { index ->
@@ -371,12 +366,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val displayTime = embeddedTime.ifEmpty { adjacentTime }
             val capturedAt = System.currentTimeMillis()
 
-            val base = reportBaseFingerprint(nick, playerId, message, reportCount)
-            val occurrenceKey = base + "|" + displayTime
-            val occurrenceIndex = snapshotOccurrences[occurrenceKey] ?: 0
-            snapshotOccurrences[occurrenceKey] = occurrenceIndex + 1
-            if (displayTime.isBlank() && occurrenceIndex == 0 && legacyBaseKnown.contains(base)) continue
-            val fingerprint = reportFingerprint(nick, playerId, message, reportCount, displayTime, occurrenceIndex)
+            val fingerprint = reportFingerprint(nick, playerId, message, reportCount)
             if (!known.add(fingerprint)) continue
 
             cleanedStored.put(JSONObject().apply {
@@ -386,7 +376,6 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 put("message", message)
                 put("report_count", reportCount)
                 put("time", displayTime)
-                put("instance_index", occurrenceIndex)
                 put("received_at", capturedAt)
             })
             changed = true
@@ -396,13 +385,17 @@ class ReportChatAccessibilityService : AccessibilityService() {
         while (cleanedStored.length() > MAX_STORED_REPORTS) cleanedStored.remove(0)
         prefs.edit()
             .putString(KEY, cleanedStored.toString())
-            .putStringSet(KEY_KNOWN_V2, known.filter { it.isNotBlank() }.takeLast(MAX_KNOWN_FINGERPRINTS).toSet())
+            .putStringSet(KEY_KNOWN, known.filter { it.isNotBlank() }.takeLast(MAX_KNOWN_FINGERPRINTS).toSet())
             .apply()
         updateAntiMpOverlay()
 
     }
 
-    private fun reportBaseFingerprint(nick: String, playerId: String, message: String, reportCount: Int): String {
+    /**
+     * Stable identity for one report. Display time is intentionally excluded,
+     * because Android may expose the same chat line with or without its timestamp.
+     */
+    private fun reportFingerprint(nick: String, playerId: String, message: String, reportCount: Int): String {
         val normalizedNick = nick.trim().lowercase(java.util.Locale.ROOT)
         val normalizedMessage = message.replace('\u00a0', ' ')
             .trim()
@@ -416,19 +409,43 @@ class ReportChatAccessibilityService : AccessibilityService() {
         }.toString()
     }
 
-    /** Stable identity for one occurrence of a report in the visible chat. */
-    private fun reportFingerprint(
-        nick: String,
-        playerId: String,
-        message: String,
-        reportCount: Int,
-        displayTime: String,
-        instanceIndex: Int
-    ): String = JSONObject().apply {
-        put("base", reportBaseFingerprint(nick, playerId, message, reportCount))
-        put("time", displayTime.trim())
-        put("instance_index", instanceIndex)
-    }.toString()
+    /**
+     * Restores a known fingerprint saved by this or an older build.
+     * Current builds store the fingerprint as JSON; legacy builds stored the raw chat line.
+     */
+    private fun fingerprintFromSaved(value: String): String {
+        val saved = value.trim()
+        if (saved.startsWith("{")) {
+            try {
+                val item = JSONObject(saved)
+                val nick = item.optString("nick")
+                val playerId = item.optString("player_id")
+                val message = item.optString("message")
+                val reportCount = item.optInt("report_count", -1)
+                if (nick.isNotBlank() && playerId.isNotBlank() &&
+                    message.isNotBlank() && reportCount >= 0
+                ) {
+                    return reportFingerprint(nick, playerId, message, reportCount)
+                }
+            } catch (_: Exception) {
+                // Fall through and try the legacy raw-line format.
+            }
+        }
+        return fingerprintFromRaw(saved)
+    }
+
+    /** Converts legacy raw chat lines to the current stable fingerprint format. */
+    private fun fingerprintFromRaw(raw: String): String {
+        val match = PLAYER_REPORT.matchEntire(raw.trim()) ?: return ""
+        val reportCount = match.groupValues[5].toIntOrNull() ?: return ""
+        return reportFingerprint(
+            match.groupValues[2],
+            match.groupValues[3],
+            match.groupValues[4],
+            reportCount
+        )
+    }
+
 
     private fun registerAntiMpPreferences() {
         if (antiMpPrefsListener != null) return
@@ -781,7 +798,6 @@ class ReportChatAccessibilityService : AccessibilityService() {
         const val PREFS = "ksg_observer"
         const val KEY = "captured_player_lines"
         private const val KEY_KNOWN = "known_report_fingerprints"
-        private const val KEY_KNOWN_V2 = "known_report_fingerprints_v2"
 
         private const val EVENT_DEBOUNCE_MS = 90L
         private const val PLAYTIME_FLUSH_MS = 30_000L
