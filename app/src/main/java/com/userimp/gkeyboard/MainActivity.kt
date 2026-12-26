@@ -626,6 +626,8 @@ class MainActivity : Activity() {
     }.trimEnd()
 
     private fun showNavigatorVisualEditor() {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
         base("Редактор навигатора")
         val scroll = ScrollView(this).apply { clipToPadding = false }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, 8) }
@@ -645,20 +647,39 @@ class MainActivity : Activity() {
                 background = GradientDrawable().apply { cornerRadius = 12f; setColor(Color.rgb(47, 24, 68)); setStroke(1, violet) }
                 setOnClickListener { if (!navigatorExpandedGroups.add(index)) navigatorExpandedGroups.remove(index); showNavigatorVisualEditor() }
             }
-            heading.addView(title, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, 3, 0) })
-            heading.addView(actionButton("✎") { showNavigatorNameEditor("Название раздела", group.name) { value -> navigatorEditorGroups[index] = group.copy(name = value); showNavigatorVisualEditor() } }, LinearLayout.LayoutParams(44, -2).apply { setMargins(2, 0, 2, 0) })
-            heading.addView(actionButton("↑") { if (index > 0) { val v = navigatorEditorGroups.removeAt(index); navigatorEditorGroups.add(index - 1, v); showNavigatorVisualEditor() } }, LinearLayout.LayoutParams(40, -2).apply { setMargins(2, 0, 2, 0) })
-            heading.addView(actionButton("↓") { if (index < navigatorEditorGroups.lastIndex) { val v = navigatorEditorGroups.removeAt(index); navigatorEditorGroups.add(index + 1, v); showNavigatorVisualEditor() } }, LinearLayout.LayoutParams(40, -2).apply { setMargins(2, 0, 2, 0) })
-            heading.addView(actionButton("×") { navigatorEditorGroups.removeAt(index); navigatorExpandedGroups.clear(); showNavigatorVisualEditor() }, LinearLayout.LayoutParams(40, -2).apply { setMargins(2, 0, 0, 0) })
+            heading.addView(title, LinearLayout.LayoutParams(-1, dp(52)))
+            card.addView(heading)
+            val groupActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(4)) }
+            fun addEditorActionRow(parent: LinearLayout, actions: List<Pair<String, () -> Unit>>) {
+                actions.forEachIndexed { actionIndex, entry ->
+                    val gap = dp(4)
+                    val params = LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                        if (actionIndex == 0) setMargins(0, 0, gap, 0) else if (actionIndex == actions.lastIndex) setMargins(gap, 0, 0, 0) else setMargins(gap, 0, gap, 0)
+                    }
+                    parent.addView(actionButton(entry.first, entry.second), params)
+                }
+            }
+            addEditorActionRow(groupActions, listOf(
+                "✎" to { showNavigatorNameEditor("Название раздела", group.name) { value -> navigatorEditorGroups[index] = group.copy(name = value); showNavigatorVisualEditor() } },
+                "↑" to { if (index > 0) { val v = navigatorEditorGroups.removeAt(index); navigatorEditorGroups.add(index - 1, v); showNavigatorVisualEditor() } },
+                "↓" to { if (index < navigatorEditorGroups.lastIndex) { val v = navigatorEditorGroups.removeAt(index); navigatorEditorGroups.add(index + 1, v); showNavigatorVisualEditor() } },
+                "×" to { navigatorEditorGroups.removeAt(index); navigatorExpandedGroups.clear(); showNavigatorVisualEditor() }
+            ))
+            card.addView(groupActions)
             card.addView(heading)
             if (index in navigatorExpandedGroups) {
                 group.items.forEachIndexed { itemIndex, item ->
-                    val itemRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8, 6, 0, 0) }
-                    itemRow.addView(TextView(this).apply { text = "${index + 1}.${itemIndex + 1}. ${item.name}"; textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, -2, 1f))
-                    itemRow.addView(actionButton("✎") { showNavigatorNameEditor("Название пункта", item.name) { value -> val updated = group.items.toMutableList(); updated[itemIndex] = item.copy(name = value); navigatorEditorGroups[index] = group.copy(items = updated); showNavigatorVisualEditor() } }, LinearLayout.LayoutParams(40, -2).apply { setMargins(2, 0, 2, 0) })
-                    itemRow.addView(actionButton("↑") { if (itemIndex > 0) { val updated = group.items.toMutableList(); val v = updated.removeAt(itemIndex); updated.add(itemIndex - 1, v); navigatorEditorGroups[index] = group.copy(items = updated); showNavigatorVisualEditor() } }, LinearLayout.LayoutParams(36, -2).apply { setMargins(2, 0, 2, 0) })
-                    itemRow.addView(actionButton("↓") { if (itemIndex < group.items.lastIndex) { val updated = group.items.toMutableList(); val v = updated.removeAt(itemIndex); updated.add(itemIndex + 1, v); navigatorEditorGroups[index] = group.copy(items = updated); showNavigatorVisualEditor() } }, LinearLayout.LayoutParams(36, -2).apply { setMargins(2, 0, 2, 0) })
-                    itemRow.addView(actionButton("×") { val updated = group.items.toMutableList(); updated.removeAt(itemIndex); navigatorEditorGroups[index] = group.copy(items = updated); showNavigatorVisualEditor() }, LinearLayout.LayoutParams(36, -2).apply { setMargins(2, 0, 0, 0) })
+                    val itemBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), 0, 0) }
+                    itemBlock.addView(TextView(this).apply { text = "${index + 1}.${itemIndex + 1}. ${item.name}"; textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), dp(4), dp(4)) })
+                    val itemActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) }
+                    addEditorActionRow(itemActions, listOf(
+                        "✎" to { showNavigatorNameEditor("Название пункта", item.name) { value -> val updated = group.items.toMutableList(); updated[itemIndex] = item.copy(name = value); navigatorEditorGroups[index] = group.copy(items = updated); showNavigatorVisualEditor() } },
+                        "↑" to { if (itemIndex > 0) { val updated = group.items.toMutableList(); val v = updated.removeAt(itemIndex); updated.add(itemIndex - 1, v); navigatorEditorGroups[index] = group.copy(items = updated); showNavigatorVisualEditor() } },
+                        "↓" to { if (itemIndex < group.items.lastIndex) { val updated = group.items.toMutableList(); val v = updated.removeAt(itemIndex); updated.add(itemIndex + 1, v); navigatorEditorGroups[index] = group.copy(items = updated); showNavigatorVisualEditor() } },
+                        "×" to { val updated = group.items.toMutableList(); updated.removeAt(itemIndex); navigatorEditorGroups[index] = group.copy(items = updated); showNavigatorVisualEditor() }
+                    ))
+                    itemBlock.addView(itemActions)
+                    card.addView(itemBlock)
                     card.addView(itemRow)
                 }
                 card.addView(actionButton("+ Добавить пункт") { showNavigatorNameEditor("Новый пункт", "") { value -> navigatorEditorGroups[index] = group.copy(items = group.items + NavigatorItem(group.items.size + 1, value)); showNavigatorVisualEditor() } })
@@ -1410,7 +1431,7 @@ class MainActivity : Activity() {
         val widthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
         // Единая высота для всех полей; в альбомной ориентации немного компактнее.
         // Фиксируем высоту самого поля, а не рассчитываем её по ширине экрана.
-        val inputHeight = if (landscape) 77 else 73
+        val inputHeight = (64 * resources.displayMetrics.density).toInt()
         input.minHeight = inputHeight
         input.maxHeight = inputHeight
         input.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
