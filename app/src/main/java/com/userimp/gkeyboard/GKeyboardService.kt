@@ -406,7 +406,10 @@ class GKeyboardService : InputMethodService() {
         }
         antiMpButton = keyButton("МП") {
             val enabled = antiMpPrefs.getBoolean("anti_mp_enabled", false)
-            antiMpPrefs.edit().putBoolean("anti_mp_enabled", !enabled).apply()
+            antiMpPrefs.edit()
+                .putLong("anti_mp_enabled_since", if (!enabled) System.currentTimeMillis() else 0L)
+                .putBoolean("anti_mp_enabled", !enabled)
+                .apply()
             updateAntiMpButton()
         }.apply { textSize = 16f }
         updateAntiMpButton()
