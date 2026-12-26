@@ -527,6 +527,27 @@ class MainActivity : Activity() {
         val trigger = field("Триггер — точное совпадение", "anti_mp_trigger", "Например: +")
         val reply = field("Ваш ответ — отправится как /ans [текст]", "anti_mp_reply", "Текст ответа", true)
         val action = field("Действие — команда с ID отправителя (необязательно)", "anti_mp_action", "Например: /spec")
+        content.addView(TextView(this).apply {
+            text = "Диагностика доступности игрового чата"
+            textSize = 16f
+            typeface = Typeface.create("serif", Typeface.BOLD)
+            setTextColor(silver)
+            setPadding(4, 14, 4, 4)
+        })
+        fun requestAccessibilitySnapshot(label: String) {
+            prefs.edit().putString("accessibility_diag_request", label).apply()
+            android.widget.Toast.makeText(this, "Вернись в Grand Mobile. Снимок будет сделан при следующем событии интерфейса.", android.widget.Toast.LENGTH_LONG).show()
+        }
+        button("Снять снимок: чат закрыт") { requestAccessibilitySnapshot("ЧАТ ЗАКРЫТ") }
+        button("Снять снимок: чат открыт") { requestAccessibilitySnapshot("ЧАТ ОТКРЫТ") }
+        val diagnosticSnapshot = prefs.getString("accessibility_diag_last_snapshot", "").orEmpty()
+        content.addView(TextView(this).apply {
+            text = if (diagnosticSnapshot.isBlank()) "Снимков пока нет. Выбери состояние, затем вернись в игру."
+                else diagnosticSnapshot
+            textSize = 10f
+            setTextColor(Color.rgb(205, 190, 220))
+            setPadding(6, 8, 6, 12)
+        })
         val enabled = prefs.getBoolean("anti_mp_enabled", false)
         button("Анти-МП: " + if (enabled) "Включено" else "Выключено") {
             if (!enabled && trigger.text.toString().isBlank()) {
