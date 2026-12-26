@@ -876,7 +876,7 @@ class GKeyboardService : InputMethodService() {
                         if (authorId.isBlank()) {
                             showObserverActionPending("Не удалось отправить навигатор: отсутствует ID отправителя")
                         } else {
-                            val reply = "Навигатор (GPS): ${group.number}. ${group.name}."
+                            val reply = "Навигатор (GPS): ${group.number}. ${group.name}"
                             sendCommand("/ans $authorId $reply")
                             removeObserverEntry(
                                 navigatorReportTime, navigatorReportNick,
@@ -918,7 +918,7 @@ class GKeyboardService : InputMethodService() {
                 if (authorId.isBlank()) {
                     showObserverActionPending("Не удалось отправить навигатор: отсутствует ID отправителя")
                 } else {
-                    val reply = "Навигатор (GPS): ${group.number}. ${group.name} --> ${item.order}. ${item.name}."
+                    val reply = "Навигатор (GPS): ${group.number}. ${group.name} ->> ${item.order}. ${item.name}"
                     sendCommand("/ans $authorId $reply")
                     removeObserverEntry(
                         navigatorReportTime, navigatorReportNick,
