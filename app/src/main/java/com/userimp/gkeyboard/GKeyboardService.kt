@@ -402,9 +402,6 @@ class GKeyboardService : InputMethodService() {
         categories.addView(antiMpButton, weightedParams(0.48f, 34))
         lateinit var chatModeButton: Button
         chatModeButton = keyButton("◈") { showChatModeMenu(chatModeButton) }.apply {
-            text = if (idModeIndicator) "ID" else chatMode.name
-            textSize = 13f
-            contentDescription = "Режим чата: ${if (idModeIndicator) "ID" else chatMode.name}"
             textSize = 22f
             setTextColor(Color.rgb(255, 211, 105))
             background = GradientDrawable().apply {
@@ -415,6 +412,7 @@ class GKeyboardService : InputMethodService() {
             }
         }
         modeIndicatorButton = chatModeButton
+        updateModeIndicator()
         categories.addView(chatModeButton, weightedParams(0.48f, 34))
         root.addView(categories)
         characterButtons.clear()
