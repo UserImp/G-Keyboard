@@ -482,10 +482,79 @@ class MainActivity : Activity() {
             imm.showInputMethodPicker()
         }
         button("Специальные возможности для Наблюдателя") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        button("Анти-МП") { showAntiMpSettings() }
         button("Умное время") { showSmartTimeSettings() }
         button("Администратор") { showAdministratorSettings() }
         button("Навигатор") { showNavigatorSettings() }
         button("Импорт и экспорт") { showImportExportMenu() }
+    }
+
+
+    private fun showAntiMpSettings() {
+        base("Анти-МП")
+        val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        fun field(title: String, key: String, hint: String, multiline: Boolean = false): EditText {
+            content.addView(TextView(this).apply {
+                text = title
+                textSize = 14f
+                typeface = Typeface.create("serif", Typeface.BOLD)
+                setTextColor(silver)
+                setPadding(4, 10, 4, 5)
+            })
+            val edit = EditText(this).apply {
+                this.hint = hint
+                setText(prefs.getString(key, "") ?: "")
+                setTextColor(Color.WHITE)
+                setHintTextColor(Color.LTGRAY)
+                textSize = 16f
+                if (multiline) {
+                    minLines = 2
+                    maxLines = 4
+                    gravity = Gravity.TOP or Gravity.START
+                } else {
+                    setSingleLine(true)
+                }
+                setPadding(12, 10, 12, 10)
+                background = GradientDrawable().apply {
+                    cornerRadius = 12f
+                    setColor(Color.rgb(24, 17, 34))
+                    setStroke(1, Color.rgb(132, 73, 190))
+                }
+            }
+            content.addView(edit, LinearLayout.LayoutParams(-1, -2))
+            return edit
+        }
+        val trigger = field("Триггер — точное совпадение", "anti_mp_trigger", "Например: +")
+        val reply = field("Ваш ответ — отправится как /ans [текст]", "anti_mp_reply", "Текст ответа", true)
+        val action = field("Действие — команда с ID отправителя (необязательно)", "anti_mp_action", "Например: /spec")
+        val enabled = prefs.getBoolean("anti_mp_enabled", false)
+        button("Анти-МП: " + if (enabled) "Включено" else "Выключено") {
+            prefs.edit().putBoolean("anti_mp_enabled", !enabled).apply()
+            showAntiMpSettings()
+        }
+        button("Сохранить") {
+            if (trigger.text.toString().isEmpty()) {
+                trigger.error = "Укажи триггер"
+                return@button
+            }
+            if (reply.text.toString().isBlank()) {
+                reply.error = "Укажи текст ответа"
+                return@button
+            }
+            prefs.edit()
+                .putString("anti_mp_trigger", trigger.text.toString())
+                .putString("anti_mp_reply", reply.text.toString().trim())
+                .putString("anti_mp_action", action.text.toString().trim())
+                .apply()
+            showAntiMpSettings()
+        }
+        content.addView(TextView(this).apply {
+            text = "При точном совпадении появится один общий крестик. Он обрабатывает по одному самому раннему репорту за нажатие. Отправка выполняется только вручную."
+            textSize = 13f
+            setTextColor(Color.rgb(205, 190, 220))
+            setPadding(8, 12, 8, 8)
+        })
+        button("← Назад") { showSettingsPage() }
     }
 
     private fun showSmartTimeSettings() {
