@@ -104,12 +104,13 @@ class ReportChatAccessibilityService : AccessibilityService() {
     private fun captureRequestedAccessibilitySnapshot(eventPackage: String, eventType: Int) {
         val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
         val requested = prefs.getString("accessibility_diag_request", "").orEmpty()
-        if (requested.isBlank() || eventPackage !in gamePackages) return
+        if (requested.isBlank() || eventPackage.isBlank() || eventPackage == packageName) return
         val root = rootInActiveWindow ?: return
         try {
             val output = StringBuilder()
             output.append("Состояние: ").append(requested).append('\n')
-            output.append("Пакет: ").append(root.packageName ?: "—").append('\n')
+            output.append("Пакет события: ").append(eventPackage).append('\n')
+            output.append("Пакет окна: ").append(root.packageName ?: "—").append('\n')
             output.append("Событие: ").append(eventType).append('\n')
             output.append("Корневой класс: ").append(root.className ?: "—").append('\n')
             val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
