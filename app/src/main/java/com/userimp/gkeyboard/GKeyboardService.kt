@@ -4,6 +4,10 @@ package com.userimp.gkeyboard
 
 import android.inputmethodservice.InputMethodService
 import android.content.ClipboardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.ClipData
 import android.app.AlertDialog
 import org.json.JSONArray
@@ -29,6 +33,13 @@ data class ClipboardEntry(val text: String, val pinned: Boolean, val timestamp: 
 
 /** KSG Keyboard with base typing and the first agreed admin workflows. */
 class GKeyboardService : InputMethodService() {
+    private var antiMpCommandReceiver: BroadcastReceiver? = null
+    private companion object {
+        const val ACTION_ANTI_MP_SEND = "com.userimp.gkeyboard.action.ANTI_MP_SEND"
+        const val ACTION_ANTI_MP_RESULT = "com.userimp.gkeyboard.action.ANTI_MP_RESULT"
+        const val EXTRA_ANTI_MP_COMMAND = "anti_mp_command"
+        const val EXTRA_ANTI_MP_SUCCESS = "anti_mp_success"
+    }
     private var english = false
     private var symbols = false
     private var capsLocked = false
@@ -172,10 +183,12 @@ class GKeyboardService : InputMethodService() {
             shiftOnce = true
         }
         startClipboardMonitoring()
+        registerAntiMpCommandReceiver()
         refreshKeyboard()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        unregisterAntiMpCommandReceiver()
         stopClipboardMonitoring()
         clipboardPopup?.dismiss()
         clipboardPopup = null
@@ -2687,8 +2700,8 @@ class GKeyboardService : InputMethodService() {
         }
     }
 
-    private fun pressEnter() {
-        val connection = currentInputConnection
+    private fun pressEnter(): Boolean {
+        val connection = currentInputConnection ?: return false
         val before = connection?.getTextBeforeCursor(4096, 0)?.toString().orEmpty()
         val after = connection?.getTextAfterCursor(4096, 0)?.toString().orEmpty()
         val enteredText = (before + after).trimStart()
@@ -2696,13 +2709,50 @@ class GKeyboardService : InputMethodService() {
         val isAnsweredReport = Regex("^(?:/a\\s+)?/ans(?:\\s|$)", RegexOption.IGNORE_CASE)
             .containsMatchIn(enteredText)
         if (!isCommand) applyChatModePrefix()
-        connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-        connection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
-        if (isAnsweredReport && connection != null) ActivityStats.recordAnsweredReport(this)
+        val downSent = connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        val upSent = connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        if (isAnsweredReport) ActivityStats.recordAnsweredReport(this)
         if (idModeIndicator && isCommand) {
             idModeIndicator = false
             refreshKeyboard()
         }
+        return downSent && upSent
+    }
+
+    private fun registerAntiMpCommandReceiver() {
+        if (antiMpCommandReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != ACTION_ANTI_MP_SEND) return
+                val command = intent.getStringExtra(EXTRA_ANTI_MP_COMMAND).orEmpty()
+                val connection = currentInputConnection
+                var success = false
+                if (command.isNotBlank() && connection != null) {
+                    val before = connection.getTextBeforeCursor(4096, 0)?.length ?: 0
+                    val after = connection.getTextAfterCursor(4096, 0)?.length ?: 0
+                    connection.beginBatchEdit()
+                    val inserted = try {
+                        connection.deleteSurroundingText(before, after)
+                        connection.commitText(command, 1)
+                    } finally {
+                        connection.endBatchEdit()
+                    }
+                    if (inserted) success = pressEnter()
+                }
+                sendBroadcast(Intent(ACTION_ANTI_MP_RESULT).setPackage(packageName)
+                    .putExtra(EXTRA_ANTI_MP_COMMAND, command)
+                    .putExtra(EXTRA_ANTI_MP_SUCCESS, success))
+            }
+        }
+        antiMpCommandReceiver = receiver
+        val filter = IntentFilter(ACTION_ANTI_MP_SEND)
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(receiver, filter)
+    }
+
+    private fun unregisterAntiMpCommandReceiver() {
+        antiMpCommandReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) { } }
+        antiMpCommandReceiver = null
     }
 
     private fun applyChatModePrefix() {
