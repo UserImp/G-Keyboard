@@ -701,6 +701,10 @@ class MainActivity : Activity() {
         content.setPadding(inset, content.paddingTop, inset, content.paddingBottom)
         val form = createEditorForm()
         val name = field("Название", initial, form)
+        val compactInputHeight = (40 * resources.displayMetrics.density).toInt()
+        name.minHeight = compactInputHeight
+        name.maxHeight = compactInputHeight
+        name.layoutParams = name.layoutParams.apply { height = compactInputHeight }
         editorActions(form, "Сохранить", "← Назад", {
             val value = name.text.toString().trim()
             if (value.isBlank()) { name.error = "Введите название"; return@editorActions }
