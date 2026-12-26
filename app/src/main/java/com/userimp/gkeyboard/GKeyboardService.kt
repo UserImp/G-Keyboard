@@ -191,7 +191,8 @@ class GKeyboardService : InputMethodService() {
                 // Expanded panels: Commands and text-entry input, which needs
                 // extra room above the on-screen text keyboard.
                 val targetHeight = when (screen) {
-                    Screen.KEYBOARD -> (if (keyboardBaseHeightPx > 0) keyboardBaseHeightPx else lastKeyboardHeightPx) +
+                    Screen.KEYBOARD -> if (pendingSpecGotoId.isNotBlank()) ViewGroup.LayoutParams.WRAP_CONTENT else
+                        (if (keyboardBaseHeightPx > 0) keyboardBaseHeightPx else lastKeyboardHeightPx) +
                         if (!symbols && suggestionsRow?.visibility == View.VISIBLE) dp(28) else 0
                     Screen.ADMIN_COMMANDS, Screen.SPEC_ACTIVE, Screen.PUNISHMENT_TEMPLATES, Screen.QUICK_RESPONSE_TEMPLATES -> minOf(
                         lastKeyboardHeightPx + dp(55),
@@ -318,8 +319,18 @@ class GKeyboardService : InputMethodService() {
     private fun populateKeyboard(root: LinearLayout) {
         if (pendingSpecGotoId.isNotBlank()) {
             val pendingId = pendingSpecGotoId
-            val pendingBar = horizontal()
-            pendingBar.addView(actionTile("К игроку", true) {
+            // A dedicated compact panel: only these two vertically stacked actions
+            // are shown while the player target is waiting for confirmation.
+            val pendingPanel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(5), dp(5), dp(5), dp(5))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(11).toFloat()
+                    setColor(Color.rgb(25, 19, 35))
+                    setStroke(dp(1), Color.rgb(139, 92, 190))
+                }
+            }
+            pendingPanel.addView(actionTile("К игроку", true) {
                 if (pendingSpecGotoId == pendingId) {
                     sendCommand("/goto $pendingId")
                     pendingSpecGotoId = ""
@@ -327,14 +338,15 @@ class GKeyboardService : InputMethodService() {
                     screen = Screen.KEYBOARD
                     refreshKeyboard()
                 }
-            }, weightedParams(1f, 34))
-            pendingBar.addView(actionTile("Вернуться к клавиатуре") {
+            }, LinearLayout.LayoutParams(-1, dp(42)).apply { setMargins(0, 0, 0, dp(5)) })
+            pendingPanel.addView(actionTile("Вернуться к клавиатуре") {
                 pendingSpecGotoId = ""
                 activeSpecId = ""
                 screen = Screen.KEYBOARD
                 refreshKeyboard()
-            }, weightedParams(1f, 34))
-            root.addView(pendingBar)
+            }, LinearLayout.LayoutParams(-1, dp(42)))
+            root.addView(pendingPanel, LinearLayout.LayoutParams(-1, -2))
+            return
         }
         if (specReturnAvailable && returnToSpecId.isNotBlank()) {
             val specBar = horizontal()
@@ -1920,6 +1932,7 @@ class GKeyboardService : InputMethodService() {
                 refreshKeyboard()
             }
         }
+        tile("Заспавнить", "/spawn") { runForTarget("/spawn") }
         tile("Починить ТС", "/fixcar") { runForTarget("/fixcar") }
         tile("Перевернуть ТС", "/flip") { runForTarget("/flip") }
         tile("Подкинуть", "/slap") { runForTarget("/slap") }
