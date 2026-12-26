@@ -1,6 +1,10 @@
 package com.userimp.gkeyboard
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -42,6 +46,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
     private var antiMpOverlay: AntiMpCrossView? = null
     private var antiMpWindowParams: WindowManager.LayoutParams? = null
     private var antiMpPrefsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var antiMpResultReceiver: BroadcastReceiver? = null
     private var pendingAntiMpReport: JSONObject? = null
     private var pendingAntiMpCommand: String = ""
     private var pendingAntiMpStage: Int = 0
@@ -74,6 +79,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         val current = rootInActiveWindow?.packageName?.toString()
         if (current != null && (current in gamePackages || current == "com.grand.cr")) startGameSession(current)
         registerAntiMpPreferences()
+        registerAntiMpResultReceiver()
         updateAntiMpOverlay()
     }
 
@@ -171,7 +177,6 @@ class ReportChatAccessibilityService : AccessibilityService() {
     )
 
     private fun scanActiveWindow() {
-        confirmPendingAntiMpSubmission()
         val root = rootInActiveWindow ?: return
         val visibleText = ArrayList<VisibleText>()
         try {
@@ -597,93 +602,60 @@ class ReportChatAccessibilityService : AccessibilityService() {
         pendingAntiMpReport = JSONObject(report.toString())
         pendingAntiMpCommand = command
         pendingAntiMpStage = 0
-        pendingAntiMpObserved = true
-        Toast.makeText(this, "Анти-МП: жду фактической отправки ответа", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Анти-МП: отправляю ответ через KSG Keyboard", Toast.LENGTH_SHORT).show()
     }
 
-    /**
-     * A successful Accessibility action only means the text was inserted; it
-     * does not prove that Grand Mobile submitted it. Keep the report until the
-     * exact draft is observed and the game's input field subsequently clears.
-     */
-    private fun confirmPendingAntiMpSubmission() {
-        val report = pendingAntiMpReport ?: return
-        val root = findGrandMobileWindowRoot() ?: return
-        try {
-            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-                ?: findFocusedEditableNode(root)
-                ?: return
-            val currentText = focused.text?.toString().orEmpty().trim()
-            focused.recycle()
-            if (currentText == pendingAntiMpCommand.trim()) {
-                pendingAntiMpObserved = true
-                return
-            }
-            if (currentText.isNotEmpty() || !pendingAntiMpObserved) return
-
-            if (pendingAntiMpStage == 0) {
-                val settings = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
-                val action = settings.getString("anti_mp_action", "").orEmpty().trim()
-                if (action.isNotBlank()) {
-                    val nextCommand = action + " " + report.optString("player_id")
-                    pendingAntiMpCommand = nextCommand
-                    pendingAntiMpStage = 1
-                    pendingAntiMpObserved = sendAntiMpCommand(nextCommand)
-                    if (!pendingAntiMpObserved) {
-                        pendingAntiMpCommand = ""
-                        return
-                    }
-                    Toast.makeText(this, "Ответ отправлен. Ожидаю отправки команды действия", Toast.LENGTH_SHORT).show()
+    private fun registerAntiMpResultReceiver() {
+        if (antiMpResultReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != ACTION_ANTI_MP_RESULT) return
+                val command = intent.getStringExtra(EXTRA_ANTI_MP_COMMAND).orEmpty()
+                val success = intent.getBooleanExtra(EXTRA_ANTI_MP_SUCCESS, false)
+                if (pendingAntiMpReport == null || command != pendingAntiMpCommand) return
+                if (!success) {
+                    Toast.makeText(this@ReportChatAccessibilityService, "KSG Keyboard не смог отправить команду. Репорт сохранён.", Toast.LENGTH_LONG).show()
                     return
                 }
+                val report = pendingAntiMpReport ?: return
+                if (pendingAntiMpStage == 0) {
+                    val action = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+                        .getString("anti_mp_action", "").orEmpty().trim()
+                    if (action.isNotBlank()) {
+                        val nextCommand = "$action ${report.optString("player_id")}"
+                        pendingAntiMpStage = 1
+                        pendingAntiMpCommand = nextCommand
+                        if (sendAntiMpCommand(nextCommand)) {
+                            Toast.makeText(this@ReportChatAccessibilityService, "Ответ отправлен. Выполняю дополнительное действие", Toast.LENGTH_SHORT).show()
+                            return
+                        }
+                        Toast.makeText(this@ReportChatAccessibilityService, "Не удалось передать дополнительную команду. Репорт сохранён.", Toast.LENGTH_LONG).show()
+                        return
+                    }
+                }
+                removeAntiMpReport(report)
+                pendingAntiMpReport = null
+                pendingAntiMpCommand = ""
+                pendingAntiMpObserved = false
+                pendingAntiMpStage = 0
+                Toast.makeText(this@ReportChatAccessibilityService, "Анти-МП: команда отправлена, репорт удалён", Toast.LENGTH_SHORT).show()
+                updateAntiMpOverlay()
             }
-
-            removeAntiMpReport(report)
-            pendingAntiMpReport = null
-            pendingAntiMpCommand = ""
-            pendingAntiMpObserved = false
-            pendingAntiMpStage = 0
-            Toast.makeText(this, "Анти-МП: отправка подтверждена, репорт удалён", Toast.LENGTH_SHORT).show()
-            updateAntiMpOverlay()
-        } finally {
-            root.recycle()
         }
+        antiMpResultReceiver = receiver
+        val filter = IntentFilter(ACTION_ANTI_MP_RESULT)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(receiver, filter)
     }
 
     private fun sendAntiMpCommand(command: String): Boolean {
         if (Build.VERSION.SDK_INT < 21) return false
-        val root = findGrandMobileWindowRoot() ?: return false
-        try {
-            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            val target = if (focused?.isEditable == true && focused.isEnabled) {
-                focused
-            } else {
-                focused?.recycle()
-                findFocusedEditableNode(root)
-            } ?: return false
-
-            return try {
-                val args = Bundle().apply {
-                    putCharSequence(
-                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                        command
-                    )
-                }
-                val textSet = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-                if (!textSet) return false
-
-                // Try the game's IME action, but never treat its return value as
-                // proof of submission. Confirmation happens only after the exact
-                // draft is observed and the input field clears.
-                target.performAction(
-                    AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id
-                )
-                true
-            } finally {
-                target.recycle()
-            }
-        } finally {
-            root.recycle()
+        return try {
+            sendBroadcast(Intent(ACTION_ANTI_MP_SEND).setPackage(packageName)
+                .putExtra(EXTRA_ANTI_MP_COMMAND, command))
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -863,11 +835,17 @@ class ReportChatAccessibilityService : AccessibilityService() {
         antiMpPrefsListener?.let {
             getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(it)
         }
+        antiMpResultReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) { } }
+        antiMpResultReceiver = null
         hideAntiMpOverlay()
         super.onDestroy()
     }
 
     companion object {
+        private const val ACTION_ANTI_MP_SEND = "com.userimp.gkeyboard.action.ANTI_MP_SEND"
+        private const val ACTION_ANTI_MP_RESULT = "com.userimp.gkeyboard.action.ANTI_MP_RESULT"
+        private const val EXTRA_ANTI_MP_COMMAND = "anti_mp_command"
+        private const val EXTRA_ANTI_MP_SUCCESS = "anti_mp_success"
         const val PREFS = "ksg_observer"
         const val KEY = "captured_player_lines"
         private const val KEY_KNOWN = "known_report_fingerprints"
