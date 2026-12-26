@@ -457,12 +457,16 @@ class ReportChatAccessibilityService : AccessibilityService() {
         if (!settings.getBoolean("anti_mp_enabled", false)) return emptyList()
         val trigger = settings.getString("anti_mp_trigger", "+") ?: "+"
         if (trigger.isEmpty()) return emptyList()
+        val enabledSince = settings.getLong("anti_mp_enabled_since", Long.MAX_VALUE)
         val raw = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY, "[]") ?: "[]"
         val array = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
         val matches = mutableListOf<JSONObject>()
         for (i in 0 until array.length()) {
             val item = array.optJSONObject(i) ?: continue
-            if (item.optString("message") == trigger && item.optString("player_id").isNotBlank()) {
+            val receivedAt = item.optLong("received_at", 0L)
+            if (receivedAt >= enabledSince && item.optString("message") == trigger &&
+                item.optString("player_id").isNotBlank()
+            ) {
                 matches.add(item)
             }
         }
@@ -535,7 +539,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         }
         val authorId = report.optString("player_id")
         val action = settings.getString("anti_mp_action", "").orEmpty().trim()
-        if (!sendAntiMpCommand("/ans $reply")) {
+        if (!sendAntiMpCommand("/ans $authorId $reply")) {
             Toast.makeText(this, "Не удалось отправить ответ: открой чат Grand Mobile", Toast.LENGTH_SHORT).show()
             return
         }
@@ -632,39 +636,54 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val cx = w / 2f
             val cy = h / 2f
             val unit = w / 12f
+
+            // Dark round emblem with a bright red neon outline.
             paint.style = Paint.Style.FILL
-            paint.color = Color.rgb(28, 8, 16)
-            paint.setShadowLayer(unit * 1.4f, 0f, unit * 0.4f, Color.RED)
-            val path = Path().apply {
-                moveTo(cx - unit * 2, cy - unit * 5.5f)
-                lineTo(cx, cy - unit * 3.5f)
-                lineTo(cx + unit * 2, cy - unit * 5.5f)
-                lineTo(cx + unit * 2.8f, cy - unit * 2.8f)
-                lineTo(cx + unit * 5.5f, cy - unit * 2)
-                lineTo(cx + unit * 3.5f, cy)
-                lineTo(cx + unit * 5.5f, cy + unit * 2)
-                lineTo(cx + unit * 2.8f, cy + unit * 2.8f)
-                lineTo(cx + unit * 2, cy + unit * 5.5f)
-                lineTo(cx, cy + unit * 3.5f)
-                lineTo(cx - unit * 2, cy + unit * 5.5f)
-                lineTo(cx - unit * 2.8f, cy + unit * 2.8f)
-                lineTo(cx - unit * 5.5f, cy + unit * 2)
-                lineTo(cx - unit * 3.5f, cy)
-                lineTo(cx - unit * 5.5f, cy - unit * 2)
-                lineTo(cx - unit * 2.8f, cy - unit * 2.8f)
-                close()
-            }
-            canvas.drawPath(path, paint)
+            paint.color = Color.rgb(25, 7, 15)
+            paint.setShadowLayer(unit * 1.5f, 0f, unit * 0.3f, Color.rgb(255, 25, 55))
+            canvas.drawCircle(cx, cy + unit * 0.7f, unit * 4.5f, paint)
             paint.clearShadowLayer()
+
             paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeJoin = Paint.Join.ROUND
             paint.strokeWidth = unit * 0.55f
-            paint.color = Color.rgb(236, 75, 92)
-            canvas.drawPath(path, paint)
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = unit * 0.45f
-            paint.color = Color.rgb(255, 180, 183)
-            canvas.drawLine(cx - unit * 1.4f, cy - unit * 1.4f, cx + unit * 1.4f, cy + unit * 1.4f, paint)
-            canvas.drawLine(cx + unit * 1.4f, cy - unit * 1.4f, cx - unit * 1.4f, cy + unit * 1.4f, paint)
+            paint.color = Color.rgb(255, 48, 76)
+            paint.setShadowLayer(unit * 1.2f, 0f, 0f, Color.RED)
+            canvas.drawCircle(cx, cy + unit * 0.7f, unit * 4.5f, paint)
+
+            // Two curved horns rising from the top of the emblem.
+            val leftHorn = Path().apply {
+                moveTo(cx - unit * 2.8f, cy - unit * 2.1f)
+                cubicTo(cx - unit * 5.8f, cy - unit * 4.0f,
+                    cx - unit * 5.8f, cy - unit * 6.0f,
+                    cx - unit * 4.1f, cy - unit * 6.0f)
+                cubicTo(cx - unit * 4.0f, cy - unit * 4.6f,
+                    cx - unit * 2.9f, cy - unit * 4.1f,
+                    cx - unit * 1.8f, cy - unit * 3.4f)
+            }
+            val rightHorn = Path().apply {
+                moveTo(cx + unit * 2.8f, cy - unit * 2.1f)
+                cubicTo(cx + unit * 5.8f, cy - unit * 4.0f,
+                    cx + unit * 5.8f, cy - unit * 6.0f,
+                    cx + unit * 4.1f, cy - unit * 6.0f)
+                cubicTo(cx + unit * 4.0f, cy - unit * 4.6f,
+                    cx + unit * 2.9f, cy - unit * 4.1f,
+                    cx + unit * 1.8f, cy - unit * 3.4f)
+            }
+            canvas.drawPath(leftHorn, paint)
+            canvas.drawPath(rightHorn, paint)
+            paint.clearShadowLayer()
+
+            // Illuminated X in the center.
+            paint.strokeWidth = unit * 0.62f
+            paint.color = Color.rgb(255, 190, 198)
+            paint.setShadowLayer(unit * 0.8f, 0f, 0f, Color.rgb(255, 65, 90))
+            canvas.drawLine(cx - unit * 1.6f, cy - unit * 0.9f,
+                cx + unit * 1.6f, cy + unit * 2.3f, paint)
+            canvas.drawLine(cx + unit * 1.6f, cy - unit * 0.9f,
+                cx - unit * 1.6f, cy + unit * 2.3f, paint)
+            paint.clearShadowLayer()
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
