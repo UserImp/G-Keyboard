@@ -379,6 +379,27 @@ class GKeyboardService : InputMethodService() {
             screen = Screen.SPEC_ID
             refreshKeyboard()
         }, weightedParams(1f, 31))
+        val antiMpPrefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        lateinit var antiMpButton: Button
+        fun updateAntiMpButton() {
+            val enabled = antiMpPrefs.getBoolean("anti_mp_enabled", false)
+            antiMpButton.text = "МП"
+            antiMpButton.contentDescription = if (enabled) "Анти-МП включён" else "Анти-МП выключен"
+            antiMpButton.setTextColor(if (enabled) Color.rgb(145, 225, 160) else Color.rgb(190, 180, 195))
+            antiMpButton.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(9).toFloat()
+                setColor(if (enabled) Color.rgb(25, 55, 37) else Color.rgb(43, 36, 52))
+                setStroke(dp(1), if (enabled) Color.rgb(75, 165, 100) else Color.rgb(85, 72, 98))
+            }
+        }
+        antiMpButton = keyButton("МП") {
+            val enabled = antiMpPrefs.getBoolean("anti_mp_enabled", false)
+            antiMpPrefs.edit().putBoolean("anti_mp_enabled", !enabled).apply()
+            updateAntiMpButton()
+        }.apply { textSize = 16f }
+        updateAntiMpButton()
+        categories.addView(antiMpButton, weightedParams(0.48f, 34))
         lateinit var chatModeButton: Button
         chatModeButton = keyButton("◈") { showChatModeMenu(chatModeButton) }.apply {
             text = if (idModeIndicator) "ID" else chatMode.name
