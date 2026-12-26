@@ -1169,9 +1169,9 @@ class MainActivity : Activity() {
     private fun showQuickResponseEditor(existing: QuickResponse?) {
         base("Быстрый ответ")
         val form = createEditorForm()
-        val name = field("Название", existing?.name.orEmpty(), form)
-        val command = field("Команда (если нужна)", existing?.command.orEmpty(), form)
-        val message = field("Текст", existing?.text.orEmpty(), form)
+        val name = field("Название", existing?.name.orEmpty(), form, 40)
+        val command = field("Команда (если нужна)", existing?.command.orEmpty(), form, 40)
+        val message = field("Текст", existing?.text.orEmpty(), form, 40)
         editorActions(form, "Сохранить", "Отменить", {
             val n = name.text.toString().trim()
             val cmd = command.text.toString().trim()
@@ -1242,10 +1242,10 @@ class MainActivity : Activity() {
     private fun showEditor(existing: PunishmentTemplate?) {
         base("$selectedCategory:")
         val form = createEditorForm()
-        val name = field("Название", existing?.name.orEmpty(), form)
-        val command = field("Команда", existing?.command.orEmpty(), form)
-        val time = field("Время (если нужно)", existing?.time.orEmpty(), form)
-        val reason = field("Причина", existing?.reason.orEmpty(), form)
+        val name = field("Название", existing?.name.orEmpty(), form, 40)
+        val command = field("Команда", existing?.command.orEmpty(), form, 40)
+        val time = field("Время (если нужно)", existing?.time.orEmpty(), form, 40)
+        val reason = field("Причина", existing?.reason.orEmpty(), form, 40)
         editorActions(form, "Сохранить", "← Назад", {
             val n = name.text.toString().trim()
             val c = command.text.toString().trim()
@@ -1402,7 +1402,7 @@ class MainActivity : Activity() {
         return column
     }
 
-    private fun field(label: String, value: String, parent: LinearLayout = content): EditText {
+    private fun field(label: String, value: String, parent: LinearLayout = content, heightDp: Int = 64): EditText {
         parent.addView(TextView(this).apply {
             text = label
             textSize = 17f
@@ -1432,7 +1432,7 @@ class MainActivity : Activity() {
         val widthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
         // Единая высота для всех полей; в альбомной ориентации немного компактнее.
         // Фиксируем высоту самого поля, а не рассчитываем её по ширине экрана.
-        val inputHeight = (64 * resources.displayMetrics.density).toInt()
+        val inputHeight = (heightDp * resources.displayMetrics.density).toInt()
         input.minHeight = inputHeight
         input.maxHeight = inputHeight
         input.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
