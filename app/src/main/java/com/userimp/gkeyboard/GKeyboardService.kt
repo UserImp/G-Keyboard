@@ -399,7 +399,7 @@ class GKeyboardService : InputMethodService() {
                     .apply()
             }
         }
-        addAction(root, "У нас проблемы!", danger = true) { screen=Screen.COORDINATE_MAP; refreshKeyboard() }
+        addAction(root, "У нас проблемы!") { screen=Screen.COORDINATE_MAP; refreshKeyboard() }
     }
 
     private fun observerButtonLabel(): String {
@@ -1196,7 +1196,7 @@ class GKeyboardService : InputMethodService() {
                             else -> null
                         }
                     }
-                ) { player, skin -> sendCommand("/setskin $player $skin") }
+                ) { player, skin -> sendCommand("/setskin $player $skin"); Unit }
             },
             Triple("Актив" to 40, null as String?) {
                 screen = Screen.ACTIVITY
