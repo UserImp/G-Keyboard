@@ -185,6 +185,15 @@ class GKeyboardService : InputMethodService() {
             capsLocked = false
             shiftOnce = true
         }
+        // Consume the saved vehicle-position command only when Grand Mobile's
+        // own chat editor is opened. Keep it queued if the editor is unavailable.
+        if (info?.packageName == "com.grand.cr") {
+            val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+            val queued = prefs.getString("coordinate_pending_getcarpos", "").orEmpty()
+            if (queued.isNotBlank() && currentInputConnection != null && sendCommand(queued)) {
+                prefs.edit().remove("coordinate_pending_getcarpos").apply()
+            }
+        }
         startClipboardMonitoring()
         refreshKeyboard()
     }
@@ -2815,12 +2824,12 @@ class GKeyboardService : InputMethodService() {
         sendCommand(command)
     }
 
-    private fun sendCommand(command: String) {
+    private fun sendCommand(command: String): Boolean {
         val token = command.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
         val level = listedCommandLevel(token)
         if (level == 0) {
             showCommandLevelMissing()
-            return
+            return false
         }
         val outgoing = if (level != null && level > currentAdminLevel() && !command.trimStart().startsWith("/a ")) "/a $command" else command
         val connection = currentInputConnection
@@ -2836,8 +2845,9 @@ class GKeyboardService : InputMethodService() {
             } finally {
                 connection.endBatchEdit()
             }
-            pressEnter()
+            return pressEnter()
         }
+        return false
     }
 
     private fun pressEnter(): Boolean {
