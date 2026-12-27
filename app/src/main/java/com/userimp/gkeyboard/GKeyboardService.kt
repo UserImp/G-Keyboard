@@ -62,6 +62,7 @@ class GKeyboardService : InputMethodService() {
     private var commandInputHint = ""
     private var commandInputNumeric = false
     private var commandInputSecondNumeric = false
+    private var commandInputSecondOptional = false
     private var commandInputValidator: ((String) -> String?)? = null
     private var commandInputTwoValidator: ((String, String) -> String?)? = null
     private var commandInputValue = ""
@@ -298,11 +299,11 @@ class GKeyboardService : InputMethodService() {
     )
     // Marker centers measured on the user's 1536x1536 winter map.
     private val coordinateMarkerPixels = listOf(
-        128f to 103f, 1188f to 1183f, 1174f to 1150f, 1174f to 1106f, 1174f to 1073f,
-        1157f to 935f, 1117f to 942f, 1104f to 991f, 1191f to 924f, 1144f to 786f,
-        1198f to 740f, 1200f to 710f, 1230f to 664f, 1230f to 621f, 1223f to 544f,
-        1225f to 494f, 1197f to 465f, 1197f to 423f, 1184f to 381f, 1150f to 327f,
-        1184f to 279f, 1194f to 230f, 1195f to 183f, 1196f to 126f, 1188f to 82f
+        160f to 128f, 1460f to 1457f, 1493f to 1418f, 1497f to 1345f, 1494f to 1308f,
+        1470f to 1167f, 1380f to 1180f, 1360f to 1240f, 1480f to 1150f, 1420f to 980f,
+        1490f to 912f, 1498f to 888f, 1505f to 829f, 1505f to 770f, 1520f to 680f,
+        1525f to 615f, 1495f to 580f, 1495f to 530f, 1480f to 478f, 1440f to 405f,
+        1480f to 350f, 1495f to 285f, 1500f to 235f, 1500f to 160f, 1490f to 105f
     )
 
     private fun showCoordinateMap(root: LinearLayout) {
@@ -379,9 +380,15 @@ class GKeyboardService : InputMethodService() {
         addHeading(root, "${p.first}  ${p.second}  ${p.third}")
         addAction(root, "Полетели", azure = true) {
             val id = coordinatePlayerId
+            val vehicleId = coordinateVehicleId
             screen = Screen.KEYBOARD
             refreshKeyboard()
             sendCommand("/getplayerpos $id ${p.first} ${p.second} ${p.third}")
+            if (vehicleId.isNotBlank()) {
+                getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).edit()
+                    .putString("coordinate_pending_getcarpos", "/getcarpos $vehicleId ${p.first} ${p.second} ${p.third}")
+                    .apply()
+            }
         }
         addAction(root, "У нас проблемы!", danger = true) { screen=Screen.COORDINATE_MAP; refreshKeyboard() }
     }
@@ -1368,12 +1375,20 @@ class GKeyboardService : InputMethodService() {
                 }) { target, days -> sendCommand("/checkpunish $target $days") }
         }
         tile("ТП по координатам", "/getplayerpos") {
-            beginCommandInput("ТП по координатам", "ID игрока", true,
-                validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID игрока" },
-                backScreen = Screen.ADMIN_COMMANDS
-            ) { value ->
-                coordinatePlayerId = value
-                coordinateVehicleId = ""
+            beginTwoCommandInputs(
+                "ТП по координатам", "ID игрока", "ID транспорта (необязательно)",
+                firstNumeric = true, secondNumeric = true, secondOptional = true,
+                backScreen = Screen.ADMIN_COMMANDS,
+                validate = { player, vehicle ->
+                    when {
+                        player.toIntOrNull() == null -> "Введите корректный ID игрока"
+                        vehicle.isNotBlank() && vehicle.toIntOrNull() == null -> "Введите корректный ID транспорта"
+                        else -> null
+                    }
+                }
+            ) { player, vehicle ->
+                coordinatePlayerId = player
+                coordinateVehicleId = vehicle
                 selectedCoordinateIndex = -1
                 screen = Screen.COORDINATE_MAP
                 refreshKeyboard()
@@ -1623,6 +1638,7 @@ class GKeyboardService : InputMethodService() {
     private fun beginTwoCommandInputs(
         title: String, firstHint: String, secondHint: String,
         firstNumeric: Boolean = false, secondNumeric: Boolean = false,
+        secondOptional: Boolean = false,
         validate: ((String, String) -> String?)? = null,
         backScreen: Screen = Screen.ADMIN_COMMANDS,
         onSubmit: (String, String) -> Unit
@@ -1632,6 +1648,7 @@ class GKeyboardService : InputMethodService() {
         commandInputHint = firstHint
         commandInputNumeric = firstNumeric
         commandInputSecondNumeric = secondNumeric
+        commandInputSecondOptional = secondOptional
         commandInputValidator = null
         commandInputTwoValidator = validate
         commandInputValue = ""
@@ -1813,7 +1830,7 @@ class GKeyboardService : InputMethodService() {
         if (commandInputSecondHint != null && commandInputStep == 0) {
             commandInputStep = 1; refreshKeyboard(); return
         }
-        if (commandInputSecondHint != null && second.isBlank()) {
+        if (commandInputSecondHint != null && second.isBlank() && !commandInputSecondOptional) {
             android.widget.Toast.makeText(this, "Заполните второе поле", android.widget.Toast.LENGTH_SHORT).show(); return
         }
         val one = commandInputSubmit
