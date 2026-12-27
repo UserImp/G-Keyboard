@@ -199,7 +199,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 .thenBy { it.left }
         )
         val lines = visibleText.map { it.text }
-        captureVisiblePlayerNames(lines)
+        captureVisiblePlayerNames(lines, visibleText)
         val signature = lines.joinToString("\n")
         if (signature == lastSnapshot) {
             // Keep retrying the floating Anti-MP control even when chat text
@@ -216,7 +216,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
      * nickname, bracketed ID and message as separate adjacent text nodes, so
      * inspect short joined windows as well as individual lines.
      */
-    private fun captureVisiblePlayerNames(lines: List<String>) {
+    private fun captureVisiblePlayerNames(lines: List<String>, visibleText: List<VisibleText>) {
         val candidates = LinkedHashSet<String>()
         candidates.addAll(lines.map { it.trim() }.filter { it.isNotEmpty() })
         for (start in lines.indices) {
@@ -228,22 +228,63 @@ class ReportChatAccessibilityService : AccessibilityService() {
             }
         }
 
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        val editor = prefs.edit()
-        var changed = false
+        val namesById = LinkedHashMap<String, String>()
+        // First, keep the existing reliable source: explicit Nick[ID] chat headers.
         for (candidate in candidates) {
             for (match in PLAYER_HEADER_PARTS.findAll(candidate)) {
                 val nick = match.groupValues[1].trim()
                 val playerId = match.groupValues[2].trim()
-                if (nick.isBlank() || playerId.isBlank()) continue
-                val previousNick = prefs.getString("spec_nick_$playerId", "").orEmpty()
-                val previousSeen = prefs.getLong("spec_nick_seen_$playerId", 0L)
-                if (previousNick != nick || now - previousSeen >= 60_000L) {
-                    editor.putString("spec_nick_$playerId", nick)
-                        .putLong("spec_nick_seen_$playerId", now)
-                    changed = true
+                if (nick.isNotBlank() && playerId.isNotBlank()) namesById[playerId] = nick
+            }
+        }
+
+        // When spectating, Grand Mobile draws the target's nickname above the
+        // character and an ID/level row immediately below it. Accessibility may
+        // expose these as separate text nodes, so pair them by screen position.
+        val nickPattern = Regex("""^[A-Za-zА-Яа-яЁё0-9_]{2,24}$""")
+        val idLevelPattern = Regex("""^(\d{1,6})\s+\d{1,3}\s*LVL$""", RegexOption.IGNORE_CASE)
+        val plainIdPattern = Regex("""^\d{1,6}$""")
+        val levelPattern = Regex("""^\d{1,3}\s*LVL$""", RegexOption.IGNORE_CASE)
+        val ordered = visibleText.sortedBy { it.centerY }
+        for (index in ordered.indices) {
+            val levelLine = ordered[index]
+            val combined = idLevelPattern.matchEntire(levelLine.text.trim())
+            var playerId = combined?.groupValues?.getOrNull(1).orEmpty()
+            var idLineIndex = index
+            if (playerId.isBlank() && levelPattern.matches(levelLine.text.trim()) && index > 0) {
+                val possibleId = ordered[index - 1]
+                if (plainIdPattern.matches(possibleId.text.trim()) &&
+                    kotlin.math.abs(possibleId.centerY - levelLine.centerY) <= 55 &&
+                    kotlin.math.abs(possibleId.left - levelLine.left) <= 260
+                ) {
+                    playerId = possibleId.text.trim()
+                    idLineIndex = index - 1
                 }
+            }
+            if (playerId.isBlank()) continue
+            val idLine = ordered[idLineIndex]
+            val nick = ordered.asSequence()
+                .filter { it.centerY < idLine.centerY && idLine.centerY - it.centerY <= 125 }
+                .filter { kotlin.math.abs(it.left - idLine.left) <= 320 }
+                .filter { nickPattern.matches(it.text.trim()) }
+                .maxByOrNull { it.centerY }
+                ?.text?.trim()
+                ?: continue
+            namesById[playerId] = nick
+        }
+
+        if (namesById.isEmpty()) return
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val editor = prefs.edit()
+        var changed = false
+        for ((playerId, nick) in namesById) {
+            val previousNick = prefs.getString("spec_nick_$playerId", "").orEmpty()
+            val previousSeen = prefs.getLong("spec_nick_seen_$playerId", 0L)
+            if (previousNick != nick || now - previousSeen >= 60_000L) {
+                editor.putString("spec_nick_$playerId", nick)
+                    .putLong("spec_nick_seen_$playerId", now)
+                changed = true
             }
         }
         if (changed) editor.apply()
