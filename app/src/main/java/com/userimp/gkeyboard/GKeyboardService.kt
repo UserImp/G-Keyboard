@@ -240,11 +240,16 @@ class GKeyboardService : InputMethodService() {
             }
             root.removeAllViews()
             observerButton = null
-            // Keep the keyboard surface opaque on every screen so the game image
-            // cannot bleed through the keyboard panel.
-            root.setPadding(dp(3), dp(3), dp(3), dp(3))
+            // The coordinate map is an overlay on the game: keep its surrounding
+            // area fully transparent while preserving the title and Back button.
+            root.setPadding(if (screen == Screen.COORDINATE_MAP) 0 else dp(3),
+                if (screen == Screen.COORDINATE_MAP) 0 else dp(3),
+                if (screen == Screen.COORDINATE_MAP) 0 else dp(3),
+                if (screen == Screen.COORDINATE_MAP) 0 else dp(3))
             root.gravity = Gravity.NO_GRAVITY
-            root.background = GradientDrawable(
+            root.background = if (screen == Screen.COORDINATE_MAP) {
+                android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            } else GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.rgb(15, 13, 23), Color.rgb(25, 19, 35), Color.rgb(12, 11, 18))
             ).apply { setStroke(dp(1), Color.rgb(75, 54, 98)); cornerRadius = dp(14).toFloat() }
@@ -318,6 +323,7 @@ class GKeyboardService : InputMethodService() {
     private fun showCoordinateMap(root: LinearLayout) {
         addHeading(root, "Выберите точку на карте · 25 точек")
         val mapView = object : View(this) {
+            init { setBackgroundColor(Color.TRANSPARENT); clipToOutline = false }
             private val bitmap = android.graphics.BitmapFactory.decodeStream(assets.open("ksg_winter_map.webp"))
             private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
             private val markerPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -377,6 +383,7 @@ class GKeyboardService : InputMethodService() {
                 }
                 clampOffsets()
                 canvas.save()
+                canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
                 canvas.translate(offsetX, offsetY)
                 canvas.scale(totalScale(), totalScale())
                 canvas.drawBitmap(bitmap, 0f, 0f, paint)
