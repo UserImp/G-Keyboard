@@ -321,7 +321,16 @@ class GKeyboardService : InputMethodService() {
     )
 
     private fun showCoordinateMap(root: LinearLayout) {
-        addHeading(root, "Выберите точку на карте · 25 точек")
+        val mapTitle = TextView(this).apply {
+            text = "Выберите одну из точек"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(255, 211, 112))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+        }
+        root.addView(mapTitle, LinearLayout.LayoutParams(-1, dp(28)))
         val mapView = object : View(this) {
             init { setBackgroundColor(Color.TRANSPARENT); clipToOutline = false }
             private val bitmap = android.graphics.BitmapFactory.decodeStream(assets.open("ksg_winter_map.webp"))
