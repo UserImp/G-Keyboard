@@ -53,6 +53,9 @@ class GKeyboardService : InputMethodService() {
     private val characterButtons = mutableListOf<Pair<Button, Char>>()
     private var screen = Screen.KEYBOARD
     private var playerId = ""
+    private var coordinatePlayerId = ""
+    private var coordinateVehicleId = ""
+    private var selectedCoordinateIndex = -1
     private var adminHelpId = ""
     private var commandInputTitle = ""
     private var commandInputBackScreen = Screen.ADMIN_COMMANDS
@@ -169,7 +172,7 @@ class GKeyboardService : InputMethodService() {
 
     private enum class Screen {
         KEYBOARD, ADMIN, ADMIN_COMMANDS, MOVEMENT, TELEPORTS, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
-        REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, NAVIGATOR_GROUPS, NAVIGATOR_ITEMS, NAVIGATOR_CONFIRM, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES, ACTIVITY
+        REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, NAVIGATOR_GROUPS, NAVIGATOR_ITEMS, NAVIGATOR_CONFIRM, COORDINATE_MAP, COORDINATE_CONFIRM, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES, ACTIVITY
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
@@ -266,6 +269,8 @@ class GKeyboardService : InputMethodService() {
                 Screen.NAVIGATOR_GROUPS -> showNavigatorGroups(root)
                 Screen.NAVIGATOR_ITEMS -> showNavigatorItems(root)
                 Screen.NAVIGATOR_CONFIRM -> showNavigatorConfirm(root)
+                Screen.COORDINATE_MAP -> showCoordinateMap(root)
+                Screen.COORDINATE_CONFIRM -> showCoordinateConfirm(root)
                 Screen.PUNISHMENT_ID -> showIdPad(root, "Наказание игроку", Screen.ADMIN)
                 Screen.PUNISHMENT_TYPES -> showPunishmentTypes(root)
                 Screen.PUNISHMENT_TEMPLATES -> showPunishmentTemplates(root)
@@ -274,6 +279,111 @@ class GKeyboardService : InputMethodService() {
             }
             renderedScreen = screen
         }
+    }
+
+    private val coordinatePoints = listOf(
+        Triple(-2381.92, 2506.64, 42.81), Triple(2711.45, -2684.55, 24.76),
+        Triple(2796.01, -2526.60, 21.67), Triple(2799.89, -2320.20, 19.37),
+        Triple(2801.30, -2157.08, 19.02), Triple(2719.60, -1508.57, 23.53),
+        Triple(2366.81, -1532.23, 23.54), Triple(2306.01, -1764.47, 21.96),
+        Triple(2729.44, -1446.36, 23.53), Triple(2506.04, -778.75, 11.87),
+        Triple(2763.47, -551.49, 23.19), Triple(2776.27, -420.69, 23.98),
+        Triple(2917.16, -194.37, 23.59), Triple(2921.50, 5.02, 23.18),
+        Triple(2884.25, 387.40, 23.99), Triple(2892.32, 624.93, 32.88),
+        Triple(2748.71, 760.20, 30.36), Triple(2751.14, 959.34, 25.50),
+        Triple(2685.89, 1167.52, 20.99), Triple(2534.86, 1427.85, 11.35),
+        Triple(2690.71, 1657.03, 16.35), Triple(2736.81, 1894.48, 16.18),
+        Triple(2743.12, 2110.98, 17.55), Triple(2750.98, 2392.17, 15.66),
+        Triple(2711.74, 2602.24, 16.14)
+    )
+    // Marker centers measured on the user's 1536x1536 winter map.
+    private val coordinateMarkerPixels = listOf(
+        128f to 103f, 1188f to 1183f, 1174f to 1150f, 1174f to 1106f, 1174f to 1073f,
+        1157f to 935f, 1117f to 942f, 1104f to 991f, 1191f to 924f, 1144f to 786f,
+        1198f to 740f, 1200f to 710f, 1230f to 664f, 1230f to 621f, 1223f to 544f,
+        1225f to 494f, 1197f to 465f, 1197f to 423f, 1184f to 381f, 1150f to 327f,
+        1184f to 279f, 1194f to 230f, 1195f to 183f, 1196f to 126f, 1188f to 82f
+    )
+
+    private fun showCoordinateMap(root: LinearLayout) {
+        addHeading(root, "Выберите точку на карте · 25 точек")
+        val mapView = object : View(this) {
+            private val bitmap = android.graphics.BitmapFactory.decodeStream(assets.open("ksg_winter_map.webp"))
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+            private val markerPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(205, 35, 48); style = android.graphics.Paint.Style.FILL }
+            private val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 25f; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; setShadowLayer(3f, 0f, 1f, Color.BLACK) }
+            private var scale = 1f
+            private var offsetX = 0f
+            private var offsetY = 0f
+            private var lastX = 0f
+            private var lastY = 0f
+            private var moving = false
+            private var downAt = 0L
+            private var downX = 0f
+            private var downY = 0f
+            private val detector = android.view.ScaleGestureDetector(this@GKeyboardService, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScale(d: android.view.ScaleGestureDetector): Boolean {
+                    scale = (scale * d.scaleFactor).coerceIn(1f, 5f)
+                    invalidate(); return true
+                }
+            })
+            private fun baseScale() = minOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val fit = baseScale()
+                val w = bitmap.width * fit * scale
+                val h = bitmap.height * fit * scale
+                if (offsetX == 0f && offsetY == 0f) { offsetX = (width - w) / 2f; offsetY = (height - h) / 2f }
+                canvas.save()
+                canvas.translate(offsetX, offsetY)
+                canvas.scale(fit * scale, fit * scale)
+                canvas.drawBitmap(bitmap, 0f, 0f, paint)
+                coordinateMarkerPixels.forEachIndexed { i, p ->
+                    canvas.drawCircle(p.first, p.second, 13f, markerPaint)
+                    canvas.drawText((i + 1).toString(), p.first, p.second + 8f, textPaint)
+                }
+                canvas.restore()
+            }
+            override fun onTouchEvent(e: MotionEvent): Boolean {
+                detector.onTouchEvent(e)
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { lastX=e.x; lastY=e.y; downX=e.x; downY=e.y; downAt=SystemClock.uptimeMillis(); moving=false; return true }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (!detector.isInProgress) {
+                            val dx=e.x-lastX; val dy=e.y-lastY
+                            if (kotlin.math.abs(e.x-downX)+kotlin.math.abs(e.y-downY)>dp(8)) moving=true
+                            if (moving) { offsetX+=dx; offsetY+=dy; invalidate() }
+                            lastX=e.x; lastY=e.y
+                        }; return true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (!moving && !detector.isInProgress) {
+                            val fit=baseScale()*scale
+                            val ix=(e.x-offsetX)/fit; val iy=(e.y-offsetY)/fit
+                            val hit=coordinateMarkerPixels.indexOfFirst { kotlin.math.hypot((ix-it.first).toDouble(),(iy-it.second).toDouble()) <= 30.0 }
+                            if (hit>=0) { selectedCoordinateIndex=hit; screen=Screen.COORDINATE_CONFIRM; refreshKeyboard() }
+                        }; performClick(); return true
+                    }
+                }; return true
+            }
+            override fun performClick(): Boolean { super.performClick(); return true }
+        }
+        root.addView(mapView, LinearLayout.LayoutParams(-1, 0, 1f))
+        addAction(root, "← Назад") { screen=Screen.ADMIN_COMMANDS; refreshKeyboard() }
+    }
+
+    private fun showCoordinateConfirm(root: LinearLayout) {
+        val p = coordinatePoints.getOrNull(selectedCoordinateIndex) ?: run { screen=Screen.COORDINATE_MAP; refreshKeyboard(); return }
+        addHeading(root, "Хьюстон на связи!")
+        addHeading(root, "Точка №${selectedCoordinateIndex + 1}")
+        addHeading(root, "${p.first}  ${p.second}  ${p.third}")
+        addAction(root, "Полетели", azure = true) {
+            val id = coordinatePlayerId
+            screen = Screen.KEYBOARD
+            refreshKeyboard()
+            sendCommand("/getplayerpos $id ${p.first} ${p.second} ${p.third}")
+        }
+        addAction(root, "У нас проблемы!", danger = true) { screen=Screen.COORDINATE_MAP; refreshKeyboard() }
     }
 
     private fun observerButtonLabel(): String {
@@ -1256,6 +1366,18 @@ class GKeyboardService : InputMethodService() {
                         else -> null
                     }
                 }) { target, days -> sendCommand("/checkpunish $target $days") }
+        }
+        tile("ТП по координатам", "/getplayerpos") {
+            beginCommandInput("ТП по координатам", "ID игрока", true,
+                validate = { value -> if (value.toIntOrNull() != null) null else "Введите корректный ID игрока" },
+                backScreen = Screen.ADMIN_COMMANDS
+            ) { value ->
+                coordinatePlayerId = value
+                coordinateVehicleId = ""
+                selectedCoordinateIndex = -1
+                screen = Screen.COORDINATE_MAP
+                refreshKeyboard()
+            }
         }
         idCommand("Активные наказания", "/getinfo")
         idCommand("Поднять игрока", "/heal")
