@@ -185,14 +185,13 @@ class GKeyboardService : InputMethodService() {
             capsLocked = false
             shiftOnce = true
         }
-        // Consume the saved vehicle-position command only when Grand Mobile's
-        // own chat editor is opened. Keep it queued if the editor is unavailable.
-        if (info?.packageName == "com.grand.cr") {
-            val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
-            val queued = prefs.getString("coordinate_pending_getcarpos", "").orEmpty()
-            if (queued.isNotBlank() && currentInputConnection != null && sendCommandResult(queued)) {
-                prefs.edit().remove("coordinate_pending_getcarpos").apply()
-            }
+        // Send the queued vehicle-position command on the next KSG Keyboard
+        // opening in any app, not only Grand Mobile. Keep it queued if sending fails.
+        val coordinatePrefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        val queuedVehicleCommand = coordinatePrefs.getString("coordinate_pending_getcarpos", "").orEmpty()
+        if (queuedVehicleCommand.isNotBlank() && currentInputConnection != null &&
+            sendCommandResult(queuedVehicleCommand)) {
+            coordinatePrefs.edit().remove("coordinate_pending_getcarpos").apply()
         }
         startClipboardMonitoring()
         refreshKeyboard()
