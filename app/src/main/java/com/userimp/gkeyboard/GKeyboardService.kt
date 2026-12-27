@@ -380,15 +380,8 @@ class GKeyboardService : InputMethodService() {
                 canvas.translate(offsetX, offsetY)
                 canvas.scale(totalScale(), totalScale())
                 canvas.drawBitmap(bitmap, 0f, 0f, paint)
-                // Keep the map clean at overview level. Markers become readable only after zooming in.
-                if (zoom >= 1.45f) {
-                    val markerScale = (1f / zoom).coerceIn(0.28f, 0.62f)
-                    coordinateMarkerPixels.forEachIndexed { i, p ->
-                        canvas.drawCircle(p.first, p.second, 8.5f * markerScale, markerPaint)
-                        textPaint.textSize = 18f * markerScale
-                        canvas.drawText((i + 1).toString(), p.first, p.second + 5.5f * markerScale, textPaint)
-                    }
-                }
+                // The numbered red markers are already printed on the source map.
+                // Do not draw a second set over them; their native size stays readable when zoomed.
                 canvas.restore()
             }
             override fun onTouchEvent(e: MotionEvent): Boolean {
