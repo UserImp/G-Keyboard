@@ -320,66 +320,117 @@ class GKeyboardService : InputMethodService() {
         val mapView = object : View(this) {
             private val bitmap = android.graphics.BitmapFactory.decodeStream(assets.open("ksg_winter_map.webp"))
             private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
-            private val markerPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(205, 35, 48); style = android.graphics.Paint.Style.FILL }
-            private val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 25f; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; setShadowLayer(3f, 0f, 1f, Color.BLACK) }
-            private var scale = 1f
+            private val markerPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(205, 35, 48); style = android.graphics.Paint.Style.FILL
+            }
+            private val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE; textAlign = android.graphics.Paint.Align.CENTER
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setShadowLayer(2f, 0f, 1f, Color.BLACK)
+            }
+            private var zoom = 1f
             private var offsetX = 0f
             private var offsetY = 0f
+            private var initialized = false
             private var lastX = 0f
             private var lastY = 0f
-            private var moving = false
-            private var downAt = 0L
             private var downX = 0f
             private var downY = 0f
-            private val detector = android.view.ScaleGestureDetector(this@GKeyboardService, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                override fun onScale(d: android.view.ScaleGestureDetector): Boolean {
-                    scale = (scale * d.scaleFactor).coerceIn(1f, 5f)
-                    invalidate(); return true
-                }
-            })
-            private fun baseScale() = minOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
+            private var moving = false
+
+            private fun fitScale(): Float = minOf(width / bitmap.width.toFloat(), height / bitmap.height.toFloat())
+            private fun totalScale() = fitScale() * zoom
+            private fun clampOffsets() {
+                val w = bitmap.width * totalScale()
+                val h = bitmap.height * totalScale()
+                offsetX = if (w <= width) (width - w) / 2f else offsetX.coerceIn(width - w, 0f)
+                offsetY = if (h <= height) (height - h) / 2f else offsetY.coerceIn(height - h, 0f)
+            }
+            private val detector = android.view.ScaleGestureDetector(this@GKeyboardService,
+                object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    override fun onScale(d: android.view.ScaleGestureDetector): Boolean {
+                        val oldScale = totalScale()
+                        val mapX = (d.focusX - offsetX) / oldScale
+                        val mapY = (d.focusY - offsetY) / oldScale
+                        zoom = (zoom * d.scaleFactor).coerceIn(1f, 6f)
+                        val newScale = totalScale()
+                        offsetX = d.focusX - mapX * newScale
+                        offsetY = d.focusY - mapY * newScale
+                        clampOffsets()
+                        invalidate()
+                        return true
+                    }
+                })
+
+            override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+                super.onSizeChanged(w, h, oldw, oldh)
+                initialized = false
+            }
             override fun onDraw(canvas: android.graphics.Canvas) {
                 super.onDraw(canvas)
-                val fit = baseScale()
-                val w = bitmap.width * fit * scale
-                val h = bitmap.height * fit * scale
-                if (offsetX == 0f && offsetY == 0f) { offsetX = (width - w) / 2f; offsetY = (height - h) / 2f }
+                if (!initialized && width > 0 && height > 0) {
+                    zoom = 1f
+                    val s = fitScale()
+                    offsetX = (width - bitmap.width * s) / 2f
+                    offsetY = (height - bitmap.height * s) / 2f
+                    initialized = true
+                }
+                clampOffsets()
                 canvas.save()
                 canvas.translate(offsetX, offsetY)
-                canvas.scale(fit * scale, fit * scale)
+                canvas.scale(totalScale(), totalScale())
                 canvas.drawBitmap(bitmap, 0f, 0f, paint)
-                coordinateMarkerPixels.forEachIndexed { i, p ->
-                    canvas.drawCircle(p.first, p.second, 13f, markerPaint)
-                    canvas.drawText((i + 1).toString(), p.first, p.second + 8f, textPaint)
+                // Keep the map clean at overview level. Markers become readable only after zooming in.
+                if (zoom >= 1.45f) {
+                    val markerScale = (1f / zoom).coerceIn(0.28f, 0.62f)
+                    coordinateMarkerPixels.forEachIndexed { i, p ->
+                        canvas.drawCircle(p.first, p.second, 8.5f * markerScale, markerPaint)
+                        textPaint.textSize = 18f * markerScale
+                        canvas.drawText((i + 1).toString(), p.first, p.second + 5.5f * markerScale, textPaint)
+                    }
                 }
                 canvas.restore()
             }
             override fun onTouchEvent(e: MotionEvent): Boolean {
                 detector.onTouchEvent(e)
                 when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { lastX=e.x; lastY=e.y; downX=e.x; downY=e.y; downAt=SystemClock.uptimeMillis(); moving=false; return true }
+                    MotionEvent.ACTION_DOWN -> {
+                        lastX = e.x; lastY = e.y; downX = e.x; downY = e.y; moving = false
+                        return true
+                    }
                     MotionEvent.ACTION_MOVE -> {
                         if (!detector.isInProgress) {
-                            val dx=e.x-lastX; val dy=e.y-lastY
-                            if (kotlin.math.abs(e.x-downX)+kotlin.math.abs(e.y-downY)>dp(8)) moving=true
-                            if (moving) { offsetX+=dx; offsetY+=dy; invalidate() }
-                            lastX=e.x; lastY=e.y
-                        }; return true
+                            val dx = e.x - lastX; val dy = e.y - lastY
+                            if (kotlin.math.abs(e.x - downX) + kotlin.math.abs(e.y - downY) > dp(8)) moving = true
+                            if (moving) {
+                                offsetX += dx; offsetY += dy
+                                clampOffsets()
+                                invalidate()
+                            }
+                            lastX = e.x; lastY = e.y
+                        }
+                        return true
                     }
                     MotionEvent.ACTION_UP -> {
                         if (!moving && !detector.isInProgress) {
-                            val fit=baseScale()*scale
-                            val ix=(e.x-offsetX)/fit; val iy=(e.y-offsetY)/fit
-                            val hit=coordinateMarkerPixels.indexOfFirst { kotlin.math.hypot((ix-it.first).toDouble(),(iy-it.second).toDouble()) <= 30.0 }
-                            if (hit>=0) { selectedCoordinateIndex=hit; screen=Screen.COORDINATE_CONFIRM; refreshKeyboard() }
-                        }; performClick(); return true
+                            val s = totalScale()
+                            val ix = (e.x - offsetX) / s
+                            val iy = (e.y - offsetY) / s
+                            val hit = coordinateMarkerPixels.indexOfFirst {
+                                kotlin.math.hypot((ix - it.first).toDouble(), (iy - it.second).toDouble()) <= 24.0
+                            }
+                            if (hit >= 0) { selectedCoordinateIndex = hit; screen = Screen.COORDINATE_CONFIRM; refreshKeyboard() }
+                        }
+                        performClick()
+                        return true
                     }
-                }; return true
+                }
+                return true
             }
             override fun performClick(): Boolean { super.performClick(); return true }
         }
         root.addView(mapView, LinearLayout.LayoutParams(-1, 0, 1f))
-        addAction(root, "← Назад") { screen=Screen.ADMIN_COMMANDS; refreshKeyboard() }
+        addAction(root, "← Назад") { screen = Screen.ADMIN_COMMANDS; refreshKeyboard() }
     }
 
     private fun showCoordinateConfirm(root: LinearLayout) {
