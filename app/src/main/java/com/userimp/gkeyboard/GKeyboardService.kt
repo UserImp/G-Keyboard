@@ -190,7 +190,7 @@ class GKeyboardService : InputMethodService() {
         if (info?.packageName == "com.grand.cr") {
             val prefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
             val queued = prefs.getString("coordinate_pending_getcarpos", "").orEmpty()
-            if (queued.isNotBlank() && currentInputConnection != null && sendCommand(queued)) {
+            if (queued.isNotBlank() && currentInputConnection != null && sendCommandResult(queued)) {
                 prefs.edit().remove("coordinate_pending_getcarpos").apply()
             }
         }
@@ -1196,7 +1196,7 @@ class GKeyboardService : InputMethodService() {
                             else -> null
                         }
                     }
-                ) { player, skin -> sendCommand("/setskin $player $skin"); Unit }
+                ) { player, skin -> sendCommand("/setskin $player $skin") }
             },
             Triple("Актив" to 40, null as String?) {
                 screen = Screen.ACTIVITY
@@ -2824,7 +2824,9 @@ class GKeyboardService : InputMethodService() {
         sendCommand(command)
     }
 
-    private fun sendCommand(command: String): Boolean {
+    private fun sendCommand(command: String) { sendCommandResult(command) }
+
+    private fun sendCommandResult(command: String): Boolean {
         val token = command.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
         val level = listedCommandLevel(token)
         if (level == 0) {
