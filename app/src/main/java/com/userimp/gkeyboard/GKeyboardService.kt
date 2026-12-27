@@ -109,15 +109,18 @@ class GKeyboardService : InputMethodService() {
     private var observerTextView: LinearLayout? = null
     private var observerClearFirstTapAt = 0L
     private var observerButton: Button? = null
+    private var observerRenderedRaw: String? = null
+    private var observerRenderedTarget: LinearLayout? = null
+    private val observerRefreshOnDataChange = Runnable {
+        updateObserverButtonCount()
+        if (screen == Screen.TELEPORT && observerTextView != null) renderObserverEntries()
+    }
     private val observerPrefs by lazy { getSharedPreferences("ksg_observer", MODE_PRIVATE) }
     private val observerPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "captured_player_lines") {
-            observerHandler.post {
-                updateObserverButtonCount()
-                if (screen == Screen.TELEPORT && observerTextView != null) renderObserverEntries()
-            }
-        } else if (activeSpecId.isNotBlank() &&
-            (key == "spec_nick_$activeSpecId" || key == "spec_nick_seen_$activeSpecId")
+            observerHandler.removeCallbacks(observerRefreshOnDataChange)
+            observerHandler.post(observerRefreshOnDataChange)
+        } else if (activeSpecId.isNotBlank() &&            (key == "spec_nick_$activeSpecId" || key == "spec_nick_seen_$activeSpecId")
         ) {
             observerHandler.post { if (screen == Screen.SPEC_ACTIVE) refreshKeyboard() }
         }
@@ -563,12 +566,15 @@ class GKeyboardService : InputMethodService() {
 
     private fun renderObserverEntries() {
         val target = observerTextView ?: return
-        val oldScroll = (target.parent as? android.widget.ScrollView)?.scrollY ?: 0
-        target.removeAllViews()
         val raw = getSharedPreferences("ksg_observer", MODE_PRIVATE)
             .getString("captured_player_lines", "[]") ?: "[]"
+        // Ignore duplicate preference notifications instead of rebuilding identical cards.
+        if (observerRenderedTarget === target && observerRenderedRaw == raw) return
+        val oldScroll = (target.parent as? android.widget.ScrollView)?.scrollY ?: 0
         val entries = try { org.json.JSONArray(raw) } catch (_: Exception) { org.json.JSONArray() }
-
+        target.removeAllViews()
+        observerRenderedTarget = target
+        observerRenderedRaw = raw
         val headingRow = horizontal().apply { gravity = Gravity.CENTER_VERTICAL }
         val heading = TextView(this).apply {
             text = "Наблюдатель  ·  Репорты: ${entries.length()}"
