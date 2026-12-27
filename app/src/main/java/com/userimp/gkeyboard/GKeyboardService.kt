@@ -112,7 +112,10 @@ class GKeyboardService : InputMethodService() {
     private val observerPrefs by lazy { getSharedPreferences("ksg_observer", MODE_PRIVATE) }
     private val observerPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "captured_player_lines") {
-            observerHandler.post { updateObserverButtonCount() }
+            observerHandler.post {
+                updateObserverButtonCount()
+                if (screen == Screen.TELEPORT && observerTextView != null) renderObserverEntries()
+            }
         } else if (activeSpecId.isNotBlank() &&
             (key == "spec_nick_$activeSpecId" || key == "spec_nick_seen_$activeSpecId")
         ) {
@@ -120,13 +123,6 @@ class GKeyboardService : InputMethodService() {
         }
     }
     private val observerHandler = Handler(Looper.getMainLooper())
-    private val observerRefresh = object : Runnable {
-        override fun run() {
-            if (screen != Screen.TELEPORT || observerTextView == null) return
-            renderObserverEntries()
-            observerHandler.postDelayed(this, 1200)
-        }
-    }
     private val clipboardPrefs by lazy { getSharedPreferences("ksg_clipboard", MODE_PRIVATE) }
     private val russianWords = """
         привет приветствую добрый доброе доброго здравствуйте спасибо пожалуйста сейчас хорошо
@@ -558,14 +554,11 @@ class GKeyboardService : InputMethodService() {
         }
         root.addView(feedScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         addAction(root, "⌨ Вернуться к клавиатуре") {
-            observerHandler.removeCallbacks(observerRefresh)
             observerTextView = null
             screen = Screen.KEYBOARD
             refreshKeyboard()
         }
         renderObserverEntries()
-        observerHandler.removeCallbacks(observerRefresh)
-        observerHandler.postDelayed(observerRefresh, 1200)
     }
 
     private fun renderObserverEntries() {
@@ -597,7 +590,6 @@ class GKeyboardService : InputMethodService() {
                     observerClearFirstTapAt = 0L
                     getSharedPreferences("ksg_observer", MODE_PRIVATE)
                         .edit().putString("captured_player_lines", "[]").apply()
-                    renderObserverEntries()
                     android.widget.Toast.makeText(this@GKeyboardService,
                         "Все карточки Наблюдателя очищены", android.widget.Toast.LENGTH_SHORT).show()
                 } else {
