@@ -558,9 +558,7 @@ class GKeyboardService : InputMethodService() {
         }
         val categories = horizontal()
         categories.addView(iconActionTile("Админ", R.drawable.ic_admin) { screen = Screen.ADMIN; refreshKeyboard() }, weightedParams(1f, 31))
-        if (!reportContextActive) {
-            categories.addView(iconActionTile("Ответы", R.drawable.ic_responses) { quickResponseFromObserverReport = false; playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 31))
-        }
+        categories.addView(iconActionTile("Ответы", R.drawable.ic_responses) { quickResponseFromObserverReport = false; playerId = ""; screen = Screen.QUICK_RESPONSE_ID; refreshKeyboard() }, weightedParams(1f, 31))
         val observerTile = iconActionTile(observerButtonLabel(), R.drawable.ic_observer) {
             screen = Screen.TELEPORT
             refreshKeyboard()
