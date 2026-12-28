@@ -217,7 +217,7 @@ class GKeyboardService : InputMethodService() {
                     Screen.KEYBOARD -> if (pendingSpecGotoId.isNotBlank()) ViewGroup.LayoutParams.WRAP_CONTENT else
                         (if (keyboardBaseHeightPx > 0) keyboardBaseHeightPx else lastKeyboardHeightPx) +
                         if (!symbols && suggestionsRow?.visibility == View.VISIBLE) dp(28) else 0
-                    Screen.ADMIN_COMMANDS, Screen.SPEC_ACTIVE, Screen.PUNISHMENT_TEMPLATES, Screen.QUICK_RESPONSE_TEMPLATES -> minOf(
+                    Screen.ADMIN_COMMANDS, Screen.SPEC_ACTIVE, Screen.PUNISHMENT_TEMPLATES, Screen.QUICK_RESPONSE_TEMPLATES, Screen.NAVIGATOR_GROUPS, Screen.NAVIGATOR_ITEMS -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
@@ -1079,27 +1079,84 @@ class GKeyboardService : InputMethodService() {
             setOnClickListener { action() }
         }
 
+    private fun navigatorTile(label: String, action: () -> Unit): View {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(3), dp(4), dp(3))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(Color.rgb(38, 29, 52))
+                setStroke(dp(1), Color.rgb(155, 91, 211))
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        tile.addView(TextView(this).apply {
+            text = "⌖"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(202, 132, 255))
+        }, LinearLayout.LayoutParams(dp(28), -1).apply { rightMargin = dp(4) })
+        tile.addView(TextView(this).apply {
+            text = label
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(239, 232, 255))
+            maxLines = 3
+            includeFontPadding = false
+        }, LinearLayout.LayoutParams(0, -1, 1f))
+        return tile
+    }
+
+    private fun showNavigatorGrid(root: LinearLayout, heading: String, backLabel: String, onBack: () -> Unit,
+                                  entries: List<Pair<String, () -> Unit>>) {
+        addHeading(root, heading)
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = false
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            setPadding(0, 0, 0, dp(2))
+        }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        entries.chunked(4).forEach { group ->
+            val row = horizontal().apply { weightSum = 4f }
+            group.forEach { (label, action) ->
+                row.addView(navigatorTile(label, action), LinearLayout.LayoutParams(0, dp(54), 1f).apply {
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                })
+            }
+            repeat(4 - group.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, dp(54), 1f).apply {
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                })
+            }
+            list.addView(row)
+        }
+        scroll.addView(list, ViewGroup.LayoutParams(-1, -2))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        addAction(root, backLabel) { onBack() }
+    }
+
     private fun showNavigatorGroups(root: LinearLayout) {
-        addHeading(root, "Навигатор · разделы")
         val groups = NavigatorStorage.parse(this)
-        if (groups.isEmpty()) {
-            addHeading(root, "Шаблоны не найдены. Заполните их в Настройках приложения.")
-        } else {
-            groups.chunked(2).forEach { rowGroups ->
-                val row = horizontal()
-                rowGroups.forEach { group ->
-                    row.addView(commandTile("${group.number}. ${group.name}", 0, null) {
-                        navigatorSelectedGroup = group
-                        navigatorSelectedItem = null
-                        screen = if (group.items.isEmpty()) Screen.NAVIGATOR_CONFIRM else Screen.NAVIGATOR_ITEMS
-                        refreshKeyboard()
-                    }, weightedParams(1f, 40))
-                }
-                if (rowGroups.size == 1) row.addView(View(this), weightedParams(1f, 40))
-                root.addView(row)
+        val entries = groups.map { group ->
+            "${group.number}. ${group.name}" to {
+                navigatorSelectedGroup = group
+                navigatorSelectedItem = null
+                screen = if (group.items.isEmpty()) Screen.NAVIGATOR_CONFIRM else Screen.NAVIGATOR_ITEMS
+                refreshKeyboard()
             }
         }
-        addAction(root, "← Назад") { screen = Screen.TELEPORT; refreshKeyboard() }
+        if (entries.isEmpty()) {
+            addHeading(root, "Навигатор · разделы")
+            addHeading(root, "Шаблоны не найдены. Заполните их в Настройках приложения.")
+            addAction(root, "← Назад") { screen = Screen.TELEPORT; refreshKeyboard() }
+        } else {
+            showNavigatorGrid(root, "Навигатор · разделы", "← Назад",
+                { screen = Screen.TELEPORT; refreshKeyboard() }, entries)
+        }
     }
 
     private fun showNavigatorItems(root: LinearLayout) {
@@ -1109,20 +1166,15 @@ class GKeyboardService : InputMethodService() {
             refreshKeyboard()
             return
         }
-        addHeading(root, "Навигатор · ${group.number}. ${group.name}")
-        group.items.chunked(2).forEach { rowItems ->
-            val row = horizontal()
-            rowItems.forEach { item ->
-                row.addView(commandTile("${item.order}. ${item.name}", 0, null) {
-                    navigatorSelectedItem = item
-                    screen = Screen.NAVIGATOR_CONFIRM
-                    refreshKeyboard()
-                }, weightedParams(1f, 40))
+        val entries = group.items.map { item ->
+            "${item.order}. ${item.name}" to {
+                navigatorSelectedItem = item
+                screen = Screen.NAVIGATOR_CONFIRM
+                refreshKeyboard()
             }
-            if (rowItems.size == 1) row.addView(View(this), weightedParams(1f, 40))
-            root.addView(row)
         }
-        addAction(root, "← Назад к разделам") { navigatorSelectedGroup = null; screen = Screen.NAVIGATOR_GROUPS; refreshKeyboard() }
+        showNavigatorGrid(root, "Навигатор · ${group.number}. ${group.name}", "← Назад к разделам",
+            { navigatorSelectedGroup = null; screen = Screen.NAVIGATOR_GROUPS; refreshKeyboard() }, entries)
     }
 
     private fun showNavigatorConfirm(root: LinearLayout) {
@@ -2470,7 +2522,7 @@ class GKeyboardService : InputMethodService() {
                 else -> 4
             }
             val tiles = items.map { item ->
-                commandTile(item.name, commandIcon(item.name), "/ans") {
+                val responseTile = commandTile(item.name, commandIcon(item.name), "/ans") {
                     if (playerId.isBlank()) {
                         showObserverActionPending("Не удалось отправить ответ: отсутствует ID отправителя")
                         return@commandTile
@@ -2490,7 +2542,15 @@ class GKeyboardService : InputMethodService() {
                     quickResponseReportMessage = ""
                     screen = if (returnToObserver) Screen.TELEPORT else Screen.KEYBOARD
                     refreshKeyboard()
-                }
+                } as LinearLayout
+                responseTile.removeViewAt(0)
+                responseTile.addView(TextView(this).apply {
+                    text = "✉"
+                    textSize = 19f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.rgb(202, 132, 255))
+                }, 0, LinearLayout.LayoutParams(dp(20), dp(20)).apply { rightMargin = dp(5) })
+                responseTile
             }
             tiles.chunked(columns).forEach { group ->
                 val row = horizontal().apply { weightSum = columns.toFloat() }
