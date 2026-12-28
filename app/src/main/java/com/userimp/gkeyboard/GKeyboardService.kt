@@ -2210,7 +2210,30 @@ class GKeyboardService : InputMethodService() {
                 } }) { id, fuel -> sendCommand("/setfuel $id $fuel"); screen = Screen.SPEC_ACTIVE; refreshKeyboard() }
         }
         tile("Телепорт на координаты") {
-            showObserverActionPending("Телепорт по координатам пока не подключён к карте")
+            if (target.isNotBlank()) {
+                beginTwoCommandInputs(
+                    "ТП по координатам", "ID игрока", "ID транспорта (необязательно)",
+                    firstNumeric = true, secondNumeric = true, secondOptional = true,
+                    backScreen = Screen.SPEC_ACTIVE,
+                    validate = { player, vehicle ->
+                        when {
+                            player.toIntOrNull() == null -> "Некорректный ID игрока"
+                            vehicle.isNotBlank() && vehicle.toIntOrNull() == null -> "Введите корректный ID транспорта"
+                            else -> null
+                        }
+                    }
+                ) { player, vehicle ->
+                    coordinatePlayerId = player
+                    coordinateVehicleId = vehicle
+                    selectedCoordinateIndex = -1
+                    screen = Screen.COORDINATE_MAP
+                    refreshKeyboard()
+                }
+                // The active spec already supplies the player ID: skip its field.
+                commandInputValue = target
+                commandInputStep = 1
+                refreshKeyboard()
+            }
         }
 
         // Use the same weighted grid container and tile sizing as Admin -> Commands.
