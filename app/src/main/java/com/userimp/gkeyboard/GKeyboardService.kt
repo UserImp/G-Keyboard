@@ -172,7 +172,7 @@ class GKeyboardService : InputMethodService() {
     private enum class ChatMode { OFF, A, N, F }
 
     private enum class Screen {
-        KEYBOARD, ADMIN, ADMIN_COMMANDS, MOVEMENT, TELEPORTS, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, REPORT_ID, REPORT_ACTIONS,
+        KEYBOARD, ADMIN, ADMIN_COMMANDS, MOVEMENT, TELEPORTS, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, SPEC_WALK, REPORT_ID, REPORT_ACTIONS,
         REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, NAVIGATOR_GROUPS, NAVIGATOR_ITEMS, NAVIGATOR_CONFIRM, COORDINATE_MAP, COORDINATE_CONFIRM, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES, ACTIVITY
     }
 
@@ -275,6 +275,7 @@ class GKeyboardService : InputMethodService() {
                     if (reportContextActive && (playerId.isNotBlank() || suspectId.isNotBlank())) Screen.REPORT_SPEC_CHOICES else Screen.KEYBOARD
                 )
                 Screen.SPEC_ACTIVE -> showSpecActive(root)
+                Screen.SPEC_WALK -> showSpecWalk(root)
                 Screen.REPORT_ID -> showIdPad(root, "Ответ на репорт", Screen.ADMIN)
                 Screen.REPORT_ACTIONS -> showReportActions(root)
                 Screen.REPORT_EXTRA -> showReportExtra(root)
@@ -1570,6 +1571,7 @@ class GKeyboardService : InputMethodService() {
         label.contains("Сообщение") -> 16
         label == "Инвайт" -> 17
         label == "Нужна помощь" -> 18
+        label == "Прогул" -> 40
         label == "Админы" -> 19
         label == "Лидеры" -> 20
         else -> 0
@@ -1684,6 +1686,14 @@ class GKeyboardService : InputMethodService() {
                 39 -> { // Bring a vehicle here: car with inward arrow.
                     rect(3f, 10f, 15f, 17f, 2f); circle(6f, 18f, 1.5f); circle(12f, 18f, 1.5f)
                     poly(16f, 5f, 22f, 9f, 16f, 13f); line(22f, 9f, 10f, 9f)
+                }
+                40 -> { // Walking person: head, moving torso, arms and legs.
+                    circle(13f, 4.5f, 2.2f)
+                    line(12f, 7f, 10f, 13f); line(10f, 13f, 15f, 15f)
+                    line(11f, 9f, 6f, 12f); line(6f, 12f, 4f, 10f)
+                    line(12f, 9f, 17f, 11f); line(17f, 11f, 20f, 9f)
+                    line(10f, 13f, 6f, 19f); line(6f, 19f, 3f, 21f)
+                    line(14f, 14f, 17f, 19f); line(17f, 19f, 21f, 20f)
                 }
                 35 -> { // Mask.
                     oval(4f, 5f, 20f, 19f)
@@ -2261,6 +2271,7 @@ class GKeyboardService : InputMethodService() {
                     else -> null
                 } }) { id, fuel -> sendCommand("/setfuel $id $fuel"); screen = Screen.SPEC_ACTIVE; refreshKeyboard() }
         }
+        tile("Прогул") { screen = Screen.SPEC_WALK; refreshKeyboard() }
         tile("Телепорт на координаты") {
             if (target.isNotBlank()) {
                 beginTwoCommandInputs(
@@ -2313,6 +2324,42 @@ class GKeyboardService : InputMethodService() {
         }
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
 
+    }
+
+    private fun showSpecWalk(root: LinearLayout) {
+        addHeading(root, "Выберите организацию")
+        val organizations = listOf(
+            "Правительство" to "-=[Пра-во]=-",
+            "ФСБ" to "-=[УФСБ]=-",
+            "Полиция г. Арзамас" to "-=[МВД-А]=-",
+            "Полиция г. Южный" to "-=[МВД-Ю]=-",
+            "Больница г. Арзамас" to "-=[МЗ-А]=-",
+            "Больница г. Южный" to "-=[МЗ-Ю]=-",
+            "Воинская часть" to "-=[ВЧ]=-",
+            "СМИ" to "-=[СМИ]=-"
+        )
+        organizations.chunked(4).forEach { group ->
+            val row = horizontal().apply { weightSum = 4f }
+            group.forEach { (name, tag) ->
+                row.addView(commandTile(name, 40) {
+                    val id = activeSpecId.trim()
+                    if (id.isNotBlank()) {
+                        sendCommand("/a Кураторам гос. организаций: Игрок с ID: $id $tag возможно прогуливает р/д!")
+                    }
+                    screen = Screen.SPEC_ACTIVE
+                    refreshKeyboard()
+                }, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                })
+            }
+            repeat(4 - group.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, dp(58), 1f).apply {
+                    setMargins(dp(2), dp(3), dp(2), dp(3))
+                })
+            }
+            root.addView(row)
+        }
+        addBack(root, Screen.SPEC_ACTIVE)
     }
 
     private fun showSpecHelpChoices(id: String) {
