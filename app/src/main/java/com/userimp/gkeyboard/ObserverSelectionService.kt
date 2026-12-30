@@ -152,7 +152,24 @@ class ObserverSelectionService : Service() {
 
     private inner class BorderView:View(this) {
         private val paint=Paint(3).apply { color=Color.rgb(190,120,255);style=Paint.Style.STROKE;strokeWidth=dp(3).toFloat() }
+        private var downX=0f
+        private var downY=0f
+        private var initialLeft=0
+        private var initialTop=0
         override fun onDraw(c:Canvas) { super.onDraw(c); c.drawRect(dp(2).toFloat(),dp(2).toFloat(),width-dp(2).toFloat(),height-dp(2).toFloat(),paint) }
+        override fun onTouchEvent(e:MotionEvent):Boolean {
+            when(e.action) {
+                MotionEvent.ACTION_DOWN -> { downX=e.rawX; downY=e.rawY; initialLeft=left; initialTop=top; return true }
+                MotionEvent.ACTION_MOVE -> {
+                    val w=right-left; val h=bottom-top
+                    left=(initialLeft+(e.rawX-downX).toInt()).coerceIn(0,(resources.displayMetrics.widthPixels-w).coerceAtLeast(0))
+                    top=(initialTop+(e.rawY-downY).toInt()).coerceIn(0,(resources.displayMetrics.heightPixels-h).coerceAtLeast(0))
+                    right=left+w; bottom=top+h; updateGeometry(); return true
+                }
+                MotionEvent.ACTION_UP -> return true
+            }
+            return true
+        }
         private fun dp(v:Int)= (v*resources.displayMetrics.density).toInt()
     }
     companion object { const val ACTION_START="com.userimp.gkeyboard.OBSERVER_SELECT_REGION"; private const val NOTIFICATION_ID=8241 }
