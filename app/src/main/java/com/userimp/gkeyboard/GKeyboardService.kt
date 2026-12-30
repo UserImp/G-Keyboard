@@ -574,13 +574,27 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showFormsMenu(root: LinearLayout) {
-        showNavigatorGrid(
-            root,
-            "Формы",
-            "← Назад",
-            { screen = Screen.KEYBOARD; refreshKeyboard() },
-            emptyList()
-        )
+        // Отдельная компактная панель «Формы»: прокручивается только область
+        // содержимого, заголовок и кнопка возврата остаются на месте.
+        addHeading(root, "Формы")
+
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), dp(3), dp(2), dp(3))
+            minimumHeight = dp(150)
+        }
+        scroll.addView(content, ViewGroup.LayoutParams(-1, -2))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, dp(165)))
+
+        addAction(root, "← Назад") {
+            screen = Screen.KEYBOARD
+            refreshKeyboard()
+        }
     }
 
     private fun populateKeyboard(root: LinearLayout) {
