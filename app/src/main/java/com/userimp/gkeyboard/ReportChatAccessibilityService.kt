@@ -700,12 +700,12 @@ class ReportChatAccessibilityService : AccessibilityService() {
         var cleaned = value
         // Android editor/accessibility toolbar labels are not part of a form.
         cleaned = cleaned.replace(
-            Regex("""\\s+(?:Голос|Изображение|Набросок|Контрольный\\s+список|Показывать\\s+редактор\\s+текста)\\b.*$""", RegexOption.IGNORE_CASE),
+            Regex("""\s+(?:Голос|Изображение|Набросок|Контрольный\s+список|Показывать\s+редактор\s+текста)\b.*$""", RegexOption.IGNORE_CASE),
             ""
         )
         // HUD timer/status counters may be appended to the last chat node.
         cleaned = cleaned.replace(
-            Regex("""\\s+\\d+м\\s*\\d+с\\s+\\d{1,3}/\\d{1,3}\\s+\\d{1,4}/\\d{1,4}\\s*$""", RegexOption.IGNORE_CASE),
+            Regex("""\s+\d+м\s*\d+с\s+\d{1,3}/\d{1,3}\s+\d{1,4}/\d{1,4}\s*$""", RegexOption.IGNORE_CASE),
             ""
         )
         return cleaned.trim()
