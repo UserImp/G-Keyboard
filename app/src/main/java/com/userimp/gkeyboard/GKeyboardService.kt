@@ -772,10 +772,26 @@ class GKeyboardService : InputMethodService() {
             screen = Screen.SPEC_ID
             refreshKeyboard()
         }, weightedParams(1f, 31))
-        categories.addView(iconActionTile("Формы", R.drawable.ic_responses) {
+        val formsPrefs = getSharedPreferences("ksg_observer", MODE_PRIVATE)
+        val formCount = try {
+            val forms = JSONArray(formsPrefs.getString("captured_forms", "[]") ?: "[]")
+            var count = 0
+            for (i in 0 until forms.length()) if ((forms.optJSONObject(i)?.optLong("expires_at") ?: 0L) > System.currentTimeMillis()) count++
+            count
+        } catch (_: Exception) { 0 }
+        val formsUnread = formsPrefs.getBoolean("forms_unread", formCount > 0)
+        val formsTile = iconActionTile(if (formCount > 0) "Формы · $formCount" else "Формы", R.drawable.ic_responses) {
+            formsPrefs.edit().putBoolean("forms_unread", false).apply()
             screen = Screen.FORMS_MENU
             refreshKeyboard()
-        }, weightedParams(1f, 31))
+        }
+        formsTile.setTextColor(if (formsUnread && formCount > 0) Color.rgb(255, 207, 105) else Color.WHITE)
+        formsTile.background = GradientDrawable().apply {
+            cornerRadius = dp(9).toFloat()
+            setColor(if (formsUnread && formCount > 0) Color.rgb(74, 35, 29) else Color.rgb(43, 36, 52))
+            setStroke(dp(1), if (formsUnread && formCount > 0) Color.rgb(205, 91, 55) else Color.rgb(85, 72, 98))
+        }
+        categories.addView(formsTile, weightedParams(1f, 31))
         val antiMpPrefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
         lateinit var antiMpButton: Button
         fun updateAntiMpButton() {
