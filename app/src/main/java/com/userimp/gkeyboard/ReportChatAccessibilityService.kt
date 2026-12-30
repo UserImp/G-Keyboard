@@ -505,7 +505,10 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val item = unexpired.optJSONObject(i) ?: continue
             val originalCommand = item.optString("command")
             val cleanCommand = stripAdminFormUiTail(originalCommand)
-            if (cleanCommand.isBlank()) continue
+            if (cleanCommand.isBlank()) { changed = true; continue }
+            val storedToken = cleanCommand.trim().split(Regex("\\s+"), limit = 2)
+                .firstOrNull().orEmpty().lowercase(java.util.Locale.ROOT)
+            if (storedToken.startsWith("/off")) { changed = true; continue }
             if (cleanCommand != originalCommand) changed = true
             item.put("command", cleanCommand)
             val key = adminFormKey(item.optString("time"), item.optString("nick"), item.optString("author_id"), cleanCommand)
@@ -631,6 +634,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 val command = stripAdminFormUiTail(match.groupValues[5])
                 if (command.contains("<ADM>", ignoreCase = true) || command.contains('\uFFFD')) continue
                 val token = command.trim().split(Regex("\\s+"), limit = 2).first().lowercase(java.util.Locale.ROOT)
+                // Offline commands are excluded from the live form workflow.
+                if (token.startsWith("/off")) continue
                 // The administrator command list is the source of truth. Include
                 // every configured command with an assigned level; punishment
                 // commands receive their special signature/confirmation flow later.
@@ -691,11 +696,20 @@ class ReportChatAccessibilityService : AccessibilityService() {
     // Remove labels that belong to the Android text-editor toolbar, not to
     // the in-game admin command. They can be appended as Accessibility nodes
     // are joined, creating progressively longer false duplicate cards.
-    private fun stripAdminFormUiTail(value: String): String =
-        value.replace(
-            Regex("""\s+(?:Голос|Изображение|Набросок|Контрольный\s+список|Показывать\s+редактор\s+текста)\b.*$""", RegexOption.IGNORE_CASE),
+    private fun stripAdminFormUiTail(value: String): String {
+        var cleaned = value
+        // Android editor/accessibility toolbar labels are not part of a form.
+        cleaned = cleaned.replace(
+            Regex("""\\s+(?:Голос|Изображение|Набросок|Контрольный\\s+список|Показывать\\s+редактор\\s+текста)\\b.*$""", RegexOption.IGNORE_CASE),
             ""
-        ).trim()
+        )
+        // HUD timer/status counters may be appended to the last chat node.
+        cleaned = cleaned.replace(
+            Regex("""\\s+\\d+м\\s*\\d+с\\s+\\d{1,3}/\\d{1,3}\\s+\\d{1,4}/\\d{1,4}\\s*$""", RegexOption.IGNORE_CASE),
+            ""
+        )
+        return cleaned.trim()
+    }
 
     // One active form per author and normalized command. Chat timestamp is
     // deliberately excluded so repeated identical submissions do not create cards.
