@@ -374,15 +374,6 @@ class GKeyboardService : InputMethodService() {
         Triple(2086.75, -839.19, 15.59), Triple(187.91, 1722.43, 12.00),
         Triple(-890.26, -709.98, 55.15)
     )
-    // Marker centers measured on the user's 1536x1536 winter map.
-    private val coordinateMarkerPixels = listOf(
-        160f to 128f, 1460f to 1457f, 1493f to 1418f, 1497f to 1345f, 1494f to 1308f,
-        1470f to 1167f, 1380f to 1180f, 1360f to 1240f, 1480f to 1150f, 1420f to 980f,
-        1490f to 912f, 1498f to 888f, 1505f to 829f, 1505f to 770f, 1520f to 680f,
-        1525f to 615f, 1495f to 580f, 1495f to 530f, 1480f to 478f, 1440f to 405f,
-        1480f to 350f, 1495f to 285f, 1500f to 235f, 1500f to 160f, 1490f to 105f
-    )
-
     private fun showCoordinateMap(root: LinearLayout) {
         val mapTitle = TextView(this).apply {
             text = "Выберите одну из точек"
@@ -488,8 +479,13 @@ class GKeyboardService : InputMethodService() {
                             val s = totalScale()
                             val ix = (e.x - offsetX) / s
                             val iy = (e.y - offsetY) / s
-                            val hit = coordinateMarkerPixels.indexOfFirst {
-                                kotlin.math.hypot((ix - it.first).toDouble(), (iy - it.second).toDouble()) <= 24.0
+                            // Hitboxes are positioned from the in-game grid, not image recognition.
+                            // The center of each invisible 2.2%-diameter circle is the mapped XYZ.
+                            val hitRadius = bitmap.width * 0.011f
+                            val hit = coordinatePoints.indexOfFirst { point ->
+                                val centerX = ((point.first + 3000.0) / 6000.0 * bitmap.width).toFloat()
+                                val centerY = ((3000.0 - point.second) / 6000.0 * bitmap.height).toFloat()
+                                kotlin.math.hypot((ix - centerX).toDouble(), (iy - centerY).toDouble()) <= hitRadius
                             }
                             if (hit >= 0) { selectedCoordinateIndex = hit; screen = Screen.COORDINATE_CONFIRM; refreshKeyboard() }
                         }
