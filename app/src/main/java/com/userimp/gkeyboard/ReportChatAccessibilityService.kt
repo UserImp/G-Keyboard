@@ -460,7 +460,6 @@ class ReportChatAccessibilityService : AccessibilityService() {
         var changed = false
         val jailExecution = Regex("""^Администратор\s+\S+\s+посадил\s+игрока\s+(\S+)\s+на\s+(\d+)\s+минут\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val muteExecution = Regex("""^Администратор\s+\S+\s+выдал\s+мут\s+(\S+)\s+на\s+(\d+)\s+минут\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
-        val offMuteExecution = Regex("""^Администратор\s+\S+\s+снял\s+мут\s+(\S+).*?Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val warnExecution = Regex("""^Администратор\s+\S+\s+выдал\s+предупреждение\s+(\S+)\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val banExecution = Regex("""^Администратор\s+\S+\s+заблокировал\s+(\S+)\s+на\s+(.+?)\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val kickExecution = Regex("""^Администратор\s+\S+\s+кикнул\s+(\S+)\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
@@ -469,15 +468,13 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val line = candidate.replace('\u00a0', ' ').trim()
             val jail = jailExecution.matchEntire(line)
             val mute = muteExecution.matchEntire(line)
-            val offMute = offMuteExecution.matchEntire(line)
             val warn = warnExecution.matchEntire(line)
             val ban = banExecution.matchEntire(line)
             val kick = kickExecution.matchEntire(line)
-            if (jail == null && mute == null && offMute == null && warn == null && ban == null && kick == null) continue
+            if (jail == null && mute == null && warn == null && ban == null && kick == null) continue
             val reason = when {
                 jail != null -> jail.groupValues[3].trim()
                 mute != null -> mute.groupValues[3].trim()
-                offMute != null -> offMute.groupValues[2].trim()
                 warn != null -> warn.groupValues[2].trim()
                 ban != null -> ban.groupValues[3].trim()
                 else -> kick!!.groupValues[2].trim()
@@ -485,7 +482,6 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val suffix = when {
                 jail != null -> jail.groupValues[4]
                 mute != null -> mute.groupValues[4]
-                offMute != null -> offMute.groupValues[3]
                 warn != null -> warn.groupValues[3]
                 ban != null -> ban.groupValues[4]
                 else -> kick!!.groupValues[3]
@@ -496,6 +492,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 ban != null -> ban.groupValues[2].trim()
                 else -> ""
             }
+            val matchingIndexes = LinkedHashSet<Int>()
             for (i in 0 until saved.length()) {
                 val form = saved.optJSONObject(i) ?: continue
                 val parts = form.optString("command").trim().split(Regex("\\s+"))
@@ -503,17 +500,16 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 val commandName = parts[0].lowercase(java.util.Locale.ROOT)
                 val isJail = jail != null && commandName == "/jail"
                 val isMute = mute != null && commandName == "/mute"
-                val isOffMute = offMute != null && commandName == "/offmute"
                 val isWarn = warn != null && commandName == "/warn"
                 val isBan = ban != null && commandName == "/ban"
                 val isKick = kick != null && commandName == "/kick"
-                if (!isJail && !isMute && !isOffMute && !isWarn && !isBan && !isKick) continue
+                if (!isJail && !isMute && !isWarn && !isBan && !isKick) continue
                 val author = form.optString("nick").split('_', limit = 2)
                 if (author.size != 2) continue
                 val expectedSuffix = author[0].take(1) + "." + author[1]
                 val expectedReason = when {
                     isJail || isMute || isBan -> parts.drop(3).joinToString(" ")
-                    isOffMute || isWarn || isKick -> parts.drop(2).joinToString(" ")
+                    isWarn || isKick -> parts.drop(2).joinToString(" ")
                     else -> ""
                 }
                 val durationMatches = when {
@@ -522,8 +518,11 @@ class ReportChatAccessibilityService : AccessibilityService() {
                     else -> true
                 }
                 if (durationMatches && expectedReason.equals(reason, true) &&
-                    expectedSuffix.equals(suffix, true)) removeIndexes.add(i)
+                    expectedSuffix.equals(suffix, true)) matchingIndexes.add(i)
             }
+            // Remove only an unambiguous single form. Duplicate matching forms
+            // remain untouched rather than being deleted together.
+            if (matchingIndexes.size == 1) removeIndexes.add(matchingIndexes.first())
         }
         if (removeIndexes.isNotEmpty()) {
             val remaining = JSONArray()
