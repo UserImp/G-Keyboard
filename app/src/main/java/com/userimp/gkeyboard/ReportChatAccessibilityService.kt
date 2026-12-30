@@ -457,11 +457,38 @@ class ReportChatAccessibilityService : AccessibilityService() {
     private fun captureAdminForms(candidates: Set<String>) {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val saved = try { JSONArray(prefs.getString(KEY_FORMS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        var changed = false
+        val execution = Regex("""^Администратор\s+\S+\s+посадил\s+игрока\s+\S+\s+на\s+(\d+)\s+минут\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
+        val removeIndexes = HashSet<Int>()
+        for (candidate in candidates) {
+            val line = candidate.replace('\u00a0', ' ').trim()
+            val event = execution.matchEntire(line) ?: continue
+            val duration = event.groupValues[1]
+            val reason = event.groupValues[2].trim()
+            val suffix = event.groupValues[3].trim().trimEnd('.')
+            for (i in 0 until saved.length()) {
+                val form = saved.optJSONObject(i) ?: continue
+                val parts = form.optString("command").trim().split(Regex("\\s+"))
+                if (parts.size < 4 || !parts[0].equals("/jail", true)) continue
+                val author = form.optString("nick").split('_', limit = 2)
+                if (author.size != 2) continue
+                val expectedSuffix = "\${author[0].take(1)}.\${author[1]}"
+                val expectedReason = parts.drop(3).joinToString(" ")
+                if (parts[2] == duration && expectedReason.equals(reason, true) &&
+                    expectedSuffix.equals(suffix, true)) removeIndexes.add(i)
+            }
+        }
+        if (removeIndexes.isNotEmpty()) {
+            val remaining = JSONArray()
+            for (i in 0 until saved.length()) if (i !in removeIndexes) remaining.put(saved.getJSONObject(i))
+            saved.clear()
+            for (i in 0 until remaining.length()) saved.put(remaining.getJSONObject(i))
+            changed = true
+        }
         val known = HashSet<String>()
         for (i in 0 until saved.length()) known.add(saved.optJSONObject(i)?.optString("fingerprint").orEmpty())
-        var changed = false
         for (candidate in candidates) {
-            val raw = candidate.replace('\\u00a0', ' ').trim()
+            val raw = candidate.replace('\u00a0', ' ').trim()
             if (raw.length !in 20..MAX_REPORT_LENGTH) continue
             val match = ADMIN_FORM.matchEntire(raw) ?: continue
             val time = match.groupValues[1]
@@ -477,12 +504,17 @@ class ReportChatAccessibilityService : AccessibilityService() {
             saved.put(JSONObject().apply {
                 put("fingerprint", fingerprint); put("time", time); put("author_level", level)
                 put("nick", nick); put("author_id", authorId); put("command", command)
-                put("received_at", now); put("expires_at", now + if (token == "/ban" || token == "/warn") 15_000L else 25_000L)
+                put("received_at", now)
+                put("expires_at", now + if (token == "/ban" || token == "/warn") 15_000L else 25_000L)
             })
             changed = true
         }
-        if (changed) { while (saved.length() > MAX_STORED_FORMS) saved.remove(0); prefs.edit().putString(KEY_FORMS, saved.toString()).apply() }
+        if (changed) {
+            while (saved.length() > MAX_STORED_FORMS) saved.remove(0)
+            prefs.edit().putString(KEY_FORMS, saved.toString()).putBoolean("forms_unread", true).apply()
+        }
     }
+
     /**
      * Stable identity for one report. Display time is deliberately excluded:
      * Accessibility may split or omit the timestamp when the chat is scrolled.
