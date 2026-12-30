@@ -456,7 +456,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
 
     private fun captureAdminForms(candidates: Set<String>) {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val saved = try { JSONArray(prefs.getString(KEY_FORMS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        var saved = try { JSONArray(prefs.getString(KEY_FORMS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         var changed = false
         val execution = Regex("""^Администратор\s+\S+\s+посадил\s+игрока\s+\S+\s+на\s+(\d+)\s+минут\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val removeIndexes = HashSet<Int>()
@@ -481,8 +481,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         if (removeIndexes.isNotEmpty()) {
             val remaining = JSONArray()
             for (i in 0 until saved.length()) if (i !in removeIndexes) remaining.put(saved.getJSONObject(i))
-            saved.clear()
-            for (i in 0 until remaining.length()) saved.put(remaining.getJSONObject(i))
+            saved = remaining
             changed = true
         }
         val known = HashSet<String>()
