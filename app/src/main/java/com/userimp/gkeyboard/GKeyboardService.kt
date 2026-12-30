@@ -661,10 +661,10 @@ class GKeyboardService : InputMethodService() {
                     return@actionTile
                 }
                 val outgoing = if (punishment) "$command | $attribution" else command
-                if (punishment) prefs.edit().putString("pending_form_confirmation", nick).apply()
                 screen = Screen.KEYBOARD
                 refreshKeyboard()
-                sendCommand(outgoing)
+                val sent = sendCommandResult(outgoing)
+                if (punishment && sent) prefs.edit().putString("pending_form_confirmation", nick).apply()
             }, weightedParams(1f, 34))
             actions.addView(actionTile("Отказаться") {
                 val remaining = JSONArray()
