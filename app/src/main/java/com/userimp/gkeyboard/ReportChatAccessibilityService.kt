@@ -211,7 +211,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             return
         }
         lastSnapshot = signature
-        processCandidates(lines)
+        processCandidates(lines, visibleText)
     }
 
     /**
@@ -346,29 +346,28 @@ class ReportChatAccessibilityService : AccessibilityService() {
      * separate accessibility nodes. Build short adjacent windows, then apply
      * our exact report signature; ordinary chat lines remain ignored.
      */
-    private fun processCandidates(lines: List<String>) {
+    private fun processCandidates(lines: List<String>, visibleText: List<VisibleText>) {
+        // Admin forms are single-line chat messages in Grand Mobile. Accessibility
+        // may expose the timestamp and the <ADM> header as separate nodes, but
+        // nodes from different screen rows must never be joined into one command.
         val candidates = LinkedHashSet<String>()
-        candidates.addAll(lines)
-        for (start in lines.indices) {
-            val joined = StringBuilder()
-            for (end in start until minOf(lines.size, start + MAX_JOINED_LINES)) {
-                // Never merge two separate chat messages into one report.
-                // Accessibility may split a single report across nodes, but a
-                // new "Nick[ID]:" header (optionally preceded by time) starts
-                // a new message and must terminate the current join window.
-                if (end > start && PLAYER_LINE_START.containsMatchIn(lines[end])) break
-                // Grand Mobile may expose the chat timestamp and the following
-                // admin-form line as separate Accessibility nodes on the same row.
-                // Keep that pair together so ADMIN_FORM can match the full message.
-                if (end > start && ADMIN_FORM_START.containsMatchIn(lines[end]) &&
-                    !(end == start + 1 && CHAT_TIME.matches(lines[start].trim()))
-                ) break
-                if (joined.isNotEmpty()) joined.append(' ')
-                joined.append(lines[end])
-                candidates.add(joined.toString())
+        val ordered = visibleText.sortedWith(compareBy<VisibleText> { it.centerY }.thenBy { it.left })
+        val rows = ArrayList<MutableList<VisibleText>>()
+        for (item in ordered) {
+            val row = rows.lastOrNull()
+            if (row == null || kotlin.math.abs(row.first().centerY - item.centerY) > 10) {
+                rows.add(mutableListOf(item))
+            } else {
+                row.add(item)
             }
         }
-
+        for (row in rows) {
+            val rowParts = row.sortedBy { it.left }.map { it.text.trim() }.filter { it.isNotEmpty() }
+            candidates.addAll(rowParts)
+            if (rowParts.size > 1) candidates.add(rowParts.joinToString(" "))
+        }
+        // Keep the original line candidates for non-form report parsing only;
+        // captureAdminForms receives exclusively single-row candidates.
         captureAdminForms(candidates)
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val stored = try {
