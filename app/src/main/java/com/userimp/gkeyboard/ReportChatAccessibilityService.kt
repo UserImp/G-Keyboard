@@ -347,10 +347,26 @@ class ReportChatAccessibilityService : AccessibilityService() {
      * our exact report signature; ordinary chat lines remain ignored.
      */
     private fun processCandidates(lines: List<String>, visibleText: List<VisibleText>) {
-        // Admin forms are single-line chat messages in Grand Mobile. Accessibility
-        // may expose the timestamp and the <ADM> header as separate nodes, but
-        // nodes from different screen rows must never be joined into one command.
+        // Keep the existing multi-node candidate logic for player reports.
         val candidates = LinkedHashSet<String>()
+        candidates.addAll(lines)
+        for (start in lines.indices) {
+            val joined = StringBuilder()
+            for (end in start until minOf(lines.size, start + MAX_JOINED_LINES)) {
+                if (end > start && PLAYER_LINE_START.containsMatchIn(lines[end])) break
+                if (end > start && ADMIN_FORM_START.containsMatchIn(lines[end]) &&
+                    !(end == start + 1 && CHAT_TIME.matches(lines[start].trim()))
+                ) break
+                if (joined.isNotEmpty()) joined.append(' ')
+                joined.append(lines[end])
+                candidates.add(joined.toString())
+            }
+        }
+
+        // Forms use a stricter, separate candidate set: only text nodes on the
+        // same screen row may be combined. A neighboring chat row or editor
+        // toolbar item can therefore never extend an admin command.
+        val formCandidates = LinkedHashSet<String>()
         val ordered = visibleText.sortedWith(compareBy<VisibleText> { it.centerY }.thenBy { it.left })
         val rows = ArrayList<MutableList<VisibleText>>()
         for (item in ordered) {
@@ -363,12 +379,10 @@ class ReportChatAccessibilityService : AccessibilityService() {
         }
         for (row in rows) {
             val rowParts = row.sortedBy { it.left }.map { it.text.trim() }.filter { it.isNotEmpty() }
-            candidates.addAll(rowParts)
-            if (rowParts.size > 1) candidates.add(rowParts.joinToString(" "))
+            formCandidates.addAll(rowParts)
+            if (rowParts.size > 1) formCandidates.add(rowParts.joinToString(" "))
         }
-        // Keep the original line candidates for non-form report parsing only;
-        // captureAdminForms receives exclusively single-row candidates.
-        captureAdminForms(candidates)
+        captureAdminForms(formCandidates)
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val stored = try {
             JSONArray(prefs.getString(KEY, "[]") ?: "[]")
