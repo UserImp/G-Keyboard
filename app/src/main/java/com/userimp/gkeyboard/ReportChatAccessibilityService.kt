@@ -355,7 +355,13 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 // Accessibility may split a single report across nodes, but a
                 // new "Nick[ID]:" header (optionally preceded by time) starts
                 // a new message and must terminate the current join window.
-                if (end > start && (PLAYER_LINE_START.containsMatchIn(lines[end]) || ADMIN_FORM_START.containsMatchIn(lines[end]))) break
+                if (end > start && PLAYER_LINE_START.containsMatchIn(lines[end])) break
+                // Grand Mobile may expose the chat timestamp and the following
+                // admin-form line as separate Accessibility nodes on the same row.
+                // Keep that pair together so ADMIN_FORM can match the full message.
+                if (end > start && ADMIN_FORM_START.containsMatchIn(lines[end]) &&
+                    !(end == start + 1 && CHAT_TIME.matches(lines[start].trim()))
+                ) break
                 if (joined.isNotEmpty()) joined.append(' ')
                 joined.append(lines[end])
                 candidates.add(joined.toString())
