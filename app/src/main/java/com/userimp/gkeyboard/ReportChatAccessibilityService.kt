@@ -377,7 +377,16 @@ class ReportChatAccessibilityService : AccessibilityService() {
         // same screen row may be combined. A neighboring chat row or editor
         // toolbar item can therefore never extend an admin command.
         val formCandidates = LinkedHashSet<String>()
-        val ordered = visibleText.sortedWith(compareBy<VisibleText> { it.centerY }.thenBy { it.left })
+        val regionPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val regionConfigured = regionPrefs.getBoolean("forms_region_configured", false)
+        val regionLeft = regionPrefs.getInt("forms_region_left", 0)
+        val regionTop = regionPrefs.getInt("forms_region_top", 0)
+        val regionRight = regionPrefs.getInt("forms_region_right", 0)
+        val regionBottom = regionPrefs.getInt("forms_region_bottom", 0)
+        val ordered = if (regionConfigured && regionRight > regionLeft && regionBottom > regionTop) {
+            visibleText.filter { it.left >= regionLeft && it.left <= regionRight && it.centerY >= regionTop && it.centerY <= regionBottom }
+                .sortedWith(compareBy<VisibleText> { it.centerY }.thenBy { it.left })
+        } else emptyList()
         val rows = ArrayList<MutableList<VisibleText>>()
         for (item in ordered) {
             val row = rows.lastOrNull()
@@ -392,7 +401,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             formCandidates.addAll(rowParts)
             if (rowParts.size > 1) formCandidates.add(rowParts.joinToString(" "))
         }
-        captureAdminForms(formCandidates)
+        if (regionConfigured) captureAdminForms(formCandidates)
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val stored = try {
             JSONArray(prefs.getString(KEY, "[]") ?: "[]")
