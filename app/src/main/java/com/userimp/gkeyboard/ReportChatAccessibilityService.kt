@@ -178,6 +178,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
 
     private fun scanActiveWindow() {
         val root = rootInActiveWindow ?: return
+        val sourcePackage = root.packageName?.toString() ?: "unknown"
         val visibleText = ArrayList<VisibleText>()
         try {
             collectVisibleText(root, visibleText)
@@ -210,7 +211,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         if (diagnosticLines.isNotEmpty()) {
             val diagnostic = buildString {
                 append("Время диагностики: ").append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())).append('\n')
-                append("Окно приложения: ").append(root.packageName ?: "unknown").append('\n')
+                append("Окно приложения: ").append(sourcePackage).append('\n')
                 append("Всего текстовых узлов: ").append(lines.size).append('\n')
                 append("Совпавшие узлы (как их видит Android):\n")
                 diagnosticLines.take(80).forEach { append("• ").append(it).append('\n') }
