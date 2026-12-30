@@ -615,7 +615,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 val command = match.groupValues[5].trim()
                 if (command.contains("<ADM>", ignoreCase = true) || command.contains('\uFFFD')) continue
                 val token = command.substringBefore(' ').lowercase(java.util.Locale.ROOT)
-                if (level !in 1..6 || !token.startsWith("/") || (token.removePrefix("/").startsWith("off") && token != "/offmute")) continue
+                val supportedCommands = setOf("/mute", "/jail", "/warn", "/ban", "/kick", "/rmute")
+                if (level !in 1..6 || token !in supportedCommands) continue
                 val fingerprint = "$time|$nick|$authorId|$command"
                 val formKey = adminFormKey(time, nick, authorId, command)
                 if (formKey in completedFormKeys || !known.add(formKey)) continue
@@ -1075,10 +1076,13 @@ class ReportChatAccessibilityService : AccessibilityService() {
         const val KEY = "captured_player_lines"
         const val KEY_FORMS = "captured_forms"
         private const val MAX_STORED_FORMS = 40
-        private val ADMIN_FORM = Regex("""^(\d{1,2}:\d{2})\s+<ADM>\s+\(([1-6])\)\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:\s*(/\S.*)$""")
-        private val ADMIN_FORM_START = Regex("""^\d{1,2}:\d{2}\s+<ADM>\s+\([1-6]\)""")
-        // A look-ahead boundary for chat messages concatenated in one accessibility node.
-        private val ADMIN_FORM_EMBEDDED_START = Regex("""(?=(?:\d{1,2}:\d{2}\s+)?<ADM>\s+\([1-6]\)\s+[A-Za-zА-Яа-яЁё0-9_]{2,24}\[\d{1,6}]:)""")
+        // Be tolerant of Accessibility splitting or spacing header fragments:
+        // timestamp is optional; spaces around ADM, level, nickname/ID and colon
+        // are accepted instead of requiring one exact layout.
+        private val ADMIN_FORM = Regex("""^(?:(\d{1,2}:\d{2})\s*)?<\s*ADM\s*>\s*\(\s*([1-6])\s*\)\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\[\s*(\d{1,6})\s*]\s*:\s*(/\S.*)$""")
+        private val ADMIN_FORM_START = Regex("""^(?:(?:\d{1,2}:\d{2})\s*)?<\s*ADM\s*>\s*\(\s*[1-6]\s*\)""")
+        // A look-ahead boundary for messages concatenated inside one Accessibility node.
+        private val ADMIN_FORM_EMBEDDED_START = Regex("""(?=(?:(?:\d{1,2}:\d{2})\s*)?<\s*ADM\s*>\s*\(\s*[1-6]\s*\)\s*[A-Za-zА-Яа-яЁё0-9_]{2,24}\s*\[\s*\d{1,6}\s*]\s*:)""")
         private const val KEY_KNOWN = "known_report_fingerprints"
 
         private const val EVENT_DEBOUNCE_MS = 90L
