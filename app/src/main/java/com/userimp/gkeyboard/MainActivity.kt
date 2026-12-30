@@ -1,5 +1,6 @@
 package com.userimp.gkeyboard
 
+import android.widget.Toast
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.drawable.GradientDrawable
