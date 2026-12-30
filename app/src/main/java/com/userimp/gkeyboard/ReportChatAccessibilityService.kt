@@ -360,6 +360,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             }
         }
 
+        captureAdminForms(candidates)
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val stored = try {
             JSONArray(prefs.getString(KEY, "[]") ?: "[]")
@@ -453,6 +454,35 @@ class ReportChatAccessibilityService : AccessibilityService() {
 
     }
 
+    private fun captureAdminForms(candidates: Set<String>) {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val saved = try { JSONArray(prefs.getString(KEY_FORMS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val known = HashSet<String>()
+        for (i in 0 until saved.length()) known.add(saved.optJSONObject(i)?.optString("fingerprint").orEmpty())
+        var changed = false
+        for (candidate in candidates) {
+            val raw = candidate.replace('\\u00a0', ' ').trim()
+            if (raw.length !in 20..MAX_REPORT_LENGTH) continue
+            val match = ADMIN_FORM.matchEntire(raw) ?: continue
+            val time = match.groupValues[1]
+            val level = match.groupValues[2].toIntOrNull() ?: continue
+            val nick = match.groupValues[3]
+            val authorId = match.groupValues[4]
+            val command = match.groupValues[5].trim()
+            val token = command.substringBefore(' ').lowercase(java.util.Locale.ROOT)
+            if (level !in 1..6 || !token.startsWith("/") || token.removePrefix("/").startsWith("off")) continue
+            val fingerprint = "$time|$nick|$authorId|$command"
+            if (!known.add(fingerprint)) continue
+            val now = System.currentTimeMillis()
+            saved.put(JSONObject().apply {
+                put("fingerprint", fingerprint); put("time", time); put("author_level", level)
+                put("nick", nick); put("author_id", authorId); put("command", command)
+                put("received_at", now); put("expires_at", now + if (token == "/ban" || token == "/warn") 15_000L else 25_000L)
+            })
+            changed = true
+        }
+        if (changed) { while (saved.length() > MAX_STORED_FORMS) saved.remove(0); prefs.edit().putString(KEY_FORMS, saved.toString()).apply() }
+    }
     /**
      * Stable identity for one report. Display time is deliberately excluded:
      * Accessibility may split or omit the timestamp when the chat is scrolled.
@@ -888,6 +918,9 @@ class ReportChatAccessibilityService : AccessibilityService() {
         private const val EXTRA_ANTI_MP_SUCCESS = "anti_mp_success"
         const val PREFS = "ksg_observer"
         const val KEY = "captured_player_lines"
+        const val KEY_FORMS = "captured_forms"
+        private const val MAX_STORED_FORMS = 40
+        private val ADMIN_FORM = Regex("""^(\\d{1,2}:\\d{2})\\s+<ADM>\\s+\\(([1-6])\\)\\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\\[(\\d{1,6})]:\\s*(/\\S.*)$""")
         private const val KEY_KNOWN = "known_report_fingerprints"
 
         private const val EVENT_DEBOUNCE_MS = 90L
