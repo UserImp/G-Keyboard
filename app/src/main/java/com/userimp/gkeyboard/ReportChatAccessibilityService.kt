@@ -634,20 +634,28 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 // The administrator command list is the source of truth. Include
                 // every configured command with an assigned level; punishment
                 // commands receive their special signature/confirmation flow later.
+                // Admin commands are configured by MainActivity in the
+                // gkeyboard_settings preferences, not in the observer storage.
+                // Keep observer cards in PREFS, but read the allowlist from its
+                // actual settings store.
                 val configuredCommands = try {
-                    val raw = prefs.getString("admin_commands", "[]") ?: "[]"
+                    val settingsPrefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+                    val raw = settingsPrefs.getString("admin_commands", "[]") ?: "[]"
                     val array = JSONArray(raw)
-                    buildSet {
+                    buildMap<String, Int> {
                         for (index in 0 until array.length()) {
                             val entry = array.optJSONObject(index) ?: continue
                             val configured = entry.optString("command").trim()
                                 .split(Regex("\\s+"), limit = 2).first()
                                 .lowercase(java.util.Locale.ROOT)
-                            if (configured.startsWith("/") && entry.optInt("level", 0) > 0) add(configured)
+                            val requiredLevel = entry.optInt("level", 0)
+                            if (configured.startsWith("/") && requiredLevel in 1..6) {
+                                put(configured, requiredLevel)
+                            }
                         }
                     }
-                } catch (_: Exception) { emptySet<String>() }
-                if (level !in 1..6 || token !in configuredCommands) continue
+                } catch (_: Exception) { emptyMap<String, Int>() }
+                if (level !in 1..6 || level < (configuredCommands[token] ?: 7)) continue
                 val fingerprint = "$time|$nick|$authorId|$command"
                 val formKey = adminFormKey(time, nick, authorId, command)
                 visibleFormFingerprints.add(fingerprint)
