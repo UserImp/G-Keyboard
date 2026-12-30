@@ -52,6 +52,7 @@ class GKeyboardService : InputMethodService() {
     private var suggestionsRow: LinearLayout? = null
     private val characterButtons = mutableListOf<Pair<Button, Char>>()
     private var screen = Screen.KEYBOARD
+    private var pendingFormAuthor = ""
     private var playerId = ""
     private var coordinatePlayerId = ""
     private var coordinateVehicleId = ""
@@ -172,7 +173,7 @@ class GKeyboardService : InputMethodService() {
     private enum class ChatMode { OFF, A, N, F }
 
     private enum class Screen {
-        KEYBOARD, FORMS_MENU, ADMIN, ADMIN_COMMANDS, MOVEMENT, TELEPORTS, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, SPEC_WALK, REPORT_ID, REPORT_ACTIONS,
+        KEYBOARD, FORMS_MENU, FORM_CONFIRM, ADMIN, ADMIN_COMMANDS, MOVEMENT, TELEPORTS, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, SPEC_WALK, REPORT_ID, REPORT_ACTIONS,
         REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, NAVIGATOR_GROUPS, NAVIGATOR_ITEMS, NAVIGATOR_CONFIRM, COORDINATE_MAP, COORDINATE_CONFIRM, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES, ACTIVITY
     }
 
@@ -194,6 +195,12 @@ class GKeyboardService : InputMethodService() {
             coordinatePrefs.edit().remove("coordinate_pending_getcarpos").apply()
         }
         startClipboardMonitoring()
+        val formPrefs = getSharedPreferences("ksg_observer", MODE_PRIVATE)
+        val pendingAuthor = formPrefs.getString("pending_form_confirmation", "").orEmpty()
+        if (pendingAuthor.isNotBlank()) {
+            pendingFormAuthor = pendingAuthor
+            screen = Screen.FORM_CONFIRM
+        }
         refreshKeyboard()
     }
 
@@ -261,6 +268,7 @@ class GKeyboardService : InputMethodService() {
             when (screen) {
                 Screen.KEYBOARD -> populateKeyboard(root)
                 Screen.FORMS_MENU -> showFormsMenu(root)
+                Screen.FORM_CONFIRM -> showFormConfirmation(root)
                 Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
                 Screen.ADMIN_COMMANDS -> showAdminCommands(root)
                 Screen.MOVEMENT -> showMovement(root)
@@ -633,6 +641,36 @@ class GKeyboardService : InputMethodService() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, dp(165)))
         addAction(root, "← Назад") { screen = Screen.KEYBOARD; refreshKeyboard() }
     }
+    private fun showFormConfirmation(root: LinearLayout) {
+        addHeading(root, "Подтверждение формы")
+        val author = pendingFormAuthor
+        val feminine = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getString("admin_gender", "М") == "Ж"
+        val command = "/a ${if (feminine) "Приняла" else "Принял"} форму от: $author"
+        val note = TextView(this).apply {
+            text = "Подтвердить принятие формы от $author?\n\n$command"
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+        }
+        root.addView(note, LinearLayout.LayoutParams(-1, dp(105)))
+        addAction(root, "Подтвердить", true) {
+            if (pendingFormAuthor == author) {
+                getSharedPreferences("ksg_observer", MODE_PRIVATE).edit().remove("pending_form_confirmation").apply()
+                pendingFormAuthor = ""
+                screen = Screen.KEYBOARD
+                refreshKeyboard()
+                sendCommand(command)
+            }
+        }
+        addAction(root, "Закрыть") {
+            getSharedPreferences("ksg_observer", MODE_PRIVATE).edit().remove("pending_form_confirmation").apply()
+            pendingFormAuthor = ""
+            screen = Screen.KEYBOARD
+            refreshKeyboard()
+        }
+    }
+
     private fun populateKeyboard(root: LinearLayout) {
         if (pendingSpecGotoId.isNotBlank()) {
             val pendingId = pendingSpecGotoId
