@@ -353,7 +353,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 // Accessibility may split a single report across nodes, but a
                 // new "Nick[ID]:" header (optionally preceded by time) starts
                 // a new message and must terminate the current join window.
-                if (end > start && PLAYER_LINE_START.containsMatchIn(lines[end])) break
+                if (end > start && (PLAYER_LINE_START.containsMatchIn(lines[end]) || ADMIN_FORM_START.containsMatchIn(lines[end]))) break
                 if (joined.isNotEmpty()) joined.append(' ')
                 joined.append(lines[end])
                 candidates.add(joined.toString())
@@ -458,12 +458,20 @@ class ReportChatAccessibilityService : AccessibilityService() {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         var saved = try { JSONArray(prefs.getString(KEY_FORMS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         var changed = false
+        val now = System.currentTimeMillis()
+        val unexpired = JSONArray()
+        for (i in 0 until saved.length()) {
+            val item = saved.optJSONObject(i) ?: continue
+            if (item.optLong("expires_at", 0L) > now) unexpired.put(item) else changed = true
+        }
+        saved = unexpired
         val jailExecution = Regex("""^Администратор\s+\S+\s+посадил\s+игрока\s+(\S+)\s+на\s+(\d+)\s+минут\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val muteExecution = Regex("""^Администратор\s+\S+\s+выдал\s+мут\s+(\S+)\s+на\s+(\d+)\s+минут\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val warnExecution = Regex("""^Администратор\s+\S+\s+выдал\s+предупреждение\s+(\S+)\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val banExecution = Regex("""^Администратор\s+\S+\s+заблокировал\s+(\S+)\s+на\s+(.+?)\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val kickExecution = Regex("""^Администратор\s+\S+\s+кикнул\s+(\S+)\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val removeIndexes = HashSet<Int>()
+        val completedFormKeys = HashSet<String>()
         for (candidate in candidates) {
             val line = candidate.replace('\u00a0', ' ').trim()
             val jail = jailExecution.matchEntire(line)
@@ -522,7 +530,12 @@ class ReportChatAccessibilityService : AccessibilityService() {
             }
             // Remove only an unambiguous single form. Duplicate matching forms
             // remain untouched rather than being deleted together.
-            if (matchingIndexes.size == 1) removeIndexes.add(matchingIndexes.first())
+            if (matchingIndexes.size == 1) {
+                val matchedIndex = matchingIndexes.first()
+                val matched = saved.optJSONObject(matchedIndex)
+                if (matched != null) completedFormKeys.add(adminFormKey(matched.optString("nick"), matched.optString("author_id"), matched.optString("command")))
+                removeIndexes.add(matchedIndex)
+            }
         }
         if (removeIndexes.isNotEmpty()) {
             val remaining = JSONArray()
@@ -531,7 +544,10 @@ class ReportChatAccessibilityService : AccessibilityService() {
             changed = true
         }
         val known = HashSet<String>()
-        for (i in 0 until saved.length()) known.add(saved.optJSONObject(i)?.optString("fingerprint").orEmpty())
+        for (i in 0 until saved.length()) {
+            val item = saved.optJSONObject(i) ?: continue
+            known.add(adminFormKey(item.optString("nick"), item.optString("author_id"), item.optString("command")))
+        }
         for (candidate in candidates) {
             val raw = candidate.replace('\u00a0', ' ').trim()
             if (raw.length !in 20..MAX_REPORT_LENGTH) continue
@@ -544,10 +560,10 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val token = command.substringBefore(' ').lowercase(java.util.Locale.ROOT)
             if (level !in 1..6 || !token.startsWith("/") || (token.removePrefix("/").startsWith("off") && token != "/offmute")) continue
             val fingerprint = "$time|$nick|$authorId|$command"
-            if (!known.add(fingerprint)) continue
-            val now = System.currentTimeMillis()
+            val formKey = adminFormKey(nick, authorId, command)
+            if (formKey in completedFormKeys || !known.add(formKey)) continue
             saved.put(JSONObject().apply {
-                put("fingerprint", fingerprint); put("time", time); put("author_level", level)
+                put("fingerprint", fingerprint); put("dedupe_key", formKey); put("time", time); put("author_level", level)
                 put("nick", nick); put("author_id", authorId); put("command", command)
                 put("received_at", now)
                 put("expires_at", now + if (token == "/ban" || token == "/warn") 15_000L else 25_000L)
@@ -559,6 +575,9 @@ class ReportChatAccessibilityService : AccessibilityService() {
             prefs.edit().putString(KEY_FORMS, saved.toString()).putBoolean("forms_unread", true).apply()
         }
     }
+
+    private fun adminFormKey(nick: String, authorId: String, command: String): String =
+        nick.lowercase(java.util.Locale.ROOT) + "|" + authorId + "|" + command.trim().replace(Regex("\\s+"), " ").lowercase(java.util.Locale.ROOT)
 
     /**
      * Stable identity for one report. Display time is deliberately excluded:
@@ -998,6 +1017,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         const val KEY_FORMS = "captured_forms"
         private const val MAX_STORED_FORMS = 40
         private val ADMIN_FORM = Regex("""^(\d{1,2}:\d{2})\s+<ADM>\s+\(([1-6])\)\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:\s*(/\S.*)$""")
+        private val ADMIN_FORM_START = Regex("""^\d{1,2}:\d{2}\s+<ADM>\s+\([1-6]\)""")
         private const val KEY_KNOWN = "known_report_fingerprints"
 
         private const val EVENT_DEBOUNCE_MS = 90L
