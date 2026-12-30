@@ -413,7 +413,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val fingerprint = if (nick.isNotBlank() && playerId.isNotBlank() &&
                 message.isNotBlank() && reportCount >= 0
             ) {
-                reportFingerprint(nick, playerId, message, reportCount)
+                reportFingerprint(nick, playerId, message, reportCount, item.optString("time"))
             } else {
                 fingerprintFromRaw(item.optString("raw"))
             }
@@ -461,7 +461,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             // Chat time is display metadata only. Accessibility may expose the same
             // visible report with its timestamp embedded, adjacent, or temporarily absent.
             // Excluding it from identity prevents old reports returning during chat scrolling.
-            val fingerprint = reportFingerprint(nick, playerId, message, reportCount)
+            val fingerprint = reportFingerprint(nick, playerId, message, reportCount, displayTime)
             if (!known.add(fingerprint)) continue
 
             cleanedStored.put(JSONObject().apply {
@@ -691,15 +691,16 @@ class ReportChatAccessibilityService : AccessibilityService() {
             command.trim().replace(Regex("\\s+"), " ").lowercase(java.util.Locale.ROOT)
 
     /**
-     * Stable identity for one report. Display time is deliberately excluded:
-     * Accessibility may split or omit the timestamp when the chat is scrolled.
-     * Legacy fingerprints containing time are normalized to this same format.
+     * Identity for one chat report occurrence. The in-game chat timestamp is
+     * included so the same player can submit the same text again later.
+     * When Accessibility omits the timestamp, the timestamp-free key is used.
      */
     private fun reportFingerprint(
         nick: String,
         playerId: String,
         message: String,
-        reportCount: Int
+        reportCount: Int,
+        chatTime: String = ""
     ): String {
         val normalizedNick = nick.trim().lowercase(java.util.Locale.ROOT)
         val normalizedMessage = message.replace('\u00a0', ' ')
@@ -711,6 +712,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             put("player_id", playerId.trim())
             put("message", normalizedMessage)
             put("report_count", reportCount)
+            if (chatTime.isNotBlank()) put("chat_time", chatTime.trim())
         }.toString()
     }
 
@@ -727,10 +729,11 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 val playerId = item.optString("player_id")
                 val message = item.optString("message")
                 val reportCount = item.optInt("report_count", -1)
+                val chatTime = item.optString("chat_time")
                 if (nick.isNotBlank() && playerId.isNotBlank() &&
                     message.isNotBlank() && reportCount >= 0
                 ) {
-                    return reportFingerprint(nick, playerId, message, reportCount)
+                    return reportFingerprint(nick, playerId, message, reportCount, chatTime)
                 }
             } catch (_: Exception) {
                 // Fall through and try the legacy raw-line format.
@@ -747,7 +750,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
             match.groupValues[2],
             match.groupValues[3],
             match.groupValues[4],
-            reportCount
+            reportCount,
+            match.groupValues[1]
         )
     }
 
