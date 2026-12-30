@@ -458,24 +458,41 @@ class ReportChatAccessibilityService : AccessibilityService() {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         var saved = try { JSONArray(prefs.getString(KEY_FORMS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         var changed = false
-        val execution = Regex("""^Администратор\s+\S+\s+посадил\s+игрока\s+\S+\s+на\s+(\d+)\s+минут\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
+        val jailExecution = Regex("""^Администратор\s+\S+\s+посадил\s+игрока\s+(\S+)\s+на\s+(\d+)\s+минут\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
+        val muteExecution = Regex("""^Администратор\s+\S+\s+выдал\s+мут\s+(\S+)\s+на\s+(\d+)\s+минут\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
+        val offMuteExecution = Regex("""^Администратор\s+\S+\s+снял\s+мут\s+(\S+).*?Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val removeIndexes = HashSet<Int>()
         for (candidate in candidates) {
             val line = candidate.replace('\u00a0', ' ').trim()
-            val event = execution.matchEntire(line) ?: continue
-            val duration = event.groupValues[1]
-            val reason = event.groupValues[2].trim()
-            val suffix = event.groupValues[3].trim().trimEnd('.')
+            val jail = jailExecution.matchEntire(line)
+            val mute = muteExecution.matchEntire(line)
+            val offMute = offMuteExecution.matchEntire(line)
+            if (jail == null && mute == null && offMute == null) continue
+            val target = jail?.groupValues?.get(1) ?: mute?.groupValues?.get(1) ?: offMute!!.groupValues[1]
+            val duration = jail?.groupValues?.get(2) ?: mute?.groupValues?.get(2) ?: ""
+            val reason = jail?.groupValues?.get(3)?.trim() ?: mute?.groupValues?.get(3)?.trim() ?: offMute!!.groupValues[2].trim()
+            val suffix = jail?.groupValues?.get(4)?.trim()?.trimEnd('.')
+                ?: mute?.groupValues?.get(4)?.trim()?.trimEnd('.')
+                ?: offMute!!.groupValues[3].trim().trimEnd('.')
             for (i in 0 until saved.length()) {
                 val form = saved.optJSONObject(i) ?: continue
                 val parts = form.optString("command").trim().split(Regex("\\s+"))
-                if (parts.size < 4 || !parts[0].equals("/jail", true)) continue
+                if (parts.size < 2) continue
+                val commandName = parts[0].lowercase(java.util.Locale.ROOT)
+                val isJail = jail != null && commandName == "/jail"
+                val isMute = mute != null && commandName == "/mute"
+                val isOffMute = offMute != null && commandName == "/offmute"
+                if (!isJail && !isMute && !isOffMute) continue
                 val author = form.optString("nick").split('_', limit = 2)
                 if (author.size != 2) continue
-                val expectedSuffix = "\${author[0].take(1)}.\${author[1]}"
-                val expectedReason = parts.drop(3).joinToString(" ")
-                if (parts[2] == duration && expectedReason.equals(reason, true) &&
-                    expectedSuffix.equals(suffix, true)) removeIndexes.add(i)
+                val expectedSuffix = author[0].take(1) + "." + author[1]
+                val expectedTarget = parts.getOrNull(1).orEmpty()
+                val expectedReason = if (isOffMute) parts.drop(2).joinToString(" ") else parts.drop(3).joinToString(" ")
+                val durationMatches = if (isOffMute) true else parts.getOrNull(2) == duration
+                if (expectedTarget.equals(target, true) && durationMatches &&
+                    expectedReason.equals(reason, true) && expectedSuffix.equals(suffix, true)) {
+                    removeIndexes.add(i)
+                }
             }
         }
         if (removeIndexes.isNotEmpty()) {
@@ -496,7 +513,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val authorId = match.groupValues[4]
             val command = match.groupValues[5].trim()
             val token = command.substringBefore(' ').lowercase(java.util.Locale.ROOT)
-            if (level !in 1..6 || !token.startsWith("/") || token.removePrefix("/").startsWith("off")) continue
+            if (level !in 1..6 || !token.startsWith("/") || (token.removePrefix("/").startsWith("off") && token != "/offmute")) continue
             val fingerprint = "$time|$nick|$authorId|$command"
             if (!known.add(fingerprint)) continue
             val now = System.currentTimeMillis()
