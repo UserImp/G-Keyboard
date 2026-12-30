@@ -186,7 +186,11 @@ class ReportChatAccessibilityService : AccessibilityService() {
             root.recycle()
         }
 
-        if (visibleText.isEmpty()) {
+        // Only parse chat while Grand Mobile is the active app. Without this
+        // guard, text from unrelated apps (for example Notes or an editor)
+        // can be mistaken for admin forms and adjacent toolbar labels can be
+        // appended to the command, creating many false duplicate forms.
+        if (activeGamePackage == null || visibleText.isEmpty()) {
             updateAntiMpOverlay()
             return
         }
