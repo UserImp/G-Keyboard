@@ -574,29 +574,65 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showFormsMenu(root: LinearLayout) {
-        // Отдельная компактная панель «Формы»: прокручивается только область
-        // содержимого, заголовок и кнопка возврата остаются на месте.
         addHeading(root, "Формы")
-
-        val scroll = android.widget.ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        val prefs = getSharedPreferences("ksg_observer", MODE_PRIVATE)
+        val settings = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val source = try { JSONArray(prefs.getString("captured_forms", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val active = mutableListOf<JSONObject>()
+        for (i in 0 until source.length()) {
+            val item = source.optJSONObject(i) ?: continue
+            if (item.optLong("expires_at", 0L) > now) active.add(item)
         }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(2), dp(3), dp(2), dp(3))
-            minimumHeight = dp(150)
+        if (active.size != source.length()) {
+            val cleaned = JSONArray(); active.forEach { cleaned.put(it) }
+            prefs.edit().putString("captured_forms", cleaned.toString()).apply()
+        }
+        val level = currentAdminLevel()
+        val allowed = active.filter { item ->
+            val token = item.optString("command").trim().substringBefore(' ').lowercase()
+            val raw = settings.getString("admin_commands", "[]") ?: "[]"
+            val minimum = try {
+                val commands = JSONArray(raw); var found: Int? = null
+                for (i in 0 until commands.length()) { val entry = commands.optJSONObject(i) ?: continue; if (entry.optString("command").equals(token, true)) { found = entry.optInt("level", 0); break } }
+                found
+            } catch (_: Exception) { null }
+            minimum != null && minimum > 0 && level >= minimum
+        }
+        val scroll = android.widget.ScrollView(this).apply { isFillViewport = true; clipToPadding = false; overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(2), dp(3), dp(2), dp(3)) }
+        if (allowed.isEmpty()) {
+            val empty = TextView(this).apply { text = if (active.isEmpty()) "Ожидающих форм нет" else "Нет форм, доступных по вашему уровню"; gravity = Gravity.CENTER; setTextColor(Color.LTGRAY); textSize = 13f; setPadding(dp(8), dp(18), dp(8), dp(18)) }
+            content.addView(empty, LinearLayout.LayoutParams(-1, dp(70)))
+        }
+        allowed.forEach { item ->
+            val nick = item.optString("nick")
+            val command = item.optString("command")
+            val token = command.trim().substringBefore(' ').lowercase()
+            val punishment = token in setOf("/mute", "/jail", "/warn", "/ban", "/kick", "/rmute")
+            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6)); background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(34, 27, 43)); setStroke(dp(1), Color.rgb(118, 83, 145)) } }
+            val details = TextView(this).apply { text = "${item.optString("time")} · ${nick}[${item.optString("author_id")}]\n$command"; setTextColor(Color.WHITE); textSize = 12f }
+            card.addView(details, LinearLayout.LayoutParams(-1, -2))
+            val actions = horizontal()
+            actions.addView(actionTile("Принять", true) {
+                val remaining = JSONArray(); for (i in 0 until source.length()) { val entry = source.optJSONObject(i) ?: continue; if (entry.optString("fingerprint") != item.optString("fingerprint")) remaining.put(entry) }
+                prefs.edit().putString("captured_forms", remaining.toString()).apply()
+                val author = nick.substringBefore('_').take(1) + "." + nick.substringAfter('_', "").takeIf { it.isNotBlank() }.orEmpty() + "."
+                val outgoing = if (punishment) "$command | $author" else command
+                screen = Screen.KEYBOARD; refreshKeyboard(); sendCommand(outgoing)
+                if (punishment) android.widget.Toast.makeText(this, "Форма отправлена. Подтверждение принятия будет добавлено отдельно.", android.widget.Toast.LENGTH_LONG).show()
+            }, weightedParams(1f, 34))
+            actions.addView(actionTile("Отказаться") {
+                val remaining = JSONArray(); for (i in 0 until source.length()) { val entry = source.optJSONObject(i) ?: continue; if (entry.optString("fingerprint") != item.optString("fingerprint")) remaining.put(entry) }
+                prefs.edit().putString("captured_forms", remaining.toString()).apply(); refreshKeyboard()
+            }, weightedParams(1f, 34))
+            card.addView(actions, LinearLayout.LayoutParams(-1, dp(36)))
+            content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(6)) })
         }
         scroll.addView(content, ViewGroup.LayoutParams(-1, -2))
         root.addView(scroll, LinearLayout.LayoutParams(-1, dp(165)))
-
-        addAction(root, "← Назад") {
-            screen = Screen.KEYBOARD
-            refreshKeyboard()
-        }
+        addAction(root, "← Назад") { screen = Screen.KEYBOARD; refreshKeyboard() }
     }
-
     private fun populateKeyboard(root: LinearLayout) {
         if (pendingSpecGotoId.isNotBlank()) {
             val pendingId = pendingSpecGotoId
