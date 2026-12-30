@@ -630,7 +630,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 // debris as part of a command.
                 val command = stripAdminFormUiTail(match.groupValues[5])
                 if (command.contains("<ADM>", ignoreCase = true) || command.contains('\uFFFD')) continue
-                val token = command.trim().substringBefore(Regex("\\s+")).lowercase(java.util.Locale.ROOT)
+                val token = command.trim().split(Regex("\\s+"), limit = 2).first().lowercase(java.util.Locale.ROOT)
                 // The administrator command list is the source of truth. Include
                 // every configured command with an assigned level; punishment
                 // commands receive their special signature/confirmation flow later.
@@ -641,7 +641,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
                         for (index in 0 until array.length()) {
                             val entry = array.optJSONObject(index) ?: continue
                             val configured = entry.optString("command").trim()
-                                .substringBefore(Regex("\\s+"))
+                                .split(Regex("\\s+"), limit = 2).first()
                                 .lowercase(java.util.Locale.ROOT)
                             if (configured.startsWith("/") && entry.optInt("level", 0) > 0) add(configured)
                         }
