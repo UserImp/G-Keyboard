@@ -95,13 +95,16 @@ class ReportChatAccessibilityService : AccessibilityService() {
             }
         }
         if (eventPackage == packageName) return
+        // Only events originating from Grand Mobile may trigger chat capture.
+        // System notifications, shade contents and other apps must never enter
+        // the form/report parser, even when they are displayed over the game.
+        if (eventPackage !in gamePackages && eventPackage != "com.grand.cr") return
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
-            AccessibilityEvent.TYPE_VIEW_SCROLLED,
-            AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> scheduleScan(EVENT_DEBOUNCE_MS)
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> scheduleScan(EVENT_DEBOUNCE_MS)
             else -> Unit
         }
     }
@@ -179,6 +182,13 @@ class ReportChatAccessibilityService : AccessibilityService() {
     private fun scanActiveWindow() {
         val root = rootInActiveWindow ?: return
         val sourcePackage = root.packageName?.toString() ?: "unknown"
+        // Read only the actual Grand Mobile accessibility tree. If a notification
+        // shade, popup, keyboard or another app owns the active window, discard it.
+        if (sourcePackage !in gamePackages && sourcePackage != "com.grand.cr") {
+            @Suppress("DEPRECATION")
+            root.recycle()
+            return
+        }
         val visibleText = ArrayList<VisibleText>()
         try {
             collectVisibleText(root, visibleText)
