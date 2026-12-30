@@ -565,24 +565,9 @@ class ReportChatAccessibilityService : AccessibilityService() {
             saved = remaining
             changed = true
         }
-        // Keep a short-lived history of seen form identities separately from
-        // visible cards. Otherwise an unchanged chat line is re-captured as soon
-        // as its card expires or is accepted/removed.
-        val recentKey = "recent_admin_form_keys"
-        val dedupeWindowMs = 2 * 60_000L
-        val recent = prefs.getStringSet(recentKey, emptySet()).orEmpty()
-        val retainedRecent = LinkedHashSet<String>()
+        // Deduplicate only against cards that are currently active.
+        // Once a card is removed, a later submission by the admin can create it again.
         val known = HashSet<String>()
-        for (entry in recent) {
-            val split = entry.indexOf('|')
-            if (split <= 0) continue
-            val seenAt = entry.substring(0, split).toLongOrNull() ?: continue
-            val key = entry.substring(split + 1)
-            if (now - seenAt in 0..dedupeWindowMs) {
-                retainedRecent.add(entry)
-                known.add(key)
-            }
-        }
         for (i in 0 until saved.length()) {
             val item = saved.optJSONObject(i) ?: continue
             known.add(adminFormKey(item.optString("time"), item.optString("nick"), item.optString("author_id"), item.optString("command")))
@@ -611,7 +596,6 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 val fingerprint = "$time|$nick|$authorId|$command"
                 val formKey = adminFormKey(time, nick, authorId, command)
                 if (formKey in completedFormKeys || !known.add(formKey)) continue
-                retainedRecent.add("$now|$formKey")
                 saved.put(JSONObject().apply {
                     put("fingerprint", fingerprint); put("dedupe_key", formKey); put("time", time); put("author_level", level)
                     put("nick", nick); put("author_id", authorId); put("command", command)
@@ -624,7 +608,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         while (saved.length() > MAX_STORED_FORMS) saved.remove(0)
         prefs.edit()
             .putString(KEY_FORMS, saved.toString())
-            .putStringSet(recentKey, retainedRecent)
+            .remove("recent_admin_form_keys")
             .apply()
         if (changed) prefs.edit().putBoolean("forms_unread", true).apply()
     }
