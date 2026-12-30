@@ -480,12 +480,13 @@ class ReportChatAccessibilityService : AccessibilityService() {
         val cleanedKeys = HashSet<String>()
         for (i in 0 until unexpired.length()) {
             val item = unexpired.optJSONObject(i) ?: continue
-            val cleanCommand = stripAdminFormUiTail(item.optString("command"))
+            val originalCommand = item.optString("command")
+            val cleanCommand = stripAdminFormUiTail(originalCommand)
             if (cleanCommand.isBlank()) continue
+            if (cleanCommand != originalCommand) changed = true
             item.put("command", cleanCommand)
             val key = adminFormKey(item.optString("time"), item.optString("nick"), item.optString("author_id"), cleanCommand)
             if (cleanedKeys.add(key)) cleanedForms.put(item) else changed = true
-            if (cleanCommand != unexpired.optJSONObject(i)?.optString("command")) changed = true
         }
         saved = cleanedForms
         val jailExecution = Regex("""^Администратор\s+\S+\s+посадил\s+игрока\s+(\S+)\s+на\s+(\d+)\s+минут\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
@@ -632,7 +633,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
     // are joined, creating progressively longer false duplicate cards.
     private fun stripAdminFormUiTail(value: String): String =
         value.replace(
-            Regex("""\\s+(?:Голос|Изображение|Набросок|Контрольный\\s+список|Показывать\\s+редактор\\s+текста)\\b.*$""", RegexOption.IGNORE_CASE),
+            Regex("""\s+(?:Голос|Изображение|Набросок|Контрольный\s+список|Показывать\s+редактор\s+текста)\b.*$""", RegexOption.IGNORE_CASE),
             ""
         ).trim()
 
