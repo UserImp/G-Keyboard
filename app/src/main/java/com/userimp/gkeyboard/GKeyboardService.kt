@@ -664,6 +664,12 @@ class GKeyboardService : InputMethodService() {
                     refreshKeyboard()
                     return@actionTile
                 }
+                // Mark this exact visible chat form as handled. The Accessibility
+                // scanner must not recreate it while its original chat line remains visible.
+                val handled = prefs.getStringSet("handled_admin_form_fingerprints", emptySet())?.toMutableSet() ?: mutableSetOf()
+                handled.add(item.optString("fingerprint"))
+                prefs.edit().putStringSet("handled_admin_form_fingerprints", handled).apply()
+
                 // Remove only the accepted card, from the latest queue snapshot.
                 // If sending failed, it remains available for another attempt.
                 val latest = try { JSONArray(prefs.getString("captured_forms", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
