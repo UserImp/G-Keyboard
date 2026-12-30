@@ -647,12 +647,6 @@ class GKeyboardService : InputMethodService() {
             card.addView(details, LinearLayout.LayoutParams(-1, 0, 1f))
             val actions = horizontal()
             actions.addView(actionTile("Принять", true) {
-                val remaining = JSONArray()
-                for (i in 0 until source.length()) {
-                    val entry = source.optJSONObject(i) ?: continue
-                    if (entry.optString("fingerprint") != item.optString("fingerprint")) remaining.put(entry)
-                }
-                prefs.edit().putString("captured_forms", remaining.toString()).apply()
                 val nameParts = nick.split('_', limit = 2)
                 val attribution = if (nameParts.size == 2 && nameParts[0].isNotBlank() && nameParts[1].isNotBlank())
                     "${nameParts[0].take(1)}.${nameParts[1]}." else ""
@@ -664,7 +658,22 @@ class GKeyboardService : InputMethodService() {
                 screen = Screen.KEYBOARD
                 refreshKeyboard()
                 val sent = sendCommandResult(outgoing)
-                if (punishment && sent) prefs.edit().putString("pending_form_confirmation", nick).apply()
+                if (!sent) {
+                    android.widget.Toast.makeText(this, "Команда не отправлена — форма оставлена в очереди", android.widget.Toast.LENGTH_SHORT).show()
+                    screen = Screen.FORMS_MENU
+                    refreshKeyboard()
+                    return@actionTile
+                }
+                // Remove only the accepted card, from the latest queue snapshot.
+                // If sending failed, it remains available for another attempt.
+                val latest = try { JSONArray(prefs.getString("captured_forms", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+                val remaining = JSONArray()
+                for (i in 0 until latest.length()) {
+                    val entry = latest.optJSONObject(i) ?: continue
+                    if (entry.optString("fingerprint") != item.optString("fingerprint")) remaining.put(entry)
+                }
+                prefs.edit().putString("captured_forms", remaining.toString()).apply()
+                if (punishment) prefs.edit().putString("pending_form_confirmation", nick).apply()
             }, weightedParams(1f, 34))
             actions.addView(actionTile("Отказаться") {
                 val remaining = JSONArray()
