@@ -482,6 +482,7 @@ class MainActivity : Activity() {
             imm.showInputMethodPicker()
         }
         button("Специальные возможности для Наблюдателя") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        button("Диагностика форм") { showFormCaptureDiagnostics() }
         button("Анти-МП") { showAntiMpSettings() }
         button("Умное время") { showSmartTimeSettings() }
         button("Администратор") { showAdministratorSettings() }
@@ -489,6 +490,34 @@ class MainActivity : Activity() {
         button("Импорт и экспорт") { showImportExportMenu() }
     }
 
+
+    private fun showFormCaptureDiagnostics() {
+        base("Диагностика форм")
+        val debug = getSharedPreferences("ksg_observer", MODE_PRIVATE)
+            .getString("forms_accessibility_debug", "").orEmpty()
+        if (debug.isBlank()) {
+            content.addView(TextView(this).apply {
+                text = "Пока нет данных. Открой Grand Mobile, дождись сообщения администратора с командой наказания, затем вернись сюда."
+                setTextColor(silver)
+                textSize = 15f
+                setPadding(8, 12, 8, 12)
+            })
+        } else {
+            content.addView(TextView(this).apply {
+                text = debug
+                setTextColor(silver)
+                textSize = 13f
+                setTextIsSelectable(true)
+                setPadding(8, 12, 8, 12)
+            })
+            button("Копировать диагностику") {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("KSG form diagnostics", debug))
+                Toast.makeText(this, "Диагностика скопирована", Toast.LENGTH_SHORT).show()
+            }
+        }
+        button("← Назад") { showSettingsPage() }
+    }
 
     private fun showAntiMpSettings() {
         base("Анти-МП")
