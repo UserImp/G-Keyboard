@@ -519,6 +519,14 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 val author = form.optString("nick").split('_', limit = 2)
                 if (author.size != 2) continue
                 val expectedSuffix = author[0].take(1) + "." + author[1]
+                val expectedTarget = parts.getOrNull(1).orEmpty()
+                val actualTarget = when {
+                    jail != null -> jail.groupValues[1]
+                    mute != null -> mute.groupValues[1]
+                    warn != null -> warn.groupValues[1]
+                    ban != null -> ban.groupValues[1]
+                    else -> kick!!.groupValues[1]
+                }
                 val expectedReason = when {
                     isJail || isMute || isBan -> parts.drop(3).joinToString(" ")
                     isWarn || isKick -> parts.drop(2).joinToString(" ")
@@ -529,7 +537,11 @@ class ReportChatAccessibilityService : AccessibilityService() {
                     isBan -> parts.getOrNull(2).equals(duration, true)
                     else -> true
                 }
-                if (durationMatches && expectedReason.equals(reason, true) &&
+                // A matching signature and reason are not enough: two admins can
+                // submit the same punishment text for different players. Require
+                // the exact target ID/name as well before consuming a queued form.
+                val targetMatches = expectedTarget.equals(actualTarget, true)
+                if (targetMatches && durationMatches && expectedReason.equals(reason, true) &&
                     expectedSuffix.equals(suffix, true)) matchingIndexes.add(i)
             }
             // Remove only an unambiguous single form. Duplicate matching forms
@@ -537,7 +549,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             if (matchingIndexes.size == 1) {
                 val matchedIndex = matchingIndexes.first()
                 val matched = saved.optJSONObject(matchedIndex)
-                if (matched != null) completedFormKeys.add(adminFormKey(matched.optString("nick"), matched.optString("author_id"), matched.optString("command")))
+                if (matched != null) completedFormKeys.add(adminFormKey(matched.optString("time"), matched.optString("nick"), matched.optString("author_id"), matched.optString("command")))
                 removeIndexes.add(matchedIndex)
             }
         }
@@ -550,7 +562,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         val known = HashSet<String>()
         for (i in 0 until saved.length()) {
             val item = saved.optJSONObject(i) ?: continue
-            known.add(adminFormKey(item.optString("nick"), item.optString("author_id"), item.optString("command")))
+            known.add(adminFormKey(item.optString("time"), item.optString("nick"), item.optString("author_id"), item.optString("command")))
         }
         for (candidate in candidates) {
             // Accessibility can return two or more chat messages inside one node.
@@ -573,7 +585,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 val token = command.substringBefore(' ').lowercase(java.util.Locale.ROOT)
                 if (level !in 1..6 || !token.startsWith("/") || (token.removePrefix("/").startsWith("off") && token != "/offmute")) continue
                 val fingerprint = "$time|$nick|$authorId|$command"
-                val formKey = adminFormKey(nick, authorId, command)
+                val formKey = adminFormKey(time, nick, authorId, command)
                 if (formKey in completedFormKeys || !known.add(formKey)) continue
                 saved.put(JSONObject().apply {
                     put("fingerprint", fingerprint); put("dedupe_key", formKey); put("time", time); put("author_level", level)
@@ -590,8 +602,9 @@ class ReportChatAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun adminFormKey(nick: String, authorId: String, command: String): String =
-        nick.lowercase(java.util.Locale.ROOT) + "|" + authorId + "|" + command.trim().replace(Regex("\\s+"), " ").lowercase(java.util.Locale.ROOT)
+    private fun adminFormKey(time: String, nick: String, authorId: String, command: String): String =
+        time.trim() + "|" + nick.lowercase(java.util.Locale.ROOT) + "|" + authorId + "|" +
+            command.trim().replace(Regex("\\s+"), " ").lowercase(java.util.Locale.ROOT)
 
     /**
      * Stable identity for one report. Display time is deliberately excluded:
