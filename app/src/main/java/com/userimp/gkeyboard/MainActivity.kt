@@ -484,6 +484,7 @@ class MainActivity : Activity() {
             imm.showInputMethodPicker()
         }
         button("Специальные возможности для Наблюдателя") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        button("Область чтения форм") { startObserverRegionSetup() }
         button("Анти-МП") { showAntiMpSettings() }
         button("Умное время") { showSmartTimeSettings() }
         button("Администратор") { showAdministratorSettings() }
