@@ -655,7 +655,12 @@ class ReportChatAccessibilityService : AccessibilityService() {
                         }
                     }
                 } catch (_: Exception) { emptyMap<String, Int>() }
-                if (level !in 1..6 || level < (configuredCommands[token] ?: 7)) continue
+                // Eligibility is based on the user's own admin level selected
+                // in the app's Administrator settings, not the submitting
+                // administrator's displayed chat level.
+                val personalAdminLevel = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
+                    .getInt("admin_personal_level", 1).coerceIn(1, 5)
+                if (token !in configuredCommands || personalAdminLevel < (configuredCommands[token] ?: 7)) continue
                 val fingerprint = "$time|$nick|$authorId|$command"
                 val formKey = adminFormKey(time, nick, authorId, command)
                 visibleFormFingerprints.add(fingerprint)
