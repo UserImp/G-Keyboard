@@ -27,8 +27,7 @@ class ObserverSelectionService : Service() {
     private var border: BorderView? = null
     private val handles = mutableListOf<View>()
     private var confirm: TextView? = null
-    private var moveHandle: TextView? = null
-    private var left = 40
+        private var left = 40
     private var top = 180
     private var right = 760
     private var bottom = 520
@@ -42,9 +41,9 @@ class ObserverSelectionService : Service() {
         super.onCreate()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val p = getSharedPreferences("ksg_observer", MODE_PRIVATE)
-        left = p.getInt("region_left", 40); top = p.getInt("region_top", 180)
-        right = p.getInt("region_right", min(760, resources.displayMetrics.widthPixels - 24))
-        bottom = p.getInt("region_bottom", min(520, resources.displayMetrics.heightPixels - 100))
+        left = p.getInt("forms_region_left", 40); top = p.getInt("forms_region_top", 40)
+        right = p.getInt("forms_region_right", min(760, resources.displayMetrics.widthPixels - 24))
+        bottom = p.getInt("forms_region_bottom", min(260, resources.displayMetrics.heightPixels - 100))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -62,8 +61,8 @@ class ObserverSelectionService : Service() {
                 .createNotificationChannel(NotificationChannel(channel, "Выбор области чата", NotificationManager.IMPORTANCE_LOW))
         }
         return if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channel)
-            .setSmallIcon(R.drawable.ic_observer).setContentTitle("KSG Keyboard · Наблюдатель")
-            .setContentText("Настройка области игрового чата").setOngoing(true).build()
+            .setSmallIcon(R.drawable.ic_observer).setContentTitle("KSG Keyboard · Формы")
+            .setContentText("Настройка области форм").setOngoing(true).build()
         else @Suppress("DEPRECATION") (Notification.Builder(this)
             .setSmallIcon(R.drawable.ic_observer).setContentTitle("KSG Keyboard · Наблюдатель")
             .setContentText("Настройка области игрового чата").setOngoing(true).build())
@@ -80,7 +79,7 @@ class ObserverSelectionService : Service() {
             stopSelf(); return
         }
         removeViews()
-        border = BorderView().also { wm.addView(it, lp(right-left, bottom-top, left, top, false)) }
+        border = BorderView().also { wm.addView(it, lp(right-left, bottom-top, left, top, true)) }
         val points = listOf(left to top, right to top, left to bottom, right to bottom)
         points.forEachIndexed { index, point ->
             val v = TextView(this).apply {
@@ -90,20 +89,14 @@ class ObserverSelectionService : Service() {
             }
             handles.add(v); wm.addView(v, lp(48,48,point.first-24,point.second-24,true))
         }
-        moveHandle = TextView(this).apply {
-            text = "↕  ПЕРЕМЕСТИТЬ  ↔"; textSize = 12f; gravity = Gravity.CENTER
-            setTextColor(Color.WHITE); setBackgroundColor(Color.argb(220,65,35,90))
-            setOnTouchListener { view, e -> moveTouch(view,e) }
-        }
-        wm.addView(moveHandle, lp(190,42,left+((right-left-190)/2),max(0,top-48),true))
         confirm = TextView(this).apply {
             text = "✓  СОХРАНИТЬ"; textSize = 14f; gravity = Gravity.CENTER
             setTextColor(Color.WHITE); setBackgroundColor(Color.rgb(45,135,75))
             setOnClickListener {
                 getSharedPreferences("ksg_observer", MODE_PRIVATE).edit()
-                    .putInt("region_left",left).putInt("region_top",top)
-                    .putInt("region_right",right).putInt("region_bottom",bottom)
-                    .putBoolean("region_configured",true).apply()
+                    .putInt("forms_region_left",left).putInt("forms_region_top",top)
+                    .putInt("forms_region_right",right).putInt("forms_region_bottom",bottom)
+                    .putBoolean("forms_region_configured",true).apply()
                 Toast.makeText(this@ObserverSelectionService,"Область чата сохранена",Toast.LENGTH_SHORT).show()
                 removeViews(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
             }
@@ -146,13 +139,13 @@ class ObserverSelectionService : Service() {
         border?.let { (it.layoutParams as WindowManager.LayoutParams).also { p -> p.x=left;p.y=top;p.width=right-left;p.height=bottom-top; wm.updateViewLayout(it,p) }; it.invalidate() }
         val pts=listOf(left to top,right to top,left to bottom,right to bottom)
         handles.forEachIndexed { i,v -> (v.layoutParams as WindowManager.LayoutParams).also { it.x=pts[i].first-24;it.y=pts[i].second-24;wm.updateViewLayout(v,it) } }
-        moveHandle?.let { (it.layoutParams as WindowManager.LayoutParams).also { p -> p.x=left+(right-left-190)/2;p.y=max(0,top-48);wm.updateViewLayout(it,p) } }
+        
         confirm?.let { (it.layoutParams as WindowManager.LayoutParams).also { p -> p.x=right-170;p.y=min(resources.displayMetrics.heightPixels-55,bottom+12);wm.updateViewLayout(it,p) } }
     }
 
     private fun removeViews() {
-        (handles + listOfNotNull(border,confirm,moveHandle)).forEach { try { wm.removeView(it) } catch (_: Exception) {} }
-        handles.clear(); border=null; confirm=null; moveHandle=null
+        (handles + listOfNotNull(border,confirm)).forEach { try { wm.removeView(it) } catch (_: Exception) {} }
+        handles.clear(); border=null; confirm=null
     }
     override fun onDestroy() { removeViews(); super.onDestroy() }
     override fun onBind(intent:Intent?):IBinder?=null
