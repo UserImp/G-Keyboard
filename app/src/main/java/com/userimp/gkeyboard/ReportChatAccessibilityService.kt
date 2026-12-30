@@ -540,7 +540,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 // A matching signature and reason are not enough: two admins can
                 // submit the same punishment text for different players. Require
                 // the exact target ID/name as well before consuming a queued form.
-                val targetMatches = expectedTarget.equals(actualTarget, true)
+                val rememberedTargetNick = prefs.getString("spec_nick_$expectedTarget", "").orEmpty()
+                val targetMatches = expectedTarget.equals(actualTarget, true) || rememberedTargetNick.equals(actualTarget, true)
                 if (targetMatches && durationMatches && expectedReason.equals(reason, true) &&
                     expectedSuffix.equals(suffix, true)) matchingIndexes.add(i)
             }
