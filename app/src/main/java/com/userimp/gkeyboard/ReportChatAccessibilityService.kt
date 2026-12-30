@@ -600,6 +600,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val item = saved.optJSONObject(i) ?: continue
             known.add(adminFormKey(item.optString("time"), item.optString("nick"), item.optString("author_id"), item.optString("command")))
         }
+        val handledFingerprints = prefs.getStringSet("handled_admin_form_fingerprints", emptySet())?.toMutableSet() ?: mutableSetOf()
+        val visibleFormFingerprints = HashSet<String>()
         for (candidate in candidates) {
             // Accessibility can return two or more chat messages inside one node.
             // Split at every embedded admin header before applying the strict form
@@ -623,6 +625,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 if (level !in 1..6 || token !in supportedCommands) continue
                 val fingerprint = "$time|$nick|$authorId|$command"
                 val formKey = adminFormKey(time, nick, authorId, command)
+                visibleFormFingerprints.add(fingerprint)
+                if (fingerprint in handledFingerprints) continue
                 if (formKey in completedFormKeys || !known.add(formKey)) continue
                 saved.put(JSONObject().apply {
                     put("fingerprint", fingerprint); put("dedupe_key", formKey); put("time", time); put("author_level", level)
@@ -634,7 +638,12 @@ class ReportChatAccessibilityService : AccessibilityService() {
             }
         }
         while (saved.length() > MAX_STORED_FORMS) saved.remove(0)
+        // Keep accepted markers only while the corresponding original chat line
+        // is still visible. Once it scrolls away, a later identical submission
+        // by the same admin can be captured as a new form.
+        handledFingerprints.retainAll(visibleFormFingerprints)
         prefs.edit()
+            .putStringSet("handled_admin_form_fingerprints", handledFingerprints)
             .putString(KEY_FORMS, saved.toString())
             .remove("recent_admin_form_keys")
             .apply()
