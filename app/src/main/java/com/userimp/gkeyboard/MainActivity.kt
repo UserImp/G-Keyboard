@@ -193,6 +193,7 @@ object PunishmentStorage {
 }
 
 
+// Temporary form-capture diagnostics screen removed; keep this activity free of diagnostic UI.
 class MainActivity : Activity() {
     private val categories = listOf("Кик", "Мут репорта", "Мут", "Деморган", "Warn", "Ban")
     private var selectedCategory = "Деморган"
