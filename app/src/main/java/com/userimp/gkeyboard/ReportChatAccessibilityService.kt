@@ -997,7 +997,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         const val KEY = "captured_player_lines"
         const val KEY_FORMS = "captured_forms"
         private const val MAX_STORED_FORMS = 40
-        private val ADMIN_FORM = Regex("""^(\\d{1,2}:\\d{2})\\s+<ADM>\\s+\\(([1-6])\\)\\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\\[(\\d{1,6})]:\\s*(/\\S.*)$""")
+        private val ADMIN_FORM = Regex("""^(\d{1,2}:\d{2})\s+<ADM>\s+\(([1-6])\)\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:\s*(/\S.*)$""")
         private const val KEY_KNOWN = "known_report_fingerprints"
 
         private const val EVENT_DEBOUNCE_MS = 90L
