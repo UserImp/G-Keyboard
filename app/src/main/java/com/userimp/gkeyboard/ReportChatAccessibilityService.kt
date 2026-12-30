@@ -630,9 +630,24 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 // debris as part of a command.
                 val command = stripAdminFormUiTail(match.groupValues[5])
                 if (command.contains("<ADM>", ignoreCase = true) || command.contains('\uFFFD')) continue
-                val token = command.substringBefore(' ').lowercase(java.util.Locale.ROOT)
-                val supportedCommands = setOf("/mute", "/jail", "/warn", "/ban", "/kick", "/rmute")
-                if (level !in 1..6 || token !in supportedCommands) continue
+                val token = command.trim().substringBefore(Regex("\\s+")).lowercase(java.util.Locale.ROOT)
+                // The administrator command list is the source of truth. Include
+                // every configured command with an assigned level; punishment
+                // commands receive their special signature/confirmation flow later.
+                val configuredCommands = try {
+                    val raw = prefs.getString("admin_commands", "[]") ?: "[]"
+                    val array = JSONArray(raw)
+                    buildSet {
+                        for (index in 0 until array.length()) {
+                            val entry = array.optJSONObject(index) ?: continue
+                            val configured = entry.optString("command").trim()
+                                .substringBefore(Regex("\\s+"))
+                                .lowercase(java.util.Locale.ROOT)
+                            if (configured.startsWith("/") && entry.optInt("level", 0) > 0) add(configured)
+                        }
+                    }
+                } catch (_: Exception) { emptySet<String>() }
+                if (level !in 1..6 || token !in configuredCommands) continue
                 val fingerprint = "$time|$nick|$authorId|$command"
                 val formKey = adminFormKey(time, nick, authorId, command)
                 visibleFormFingerprints.add(fingerprint)
