@@ -486,11 +486,10 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 val author = form.optString("nick").split('_', limit = 2)
                 if (author.size != 2) continue
                 val expectedSuffix = author[0].take(1) + "." + author[1]
-                val expectedTarget = parts.getOrNull(1).orEmpty()
                 val expectedReason = if (isOffMute) parts.drop(2).joinToString(" ") else parts.drop(3).joinToString(" ")
                 val durationMatches = if (isOffMute) true else parts.getOrNull(2) == duration
-                if (expectedTarget.equals(target, true) && durationMatches &&
-                    expectedReason.equals(reason, true) && expectedSuffix.equals(suffix, true)) {
+                if (durationMatches && expectedReason.equals(reason, true) &&
+                    expectedSuffix.equals(suffix, true)) {
                     removeIndexes.add(i)
                 }
             }
