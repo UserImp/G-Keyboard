@@ -505,8 +505,7 @@ class GKeyboardService : InputMethodService() {
         val p = coordinatePoints.getOrNull(selectedCoordinateIndex) ?: run { screen=Screen.COORDINATE_MAP; refreshKeyboard(); return }
         addHeading(root, "Хьюстон на связи!")
         addHeading(root, "Точка №${selectedCoordinateIndex + 1}")
-        addHeading(root, "${p.first}  ${p.second}  ${p.third}")
-        addAction(root, "Полетели", azure = true) {
+        addAction(root, "Полетели", success = true) {
             val id = coordinatePlayerId
             val vehicleId = coordinateVehicleId
             screen = Screen.KEYBOARD
@@ -518,7 +517,7 @@ class GKeyboardService : InputMethodService() {
                     .apply()
             }
         }
-        addAction(root, "У нас проблемы!") { screen=Screen.COORDINATE_MAP; refreshKeyboard() }
+        addAction(root, "У нас проблемы!", danger = true) { screen=Screen.COORDINATE_MAP; refreshKeyboard() }
     }
 
     private fun observerButtonLabel(): String {
@@ -2735,8 +2734,8 @@ class GKeyboardService : InputMethodService() {
             setMargins(dp(2), dp(2), dp(2), dp(2))
         })
     }
-    private fun addAction(root: LinearLayout, label: String, azure: Boolean = false, action: () -> Unit) {
-        root.addView(actionTile(label, azure = azure, action = action), LinearLayout.LayoutParams(-1, dp(34)).apply {
+    private fun addAction(root: LinearLayout, label: String, azure: Boolean = false, danger: Boolean = false, success: Boolean = false, action: () -> Unit) {
+        root.addView(actionTile(label, azure = azure, danger = danger, success = success, action = action), LinearLayout.LayoutParams(-1, dp(34)).apply {
             setMargins(dp(2), dp(2), dp(2), dp(2))
         })
     }
@@ -2772,7 +2771,7 @@ class GKeyboardService : InputMethodService() {
             contentDescription = label
         }
 
-    private fun actionTile(label: String, azure: Boolean = false, danger: Boolean = false, muted: Boolean = false, enabled: Boolean = true, action: () -> Unit): Button =
+    private fun actionTile(label: String, azure: Boolean = false, danger: Boolean = false, success: Boolean = false, muted: Boolean = false, enabled: Boolean = true, action: () -> Unit): Button =
         Button(this).apply {
             text = label
             textSize = 11f
@@ -2780,12 +2779,12 @@ class GKeyboardService : InputMethodService() {
             // Keep touch targets readable and comfortably sized in every panel.
             minHeight = dp(38)
             minimumHeight = dp(38)
-            setTextColor(when { muted -> Color.rgb(196, 187, 207); danger -> Color.rgb(255, 224, 241); azure -> Color.rgb(220, 248, 255); else -> Color.rgb(239, 232, 255) })
+            setTextColor(when { muted -> Color.rgb(196, 187, 207); danger -> Color.rgb(255, 224, 224); success -> Color.rgb(220, 255, 225); azure -> Color.rgb(220, 248, 255); else -> Color.rgb(239, 232, 255) })
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(9).toFloat()
-                setColor(when { muted -> Color.rgb(43, 38, 53); danger -> Color.rgb(83, 31, 48); azure -> Color.rgb(27, 65, 82); else -> Color.rgb(48, 37, 62) })
-                setStroke(dp(1), when { muted -> Color.rgb(105, 91, 119); danger -> Color.rgb(207, 82, 112); azure -> Color.rgb(76, 190, 224); else -> Color.rgb(139, 92, 190) })
+                setColor(when { muted -> Color.rgb(43, 38, 53); danger -> Color.rgb(83, 31, 48); success -> Color.rgb(25, 72, 43); azure -> Color.rgb(27, 65, 82); else -> Color.rgb(48, 37, 62) })
+                setStroke(dp(1), when { muted -> Color.rgb(105, 91, 119); danger -> Color.rgb(232, 75, 75); success -> Color.rgb(72, 190, 105); azure -> Color.rgb(76, 190, 224); else -> Color.rgb(139, 92, 190) })
             }
             elevation = dp(1).toFloat()
             setPadding(dp(4), 0, dp(4), 0)
