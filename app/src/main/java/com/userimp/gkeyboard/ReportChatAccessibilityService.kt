@@ -201,6 +201,32 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 .thenBy { it.left }
         )
         val lines = visibleText.map { it.text }
+        // Temporary form-capture diagnostics: retain only snapshots containing
+        // admin-form markers or supported punishment commands, avoiding a full chat log.
+        val diagnosticLines = lines.filter {
+            it.contains("<ADM>", ignoreCase = true) ||
+                Regex("""^/\w+""").containsMatchIn(it.trim())
+        }
+        if (diagnosticLines.isNotEmpty()) {
+            val diagnostic = buildString {
+                append("Время диагностики: ").append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())).append('\n')
+                append("Окно приложения: ").append(root.packageName ?: "unknown").append('\n')
+                append("Всего текстовых узлов: ").append(lines.size).append('\n')
+                append("Совпавшие узлы (как их видит Android):\n")
+                diagnosticLines.take(80).forEach { append("• ").append(it).append('\n') }
+                append("\nСоседние строки для анализа:\n")
+                for (start in lines.indices) {
+                    if (lines[start].contains("<ADM>", true)) {
+                        val from = (start - 2).coerceAtLeast(0)
+                        val to = (start + 3).coerceAtMost(lines.lastIndex)
+                        for (index in from..to) append(index).append(": ").append(lines[index]).append('\n')
+                    }
+                }
+            }
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString("forms_accessibility_debug", diagnostic.take(12000))
+                .apply()
+        }
         captureVisiblePlayerNames(lines, visibleText)
         val signature = lines.joinToString("\n")
         if (signature == lastSnapshot) {
