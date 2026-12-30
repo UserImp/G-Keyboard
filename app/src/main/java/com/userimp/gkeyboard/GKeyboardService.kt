@@ -689,7 +689,7 @@ class GKeyboardService : InputMethodService() {
         val feminine = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE).getString("admin_gender", "М") == "Ж"
         val command = "/a ${if (feminine) "Приняла" else "Принял"} форму от: $author"
         val note = TextView(this).apply {
-            text = "Подтвердить принятие формы от $author?\n\n$command"
+            text = "Подтвердить принятие формы от $author?"
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             textSize = 13f
