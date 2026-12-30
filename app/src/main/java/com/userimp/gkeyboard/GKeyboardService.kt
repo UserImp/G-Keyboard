@@ -574,34 +574,13 @@ class GKeyboardService : InputMethodService() {
     }
 
     private fun showFormsMenu(root: LinearLayout) {
-        root.orientation = LinearLayout.VERTICAL
-        val header = horizontal()
-        header.addView(TextView(this).apply {
-            text = "Формы"
-            textSize = 16f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(Color.rgb(239, 225, 250))
-            gravity = Gravity.CENTER_VERTICAL
-        }, LinearLayout.LayoutParams(0, dp(36), 1f))
-        header.addView(actionTile("Назад") {
-            screen = Screen.KEYBOARD
-            refreshKeyboard()
-        }, LinearLayout.LayoutParams(dp(72), dp(32)))
-        root.addView(header)
-
-        // The menu's content will be added later. Keep it inside its own
-        // ScrollView so future entries scroll without moving the header.
-        val scroll = android.widget.ScrollView(this).apply {
-            isFillViewport = true
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-        }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(2), dp(3), dp(2), dp(3))
-            minimumHeight = dp(150)
-        }
-        scroll.addView(content, android.widget.FrameLayout.LayoutParams(-1, -2))
-        root.addView(scroll, LinearLayout.LayoutParams(-1, dp(165)))
+        showNavigatorGrid(
+            root,
+            "Формы",
+            "← Назад",
+            { screen = Screen.KEYBOARD; refreshKeyboard() },
+            emptyList()
+        )
     }
 
     private fun populateKeyboard(root: LinearLayout) {
