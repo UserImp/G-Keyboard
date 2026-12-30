@@ -83,8 +83,8 @@ class ObserverSelectionService : Service() {
         val points = listOf(left to top, right to top, left to bottom, right to bottom)
         points.forEachIndexed { index, point ->
             val v = TextView(this).apply {
-                text = "◆"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-                setBackgroundColor(Color.rgb(154, 75, 220))
+                text = ""; textSize = 1f; gravity = Gravity.CENTER
+                setBackgroundColor(Color.TRANSPARENT)
                 setOnTouchListener { view, e -> handleTouch(index, view, e) }
             }
             handles.add(v); wm.addView(v, lp(48,48,point.first-24,point.second-24,true))
