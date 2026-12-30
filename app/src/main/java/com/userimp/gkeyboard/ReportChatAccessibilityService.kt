@@ -553,26 +553,36 @@ class ReportChatAccessibilityService : AccessibilityService() {
             known.add(adminFormKey(item.optString("nick"), item.optString("author_id"), item.optString("command")))
         }
         for (candidate in candidates) {
-            val raw = candidate.replace('\u00a0', ' ').trim()
-            if (raw.length !in 20..MAX_REPORT_LENGTH) continue
-            val match = ADMIN_FORM.matchEntire(raw) ?: continue
-            val time = match.groupValues[1]
-            val level = match.groupValues[2].toIntOrNull() ?: continue
-            val nick = match.groupValues[3]
-            val authorId = match.groupValues[4]
-            val command = match.groupValues[5].trim()
-            val token = command.substringBefore(' ').lowercase(java.util.Locale.ROOT)
-            if (level !in 1..6 || !token.startsWith("/") || (token.removePrefix("/").startsWith("off") && token != "/offmute")) continue
-            val fingerprint = "$time|$nick|$authorId|$command"
-            val formKey = adminFormKey(nick, authorId, command)
-            if (formKey in completedFormKeys || !known.add(formKey)) continue
-            saved.put(JSONObject().apply {
-                put("fingerprint", fingerprint); put("dedupe_key", formKey); put("time", time); put("author_level", level)
-                put("nick", nick); put("author_id", authorId); put("command", command)
-                put("received_at", now)
-                put("expires_at", now + if (token == "/ban" || token == "/warn") 15_000L else 25_000L)
-            })
-            changed = true
+            // Accessibility can return two or more chat messages inside one node.
+            // Split at every embedded admin header before applying the strict form
+            // signature, so the next message can never become part of a command.
+            val segments = candidate.replace('\u00a0', ' ')
+                .split(ADMIN_FORM_EMBEDDED_START)
+            for (segment in segments) {
+                val raw = segment.trim().trimEnd('\uFFFD', '\u200B', '\u200C', '\u200D')
+                if (raw.length !in 20..MAX_REPORT_LENGTH) continue
+                val match = ADMIN_FORM.matchEntire(raw) ?: continue
+                val time = match.groupValues[1]
+                val level = match.groupValues[2].toIntOrNull() ?: continue
+                val nick = match.groupValues[3]
+                val authorId = match.groupValues[4]
+                // Reject contaminated captures rather than saving UI/accessibility
+                // debris as part of a command.
+                val command = match.groupValues[5].trim()
+                if (command.contains("<ADM>", ignoreCase = true) || command.contains('\uFFFD')) continue
+                val token = command.substringBefore(' ').lowercase(java.util.Locale.ROOT)
+                if (level !in 1..6 || !token.startsWith("/") || (token.removePrefix("/").startsWith("off") && token != "/offmute")) continue
+                val fingerprint = "$time|$nick|$authorId|$command"
+                val formKey = adminFormKey(nick, authorId, command)
+                if (formKey in completedFormKeys || !known.add(formKey)) continue
+                saved.put(JSONObject().apply {
+                    put("fingerprint", fingerprint); put("dedupe_key", formKey); put("time", time); put("author_level", level)
+                    put("nick", nick); put("author_id", authorId); put("command", command)
+                    put("received_at", now)
+                    put("expires_at", now + if (token == "/ban" || token == "/warn") 15_000L else 25_000L)
+                })
+                changed = true
+            }
         }
         if (changed) {
             while (saved.length() > MAX_STORED_FORMS) saved.remove(0)
@@ -1022,6 +1032,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
         private const val MAX_STORED_FORMS = 40
         private val ADMIN_FORM = Regex("""^(\d{1,2}:\d{2})\s+<ADM>\s+\(([1-6])\)\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:\s*(/\S.*)$""")
         private val ADMIN_FORM_START = Regex("""^\d{1,2}:\d{2}\s+<ADM>\s+\([1-6]\)""")
+        // A look-ahead boundary for chat messages concatenated in one accessibility node.
+        private val ADMIN_FORM_EMBEDDED_START = Regex("""(?=(?:\d{1,2}:\d{2}\s+)?<ADM>\s+\([1-6]\)\s+[A-Za-zА-Яа-яЁё0-9_]{2,24}\[\d{1,6}]:)""")
         private const val KEY_KNOWN = "known_report_fingerprints"
 
         private const val EVENT_DEBOUNCE_MS = 90L
