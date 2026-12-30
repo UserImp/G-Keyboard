@@ -473,7 +473,21 @@ class ReportChatAccessibilityService : AccessibilityService() {
             val item = saved.optJSONObject(i) ?: continue
             if (item.optLong("expires_at", 0L) > now) unexpired.put(item) else changed = true
         }
-        saved = unexpired
+        // Accessibility may append labels from the Android text editor toolbar
+        // to the end of a chat node. Strip that UI tail before deduplication,
+        // and clean already persisted contaminated cards on the next scan.
+        val cleanedForms = JSONArray()
+        val cleanedKeys = HashSet<String>()
+        for (i in 0 until unexpired.length()) {
+            val item = unexpired.optJSONObject(i) ?: continue
+            val cleanCommand = stripAdminFormUiTail(item.optString("command"))
+            if (cleanCommand.isBlank()) continue
+            item.put("command", cleanCommand)
+            val key = adminFormKey(item.optString("time"), item.optString("nick"), item.optString("author_id"), cleanCommand)
+            if (cleanedKeys.add(key)) cleanedForms.put(item) else changed = true
+            if (cleanCommand != unexpired.optJSONObject(i)?.optString("command")) changed = true
+        }
+        saved = cleanedForms
         val jailExecution = Regex("""^Администратор\s+\S+\s+посадил\s+игрока\s+(\S+)\s+на\s+(\d+)\s+минут\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val muteExecution = Regex("""^Администратор\s+\S+\s+выдал\s+мут\s+(\S+)\s+на\s+(\d+)\s+минут\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
         val warnExecution = Regex("""^Администратор\s+\S+\s+выдал\s+предупреждение\s+(\S+)\.\s*Причина:\s*(.*?)\s*\|\s*([A-ZА-ЯЁ]\.[A-Za-zА-Яа-яЁё]+)\.?$""", RegexOption.IGNORE_CASE)
@@ -588,7 +602,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
                 val authorId = match.groupValues[4]
                 // Reject contaminated captures rather than saving UI/accessibility
                 // debris as part of a command.
-                val command = match.groupValues[5].trim()
+                val command = stripAdminFormUiTail(match.groupValues[5])
                 if (command.contains("<ADM>", ignoreCase = true) || command.contains('\uFFFD')) continue
                 val token = command.substringBefore(' ').lowercase(java.util.Locale.ROOT)
                 val supportedCommands = setOf("/mute", "/jail", "/warn", "/ban", "/kick", "/rmute")
@@ -612,6 +626,15 @@ class ReportChatAccessibilityService : AccessibilityService() {
             .apply()
         if (changed) prefs.edit().putBoolean("forms_unread", true).apply()
     }
+
+    // Remove labels that belong to the Android text-editor toolbar, not to
+    // the in-game admin command. They can be appended as Accessibility nodes
+    // are joined, creating progressively longer false duplicate cards.
+    private fun stripAdminFormUiTail(value: String): String =
+        value.replace(
+            Regex("""\\s+(?:Голос|Изображение|Набросок|Контрольный\\s+список|Показывать\\s+редактор\\s+текста)\\b.*$""", RegexOption.IGNORE_CASE),
+            ""
+        ).trim()
 
     // One active form per author and normalized command. Chat timestamp is
     // deliberately excluded so repeated identical submissions do not create cards.
