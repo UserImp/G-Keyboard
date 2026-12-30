@@ -172,7 +172,7 @@ class GKeyboardService : InputMethodService() {
     private enum class ChatMode { OFF, A, N, F }
 
     private enum class Screen {
-        KEYBOARD, ADMIN, ADMIN_COMMANDS, MOVEMENT, TELEPORTS, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, SPEC_WALK, REPORT_ID, REPORT_ACTIONS,
+        KEYBOARD, FORMS_MENU, ADMIN, ADMIN_COMMANDS, MOVEMENT, TELEPORTS, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, SPEC_WALK, REPORT_ID, REPORT_ACTIONS,
         REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, NAVIGATOR_GROUPS, NAVIGATOR_ITEMS, NAVIGATOR_CONFIRM, COORDINATE_MAP, COORDINATE_CONFIRM, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES, ACTIVITY
     }
 
@@ -217,7 +217,7 @@ class GKeyboardService : InputMethodService() {
                     Screen.KEYBOARD -> if (pendingSpecGotoId.isNotBlank()) ViewGroup.LayoutParams.WRAP_CONTENT else
                         (if (keyboardBaseHeightPx > 0) keyboardBaseHeightPx else lastKeyboardHeightPx) +
                         if (!symbols && suggestionsRow?.visibility == View.VISIBLE) dp(28) else 0
-                    Screen.ADMIN_COMMANDS, Screen.SPEC_ACTIVE, Screen.PUNISHMENT_TEMPLATES, Screen.QUICK_RESPONSE_TEMPLATES, Screen.NAVIGATOR_GROUPS, Screen.NAVIGATOR_ITEMS -> minOf(
+                    Screen.ADMIN_COMMANDS, Screen.SPEC_ACTIVE, Screen.FORMS_MENU, Screen.PUNISHMENT_TEMPLATES, Screen.QUICK_RESPONSE_TEMPLATES, Screen.NAVIGATOR_GROUPS, Screen.NAVIGATOR_ITEMS -> minOf(
                         lastKeyboardHeightPx + dp(55),
                         (resources.displayMetrics.heightPixels * 0.72f).toInt()
                     )
@@ -260,6 +260,7 @@ class GKeyboardService : InputMethodService() {
             // No weighted spacer is inserted above, between, or below their controls.
             when (screen) {
                 Screen.KEYBOARD -> populateKeyboard(root)
+                Screen.FORMS_MENU -> showFormsMenu(root)
                 Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
                 Screen.ADMIN_COMMANDS -> showAdminCommands(root)
                 Screen.MOVEMENT -> showMovement(root)
@@ -572,6 +573,37 @@ class GKeyboardService : InputMethodService() {
             it.contains("ReportChatAccessibilityService", ignoreCase = true) }
     }
 
+    private fun showFormsMenu(root: LinearLayout) {
+        root.orientation = LinearLayout.VERTICAL
+        val header = horizontal()
+        header.addView(TextView(this).apply {
+            text = "Формы"
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.rgb(239, 225, 250))
+            gravity = Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(0, dp(36), 1f))
+        header.addView(actionTile("Назад") {
+            screen = Screen.KEYBOARD
+            refreshKeyboard()
+        }, LinearLayout.LayoutParams(dp(72), dp(32)))
+        root.addView(header)
+
+        // The menu's content will be added later. Keep it inside its own
+        // ScrollView so future entries scroll without moving the header.
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), dp(3), dp(2), dp(3))
+            minimumHeight = dp(150)
+        }
+        scroll.addView(content, android.widget.ScrollView.LayoutParams(-1, -2))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, dp(165)))
+    }
+
     private fun populateKeyboard(root: LinearLayout) {
         if (pendingSpecGotoId.isNotBlank()) {
             val pendingId = pendingSpecGotoId
@@ -629,6 +661,10 @@ class GKeyboardService : InputMethodService() {
             returnToSpecId = ""
             playerId = ""
             screen = Screen.SPEC_ID
+            refreshKeyboard()
+        }, weightedParams(1f, 31))
+        categories.addView(iconActionTile("Формы", R.drawable.ic_responses) {
+            screen = Screen.FORMS_MENU
             refreshKeyboard()
         }, weightedParams(1f, 31))
         val antiMpPrefs = getSharedPreferences("gkeyboard_settings", MODE_PRIVATE)
