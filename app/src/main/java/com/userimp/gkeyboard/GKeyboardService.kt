@@ -600,7 +600,7 @@ class GKeyboardService : InputMethodService() {
             setPadding(dp(2), dp(3), dp(2), dp(3))
             minimumHeight = dp(150)
         }
-        scroll.addView(content, android.widget.ScrollView.LayoutParams(-1, -2))
+        scroll.addView(content, android.widget.FrameLayout.LayoutParams(-1, -2))
         root.addView(scroll, LinearLayout.LayoutParams(-1, dp(165)))
     }
 
