@@ -178,7 +178,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
         val text: String,
         val top: Int,
         val centerY: Int,
-        val left: Int
+        val left: Int,
+        val right: Int
     )
 
     private fun scanActiveWindow() {
@@ -358,7 +359,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
             .filter { it.isNotEmpty() }
             .forEach {
                 if (out.size < MAX_TEXT_ITEMS) {
-                    out.add(VisibleText(it, bounds.top, bounds.centerY(), bounds.left))
+                    out.add(VisibleText(it, bounds.top, bounds.centerY(), bounds.left, bounds.right))
                 }
             }
     }
@@ -397,14 +398,14 @@ class ReportChatAccessibilityService : AccessibilityService() {
         val regionBottom = regionPrefs.getInt("forms_region_bottom", 0)
         val ordered = if (regionConfigured && regionRight > regionLeft && regionBottom > regionTop) {
             visibleText.filter {
-                it.left >= regionLeft && it.left <= regionRight &&
+                it.right >= regionLeft && it.left <= regionRight &&
                     it.centerY >= regionTop && it.centerY <= regionBottom
             }.sortedWith(compareBy<VisibleText> { it.centerY }.thenBy { it.left })
         } else emptyList()
         val rows = ArrayList<MutableList<VisibleText>>()
         for (item in ordered) {
             val row = rows.lastOrNull()
-            if (row == null || kotlin.math.abs(row.first().centerY - item.centerY) > 10) {
+            if (row == null || kotlin.math.abs(row.map { it.centerY }.average() - item.centerY) > 24) {
                 rows.add(mutableListOf(item))
             } else {
                 row.add(item)
