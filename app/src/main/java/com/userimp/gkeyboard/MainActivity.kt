@@ -805,9 +805,6 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 8242 && grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            startObserverRegionSetup()
-        }
     }
 
     private fun showAdministratorSettings(restoreCommandScrollY: Int = 0) {
