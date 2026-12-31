@@ -97,6 +97,7 @@ class ObserverSelectionService : Service() {
                     .putInt("forms_region_left",left).putInt("forms_region_top",top)
                     .putInt("forms_region_right",right).putInt("forms_region_bottom",bottom)
                     .putBoolean("forms_region_configured",true).apply()
+                sendBroadcast(Intent(ACTION_REGION_SAVED).setPackage(packageName))
                 Toast.makeText(this@ObserverSelectionService,"Область чата сохранена",Toast.LENGTH_SHORT).show()
                 removeViews(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
             }
@@ -172,5 +173,5 @@ class ObserverSelectionService : Service() {
         }
         private fun dp(v:Int)= (v*resources.displayMetrics.density).toInt()
     }
-    companion object { const val ACTION_START="com.userimp.gkeyboard.OBSERVER_SELECT_REGION"; private const val NOTIFICATION_ID=8241 }
+    companion object { const val ACTION_START="com.userimp.gkeyboard.OBSERVER_SELECT_REGION"; const val ACTION_REGION_SAVED="com.userimp.gkeyboard.FORMS_REGION_SAVED"; private const val NOTIFICATION_ID=8241 }
 }
