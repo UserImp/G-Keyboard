@@ -484,7 +484,6 @@ class MainActivity : Activity() {
             imm.showInputMethodPicker()
         }
         button("Специальные возможности для Наблюдателя") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        button("Область чтения форм") { startObserverRegionSetup() }
         button("Анти-МП") { showAntiMpSettings() }
         button("Умное время") { showSmartTimeSettings() }
         button("Администратор") { showAdministratorSettings() }
@@ -803,14 +802,6 @@ class MainActivity : Activity() {
         return enabled.split(':').any { it.contains("ReportChatAccessibilityService", ignoreCase = true) }
     }
 
-    private fun startObserverRegionSetup() {
-        if (!Settings.canDrawOverlays(this)) {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")))
-            Toast.makeText(this, "Разреши отображение рамки поверх игры и повтори настройку.", Toast.LENGTH_LONG).show()
-            return
-        }
-        startService(Intent(this, ObserverSelectionService::class.java).setAction(ObserverSelectionService.ACTION_START))
-    }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
