@@ -376,7 +376,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
 
         // Share the same accessibility collector and multi-node candidate assembly as player reports.
         // The form parser applies its own strict command and permission rules.
-        captureAdminForms(candidates)
+        // Match the proven JailAlertService approach: process raw chat lines one by one for <ADM> forms. Keep the joined candidate set exclusively for Observer parsing.
+        captureAdminForms(lines.toCollection(LinkedHashSet()))
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val stored = try {
             JSONArray(prefs.getString(KEY, "[]") ?: "[]")
