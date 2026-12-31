@@ -47,7 +47,6 @@ class ReportChatAccessibilityService : AccessibilityService() {
     private var antiMpWindowParams: WindowManager.LayoutParams? = null
     private var antiMpPrefsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var antiMpResultReceiver: BroadcastReceiver? = null
-    private var formRegionReceiver: BroadcastReceiver? = null
     private var pendingAntiMpReport: JSONObject? = null
     private var pendingAntiMpCommand: String = ""
     private var pendingAntiMpStage: Int = 0
@@ -81,7 +80,6 @@ class ReportChatAccessibilityService : AccessibilityService() {
         if (current != null && (current in gamePackages || current == "com.grand.cr")) startGameSession(current)
         registerAntiMpPreferences()
         registerAntiMpResultReceiver()
-        registerFormRegionReceiver()
         updateAntiMpOverlay()
     }
 
@@ -216,16 +214,6 @@ class ReportChatAccessibilityService : AccessibilityService() {
         )
         val lines = visibleText.map { it.text }
         captureVisiblePlayerNames(lines, visibleText)
-        // Include saved form-region geometry in snapshot identity so a newly
-        // saved selection is parsed even when visible chat text is unchanged.
-        val formRegionPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val formRegionSignature = listOf(
-            formRegionPrefs.getBoolean("forms_region_configured", false),
-            formRegionPrefs.getInt("forms_region_left", 0),
-            formRegionPrefs.getInt("forms_region_top", 0),
-            formRegionPrefs.getInt("forms_region_right", 0),
-            formRegionPrefs.getInt("forms_region_bottom", 0)
-        ).joinToString(":")
         val signature = lines.joinToString("\n") + "\n#forms-region:" + formRegionSignature
         if (signature == lastSnapshot) {
             // Keep retrying the floating Anti-MP control even when chat text
@@ -386,37 +374,9 @@ class ReportChatAccessibilityService : AccessibilityService() {
             }
         }
 
-        // Forms use a stricter, separate candidate set: only text nodes on the
-        // same screen row may be combined. A neighboring chat row or editor
-        // toolbar item can therefore never extend an admin command.
-        val formCandidates = LinkedHashSet<String>()
-        val regionPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val regionConfigured = regionPrefs.getBoolean("forms_region_configured", false)
-        val regionLeft = regionPrefs.getInt("forms_region_left", 0)
-        val regionTop = regionPrefs.getInt("forms_region_top", 0)
-        val regionRight = regionPrefs.getInt("forms_region_right", 0)
-        val regionBottom = regionPrefs.getInt("forms_region_bottom", 0)
-        val ordered = if (regionConfigured && regionRight > regionLeft && regionBottom > regionTop) {
-            visibleText.filter {
-                it.right >= regionLeft && it.left <= regionRight &&
-                    it.centerY >= regionTop && it.centerY <= regionBottom
-            }.sortedWith(compareBy<VisibleText> { it.centerY }.thenBy { it.left })
-        } else emptyList()
-        val rows = ArrayList<MutableList<VisibleText>>()
-        for (item in ordered) {
-            val row = rows.lastOrNull()
-            if (row == null || kotlin.math.abs(row.map { it.centerY }.average() - item.centerY) > 24) {
-                rows.add(mutableListOf(item))
-            } else {
-                row.add(item)
-            }
-        }
-        for (row in rows) {
-            val rowParts = row.sortedBy { it.left }.map { it.text.trim() }.filter { it.isNotEmpty() }
-            formCandidates.addAll(rowParts)
-            if (rowParts.size > 1) formCandidates.add(rowParts.joinToString(" "))
-        }
-        if (regionConfigured) captureAdminForms(formCandidates)
+        // Share the same accessibility collector and multi-node candidate assembly as player reports.
+        // The form parser applies its own strict command and permission rules.
+        captureAdminForms(candidates)
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val stored = try {
             JSONArray(prefs.getString(KEY, "[]") ?: "[]")
@@ -937,21 +897,6 @@ class ReportChatAccessibilityService : AccessibilityService() {
         Toast.makeText(this, "Анти-МП: отправляю ответ через KSG Keyboard", Toast.LENGTH_SHORT).show()
     }
 
-    private fun registerFormRegionReceiver() {
-        if (formRegionReceiver != null) return
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action != ObserverSelectionService.ACTION_REGION_SAVED) return
-                lastSnapshot = ""
-                scheduleScan(0L)
-            }
-        }
-        formRegionReceiver = receiver
-        val filter = IntentFilter(ObserverSelectionService.ACTION_REGION_SAVED)
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else registerReceiver(receiver, filter)
-    }
-
     private fun registerAntiMpResultReceiver() {
         if (antiMpResultReceiver != null) return
         val receiver = object : BroadcastReceiver() {
@@ -1184,8 +1129,6 @@ class ReportChatAccessibilityService : AccessibilityService() {
         }
         antiMpResultReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) { } }
         antiMpResultReceiver = null
-        formRegionReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) { } }
-        formRegionReceiver = null
         hideAntiMpOverlay()
         super.onDestroy()
     }
