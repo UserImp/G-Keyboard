@@ -214,7 +214,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         )
         val lines = visibleText.map { it.text }
         captureVisiblePlayerNames(lines, visibleText)
-        val signature = lines.joinToString("\n") + "\n#forms-region:" + formRegionSignature
+        val signature = lines.joinToString("\n")
         if (signature == lastSnapshot) {
             // Keep retrying the floating Anti-MP control even when chat text
             // has not changed (for example, after a transient window attach failure).
