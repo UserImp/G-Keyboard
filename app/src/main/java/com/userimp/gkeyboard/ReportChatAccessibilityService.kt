@@ -213,7 +213,17 @@ class ReportChatAccessibilityService : AccessibilityService() {
         )
         val lines = visibleText.map { it.text }
         captureVisiblePlayerNames(lines, visibleText)
-        val signature = lines.joinToString("\n")
+        // Include saved form-region geometry in snapshot identity so a newly
+        // saved selection is parsed even when visible chat text is unchanged.
+        val formRegionPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val formRegionSignature = listOf(
+            formRegionPrefs.getBoolean("forms_region_configured", false),
+            formRegionPrefs.getInt("forms_region_left", 0),
+            formRegionPrefs.getInt("forms_region_top", 0),
+            formRegionPrefs.getInt("forms_region_right", 0),
+            formRegionPrefs.getInt("forms_region_bottom", 0)
+        ).joinToString(":")
+        val signature = lines.joinToString("\n") + "\n#forms-region:" + formRegionSignature
         if (signature == lastSnapshot) {
             // Keep retrying the floating Anti-MP control even when chat text
             // has not changed (for example, after a transient window attach failure).
@@ -384,8 +394,10 @@ class ReportChatAccessibilityService : AccessibilityService() {
         val regionRight = regionPrefs.getInt("forms_region_right", 0)
         val regionBottom = regionPrefs.getInt("forms_region_bottom", 0)
         val ordered = if (regionConfigured && regionRight > regionLeft && regionBottom > regionTop) {
-            visibleText.filter { it.left >= regionLeft && it.left <= regionRight && it.centerY >= regionTop && it.centerY <= regionBottom }
-                .sortedWith(compareBy<VisibleText> { it.centerY }.thenBy { it.left })
+            visibleText.filter {
+                it.left >= regionLeft && it.left <= regionRight &&
+                    it.centerY >= regionTop && it.centerY <= regionBottom
+            }.sortedWith(compareBy<VisibleText> { it.centerY }.thenBy { it.left })
         } else emptyList()
         val rows = ArrayList<MutableList<VisibleText>>()
         for (item in ordered) {
