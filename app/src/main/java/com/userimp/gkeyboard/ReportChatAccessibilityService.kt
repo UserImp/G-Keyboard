@@ -47,6 +47,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
     private var antiMpWindowParams: WindowManager.LayoutParams? = null
     private var antiMpPrefsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var antiMpResultReceiver: BroadcastReceiver? = null
+    private var formRegionReceiver: BroadcastReceiver? = null
     private var pendingAntiMpReport: JSONObject? = null
     private var pendingAntiMpCommand: String = ""
     private var pendingAntiMpStage: Int = 0
@@ -80,6 +81,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         if (current != null && (current in gamePackages || current == "com.grand.cr")) startGameSession(current)
         registerAntiMpPreferences()
         registerAntiMpResultReceiver()
+        registerFormRegionReceiver()
         updateAntiMpOverlay()
     }
 
@@ -934,6 +936,21 @@ class ReportChatAccessibilityService : AccessibilityService() {
         Toast.makeText(this, "Анти-МП: отправляю ответ через KSG Keyboard", Toast.LENGTH_SHORT).show()
     }
 
+    private fun registerFormRegionReceiver() {
+        if (formRegionReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != ObserverSelectionService.ACTION_REGION_SAVED) return
+                lastSnapshot = ""
+                scheduleScan(0L)
+            }
+        }
+        formRegionReceiver = receiver
+        val filter = IntentFilter(ObserverSelectionService.ACTION_REGION_SAVED)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(receiver, filter)
+    }
+
     private fun registerAntiMpResultReceiver() {
         if (antiMpResultReceiver != null) return
         val receiver = object : BroadcastReceiver() {
@@ -1166,6 +1183,8 @@ class ReportChatAccessibilityService : AccessibilityService() {
         }
         antiMpResultReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) { } }
         antiMpResultReceiver = null
+        formRegionReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) { } }
+        formRegionReceiver = null
         hideAntiMpOverlay()
         super.onDestroy()
     }
