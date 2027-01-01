@@ -1593,7 +1593,7 @@ class GKeyboardService : InputMethodService() {
         }
         panel.addView(smartLine, LinearLayout.LayoutParams(-1, dp(19)))
         val lifetimeLine = TextView(this).apply {
-            text = "За всё время: наиграно \${formatDuration(stats.totalPlayMillis)} · учтено \${formatDuration(stats.totalSmartPlayMillis)}"
+            text = "За всё время: наиграно ${formatDuration(stats.totalPlayMillis)} · учтено ${formatDuration(stats.totalSmartPlayMillis)}"
             textSize = 10f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(224, 190, 245))
@@ -1629,14 +1629,14 @@ class GKeyboardService : InputMethodService() {
             }
             table.addView(row)
         }
-        addCellRow(listOf("День", "Реп.", if (smartEnabled) "Учёт" else "Всё", "08–00"), true)
+        addCellRow(listOf("День", "Реп.", "Учёт", "Время"), true)
         val dayNames = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
         stats.days.forEachIndexed { index, day ->
             addCellRow(listOf(
                 dayNames[index],
                 day.reports.toString(),
-                formatDuration(if (smartEnabled) day.smartPlayMillis else day.playMillis),
-                formatDuration(day.smartPlayMillis)
+                formatDuration(day.smartPlayMillis),
+                formatDuration(day.playMillis)
             ), today = day.isToday)
         }
         panel.addView(table, LinearLayout.LayoutParams(-1, -2).apply {
