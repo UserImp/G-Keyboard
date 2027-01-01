@@ -1592,6 +1592,14 @@ class GKeyboardService : InputMethodService() {
             setPadding(0, dp(2), 0, dp(3))
         }
         panel.addView(smartLine, LinearLayout.LayoutParams(-1, dp(19)))
+        val lifetimeLine = TextView(this).apply {
+            text = "За всё время: наиграно \${formatDuration(stats.totalPlayMillis)} · учтено \${formatDuration(stats.totalSmartPlayMillis)}"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(224, 190, 245))
+            setPadding(0, 0, 0, dp(3))
+        }
+        panel.addView(lifetimeLine, LinearLayout.LayoutParams(-1, dp(19)))
 
         val table = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
