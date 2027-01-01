@@ -21,6 +21,8 @@ object ActivityStats {
         val weekPlayMillis: Long,
         val weekSmartPlayMillis: Long,
         val totalReports: Int,
+        val totalPlayMillis: Long,
+        val totalSmartPlayMillis: Long,
         val days: List<Day>
     )
 
@@ -89,11 +91,21 @@ object ActivityStats {
             val value = data.optJSONObject(key) ?: JSONObject()
             Day(value.optInt("reports", 0), value.optLong("play_ms", 0L), value.optLong("smart_play_ms", 0L), key == dayKey(System.currentTimeMillis()))
         }
+        var totalPlayMillis = 0L
+        var totalSmartPlayMillis = 0L
+        val keys = data.keys()
+        while (keys.hasNext()) {
+            val value = data.optJSONObject(keys.next()) ?: continue
+            totalPlayMillis += value.optLong("play_ms", 0L)
+            totalSmartPlayMillis += value.optLong("smart_play_ms", 0L)
+        }
         return Snapshot(
             weekReports = days.sumOf { it.reports },
             weekPlayMillis = days.sumOf { it.playMillis },
             weekSmartPlayMillis = days.sumOf { it.smartPlayMillis },
             totalReports = prefs.getInt(TOTAL_REPORTS, 0),
+            totalPlayMillis = totalPlayMillis,
+            totalSmartPlayMillis = totalSmartPlayMillis,
             days = days
         )
     }
