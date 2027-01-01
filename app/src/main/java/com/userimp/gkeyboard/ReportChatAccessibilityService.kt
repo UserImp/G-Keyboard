@@ -1175,7 +1175,7 @@ class ReportChatAccessibilityService : AccessibilityService() {
         )
         private val PLAYER_REPORT = Regex(
             // Report-count marker ends the player report; ignore chat text appended by Accessibility.
-            """^((?:\\d{1,2}:\\d{2})\\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\\[(\\d{1,6})]:\\s*(.*?)\\s*\\[К-во репорта:\\s*(\\d+)\\]"""
+            """^((?:\d{1,2}:\d{2})\s+)?([A-Za-zА-Яа-яЁё0-9_]{2,24})\[(\d{1,6})]:\s*(.*?)\s*\[К-во репорта:\s*(\d+)\]"""
         )
         private val EXCLUDED_PREFIXES = listOf("<ADM>", "[ADM]", "Администратор", "Система", "SERVER")
     }
