@@ -117,6 +117,7 @@ class GKeyboardService : InputMethodService() {
     private var observerRenderedRaw: String? = null
     private var observerRenderedTarget: LinearLayout? = null
     private var formsRenderedRaw: String? = null
+    private val deliveryIssued = mutableSetOf<String>()
     private val observerRefreshOnDataChange = Runnable {
         updateObserverButtonCount()
         if (screen == Screen.TELEPORT && observerTextView != null) renderObserverEntries()
@@ -182,7 +183,7 @@ class GKeyboardService : InputMethodService() {
 
     private enum class Screen {
         KEYBOARD, FORMS_MENU, FORM_CONFIRM, ADMIN, ADMIN_COMMANDS, MOVEMENT, TELEPORTS, UTILITIES, COMMAND_INPUT, SPEC_ADMIN, TELEPORT, SPEC_ID, SPEC_ACTIVE, SPEC_WALK, REPORT_ID, REPORT_ACTIONS,
-        REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, NAVIGATOR_GROUPS, NAVIGATOR_ITEMS, NAVIGATOR_CONFIRM, COORDINATE_MAP, COORDINATE_CONFIRM, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES, ACTIVITY
+        REPORT_EXTRA, REPORT_SUSPECT_ID, REPORT_SPEC_CHOICES, NAVIGATOR_GROUPS, NAVIGATOR_ITEMS, NAVIGATOR_CONFIRM, COORDINATE_MAP, COORDINATE_CONFIRM, DELIVERY_COMMANDS, PUNISHMENT_ID, PUNISHMENT_TYPES, PUNISHMENT_TEMPLATES, QUICK_RESPONSE_ID, QUICK_RESPONSE_TEMPLATES, ACTIVITY
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
@@ -276,6 +277,7 @@ class GKeyboardService : InputMethodService() {
             when (screen) {
                 Screen.KEYBOARD -> populateKeyboard(root)
                 Screen.FORMS_MENU -> showFormsMenu(root)
+                Screen.DELIVERY_COMMANDS -> showDeliveryCommands(root)
                 Screen.FORM_CONFIRM -> showFormConfirmation(root)
                 Screen.ADMIN -> showAdmin(root, Screen.KEYBOARD)
                 Screen.ADMIN_COMMANDS -> showAdminCommands(root)
@@ -589,6 +591,104 @@ class GKeyboardService : InputMethodService() {
             it.contains("ReportChatAccessibilityService", ignoreCase = true) }
     }
 
+
+    private fun sendDeliveryCommand(command: String): Boolean {
+        val connection = currentInputConnection ?: return false
+        val before = connection.getTextBeforeCursor(4096, 0)?.length ?: 0
+        val after = connection.getTextAfterCursor(4096, 0)?.length ?: 0
+        connection.beginBatchEdit()
+        try {
+            connection.deleteSurroundingText(before, after)
+            connection.commitText(command, 1)
+        } finally { connection.endBatchEdit() }
+        return pressEnter()
+    }
+
+    private fun showDeliveryCommands(root: LinearLayout) {
+        addHeading(root, "Команды для выдачи")
+        val commands = DeliveryCommandStorage.load(this)
+        if (commands.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "Список команд пуст. Добавьте команды в Наказания → Команды для выдачи."
+                gravity = Gravity.CENTER; setTextColor(Color.LTGRAY); textSize = 13f
+                setPadding(dp(8), dp(14), dp(8), dp(14))
+            }
+            root.addView(empty, LinearLayout.LayoutParams(-1, dp(70)))
+        }
+        val scroll = android.widget.ScrollView(this).apply { isFillViewport = false; overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(2), dp(2), dp(2), dp(4)) }
+        commands.forEach { raw ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(7), dp(8), dp(7))
+                background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(Color.rgb(34, 27, 43)); setStroke(dp(1), Color.rgb(118, 83, 145)) }
+            }
+            card.addView(TextView(this).apply {
+                text = raw; textSize = 12f; setTextColor(Color.WHITE)
+                setPadding(dp(2), dp(2), dp(2), dp(7))
+            })
+            if (raw !in deliveryIssued) {
+                card.addView(actionTile("Выдать", azure = false) {
+                    if (sendDeliveryCommand(raw)) {
+                        deliveryIssued.add(raw)
+                        refreshKeyboard()
+                    } else android.widget.Toast.makeText(this, "Не удалось отправить команду", android.widget.Toast.LENGTH_SHORT).show()
+                }, LinearLayout.LayoutParams(-1, dp(36)))
+            } else {
+                val actions = horizontal()
+                actions.addView(actionTile("Найди", action = {
+                    val parts = raw.trim().split(Regex("\\s+"))
+                    val nick = parts.getOrNull(1).orEmpty()
+                    if (nick.isBlank()) {
+                        android.widget.Toast.makeText(this, "Не удалось определить никнейм", android.widget.Toast.LENGTH_SHORT).show()
+                        return@actionTile
+                    }
+                    if (!sendDeliveryCommand("/id $nick")) {
+                        android.widget.Toast.makeText(this, "Не удалось отправить поиск", android.widget.Toast.LENGTH_SHORT).show()
+                        return@actionTile
+                    }
+                    val idInput = android.widget.EditText(this).apply {
+                        hint = "ID игрока"; inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                        setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
+                    }
+                    val dialog = AlertDialog.Builder(this)
+                        .setTitle("ID игрока · $nick")
+                        .setView(idInput)
+                        .setNegativeButton("Отмена", null)
+                        .setPositiveButton("Подтвердить", null)
+                        .create()
+                    dialog.setOnShowListener {
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                            val id = idInput.text.toString().trim()
+                            if (id.isBlank()) { idInput.error = "Введите ID"; return@setOnClickListener }
+                            val tokens = raw.trim().split(Regex("\\s+"), limit = 2)
+                            val command = tokens[0].removePrefix("/off").let { if (tokens[0] == "/unban") "/unban" else "/$it" }
+                            val tail = tokens.getOrNull(1).orEmpty()
+                            val rest = tail.substringAfter(' ', "")
+                            val finalCommand = if (rest.isBlank()) "$command $id" else "$command $id $rest"
+                            dialog.dismiss()
+                            if (!sendDeliveryCommand(finalCommand)) android.widget.Toast.makeText(this, "Не удалось отправить итоговую команду", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    dialog.show()
+                }), weightedParams(1f, 36))
+                actions.addView(actionTile("Удачно", success = true) {
+                    val latest = DeliveryCommandStorage.load(this)
+                    val index = latest.indexOf(raw)
+                    if (index >= 0) latest.removeAt(index)
+                    DeliveryCommandStorage.saveRaw(this, latest.joinToString("\n"))
+                    deliveryIssued.remove(raw)
+                    screen = Screen.DELIVERY_COMMANDS
+                    refreshKeyboard()
+                }, weightedParams(1f, 36))
+                card.addView(actions)
+            }
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        }
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, minOf(dp(190), (resources.displayMetrics.heightPixels * 0.32f).toInt())))
+        addAction(root, "Назад") { deliveryIssued.clear(); screen = Screen.KEYBOARD; refreshKeyboard() }
+    }
+
     private fun showFormsMenu(root: LinearLayout) {
         val prefs = getSharedPreferences("ksg_observer", MODE_PRIVATE)
         prefs.edit().putBoolean("forms_unread", false).apply()
@@ -857,6 +957,7 @@ class GKeyboardService : InputMethodService() {
         updateModeIndicator()
         categories.addView(chatModeButton, weightedParams(0.48f, 34))
         root.addView(categories)
+        addAction(root, "Команды для выдачи") { screen = Screen.DELIVERY_COMMANDS; refreshKeyboard() }
         characterButtons.clear()
         suggestionsRow = null
         addT9Suggestions(root)
