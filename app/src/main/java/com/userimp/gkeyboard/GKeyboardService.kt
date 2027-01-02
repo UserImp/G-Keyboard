@@ -634,7 +634,7 @@ class GKeyboardService : InputMethodService() {
                 }, LinearLayout.LayoutParams(-1, dp(36)))
             } else {
                 val actions = horizontal()
-                actions.addView(actionTile("Найди", action = {
+                actions.addView(actionTile("Найди", gold = true, action = {
                     val parts = raw.trim().split(Regex("\\s+"))
                     val nick = parts.getOrNull(1).orEmpty()
                     if (nick.isBlank()) {
@@ -3049,7 +3049,7 @@ class GKeyboardService : InputMethodService() {
             contentDescription = label
         }
 
-    private fun actionTile(label: String, azure: Boolean = false, danger: Boolean = false, success: Boolean = false, muted: Boolean = false, enabled: Boolean = true, action: () -> Unit): Button =
+    private fun actionTile(label: String, azure: Boolean = false, danger: Boolean = false, success: Boolean = false, gold: Boolean = false, muted: Boolean = false, enabled: Boolean = true, action: () -> Unit): Button =
         Button(this).apply {
             text = label
             textSize = 11f
@@ -3057,12 +3057,12 @@ class GKeyboardService : InputMethodService() {
             // Keep touch targets readable and comfortably sized in every panel.
             minHeight = dp(38)
             minimumHeight = dp(38)
-            setTextColor(when { muted -> Color.rgb(196, 187, 207); danger -> Color.rgb(255, 224, 224); success -> Color.rgb(220, 255, 225); azure -> Color.rgb(220, 248, 255); else -> Color.rgb(239, 232, 255) })
+            setTextColor(when { muted -> Color.rgb(196, 187, 207); danger -> Color.rgb(255, 224, 224); success -> Color.rgb(220, 255, 225); gold -> Color.rgb(255, 239, 194); azure -> Color.rgb(220, 248, 255); else -> Color.rgb(239, 232, 255) })
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(9).toFloat()
-                setColor(when { muted -> Color.rgb(43, 38, 53); danger -> Color.rgb(83, 31, 48); success -> Color.rgb(25, 72, 43); azure -> Color.rgb(27, 65, 82); else -> Color.rgb(48, 37, 62) })
-                setStroke(dp(1), when { muted -> Color.rgb(105, 91, 119); danger -> Color.rgb(232, 75, 75); success -> Color.rgb(72, 190, 105); azure -> Color.rgb(76, 190, 224); else -> Color.rgb(139, 92, 190) })
+                setColor(when { muted -> Color.rgb(43, 38, 53); danger -> Color.rgb(83, 31, 48); success -> Color.rgb(25, 72, 43); gold -> Color.rgb(91, 62, 20); azure -> Color.rgb(27, 65, 82); else -> Color.rgb(48, 37, 62) })
+                setStroke(dp(1), when { muted -> Color.rgb(105, 91, 119); danger -> Color.rgb(232, 75, 75); success -> Color.rgb(72, 190, 105); gold -> Color.rgb(215, 157, 48); azure -> Color.rgb(76, 190, 224); else -> Color.rgb(139, 92, 190) })
             }
             elevation = dp(1).toFloat()
             setPadding(dp(4), 0, dp(4), 0)
