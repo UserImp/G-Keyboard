@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.ClipData
-import android.app.AlertDialog
 import org.json.JSONArray
 import org.json.JSONObject
 import android.graphics.Color
@@ -646,30 +645,14 @@ class GKeyboardService : InputMethodService() {
                         android.widget.Toast.makeText(this, "Не удалось отправить поиск", android.widget.Toast.LENGTH_SHORT).show()
                         return@actionTile
                     }
-                    val idInput = android.widget.EditText(this).apply {
-                        hint = "ID игрока"; inputType = android.text.InputType.TYPE_CLASS_NUMBER
-                        setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY)
+                    beginCommandInput("ID игрока · $nick", "ID игрока", true, backScreen = Screen.DELIVERY_COMMANDS) { id ->
+                        val tokens = raw.trim().split(Regex("\\s+"), limit = 2)
+                        val command = tokens[0].removePrefix("/off").let { if (tokens[0] == "/unban") "/unban" else "/$it" }
+                        val tail = tokens.getOrNull(1).orEmpty()
+                        val rest = tail.substringAfter(' ', "")
+                        val finalCommand = if (rest.isBlank()) "$command $id" else "$command $id $rest"
+                        if (!sendDeliveryCommand(finalCommand)) android.widget.Toast.makeText(this, "Не удалось отправить итоговую команду", android.widget.Toast.LENGTH_SHORT).show()
                     }
-                    val dialog = AlertDialog.Builder(this)
-                        .setTitle("ID игрока · $nick")
-                        .setView(idInput)
-                        .setNegativeButton("Отмена", null)
-                        .setPositiveButton("Подтвердить", null)
-                        .create()
-                    dialog.setOnShowListener {
-                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                            val id = idInput.text.toString().trim()
-                            if (id.isBlank()) { idInput.error = "Введите ID"; return@setOnClickListener }
-                            val tokens = raw.trim().split(Regex("\\s+"), limit = 2)
-                            val command = tokens[0].removePrefix("/off").let { if (tokens[0] == "/unban") "/unban" else "/$it" }
-                            val tail = tokens.getOrNull(1).orEmpty()
-                            val rest = tail.substringAfter(' ', "")
-                            val finalCommand = if (rest.isBlank()) "$command $id" else "$command $id $rest"
-                            dialog.dismiss()
-                            if (!sendDeliveryCommand(finalCommand)) android.widget.Toast.makeText(this, "Не удалось отправить итоговую команду", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    dialog.show()
                 }), weightedParams(1f, 36))
                 actions.addView(actionTile("Удачно", success = true) {
                     val latest = DeliveryCommandStorage.load(this)
