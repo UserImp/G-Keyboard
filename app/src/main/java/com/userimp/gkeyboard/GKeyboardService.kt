@@ -116,17 +116,25 @@ class GKeyboardService : InputMethodService() {
     private var observerButton: Button? = null
     private var observerRenderedRaw: String? = null
     private var observerRenderedTarget: LinearLayout? = null
+    private var formsRenderedRaw: String? = null
     private val observerRefreshOnDataChange = Runnable {
         updateObserverButtonCount()
         if (screen == Screen.TELEPORT && observerTextView != null) renderObserverEntries()
+    }
+    private val formsRefreshOnDataChange = Runnable {
+        if (screen != Screen.FORMS_MENU || keyboardRoot == null) return@Runnable
+        val latest = observerPrefs.getString("captured_forms", "[]") ?: "[]"
+        if (latest != formsRenderedRaw) refreshKeyboard()
     }
     private val observerPrefs by lazy { getSharedPreferences("ksg_observer", MODE_PRIVATE) }
     private val observerPrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "captured_player_lines") {
             observerHandler.removeCallbacks(observerRefreshOnDataChange)
             observerHandler.post(observerRefreshOnDataChange)
-        } else if (activeSpecId.isNotBlank() &&            (key == "spec_nick_$activeSpecId" || key == "spec_nick_seen_$activeSpecId")
-        ) {
+        } else if (key == "captured_forms") {
+            observerHandler.removeCallbacks(formsRefreshOnDataChange)
+            observerHandler.postDelayed(formsRefreshOnDataChange, 80L)
+        } else if (activeSpecId.isNotBlank() && (key == "spec_nick_$activeSpecId" || key == "spec_nick_seen_$activeSpecId")) {
             observerHandler.post { if (screen == Screen.SPEC_ACTIVE) refreshKeyboard() }
         }
     }
@@ -598,6 +606,9 @@ class GKeyboardService : InputMethodService() {
             active.forEach { cleaned.put(it) }
             prefs.edit().putString("captured_forms", cleaned.toString()).apply()
         }
+        // Keep the exact queue snapshot used for this render. The preference
+        // listener refreshes this panel only when a later capture changes it.
+        formsRenderedRaw = prefs.getString("captured_forms", "[]") ?: "[]"
         val level = currentAdminLevel()
         val allowed = active.filter { item ->
             val token = item.optString("command").trim().substringBefore(' ').lowercase(java.util.Locale.ROOT)
