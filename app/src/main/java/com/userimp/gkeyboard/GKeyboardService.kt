@@ -940,7 +940,6 @@ class GKeyboardService : InputMethodService() {
         updateModeIndicator()
         categories.addView(chatModeButton, weightedParams(0.48f, 34))
         root.addView(categories)
-        addAction(root, "Команды для выдачи") { screen = Screen.DELIVERY_COMMANDS; refreshKeyboard() }
         characterButtons.clear()
         suggestionsRow = null
         addT9Suggestions(root)
