@@ -167,6 +167,18 @@ object QuickResponseStorage {
     }
 }
 
+object DeliveryCommandStorage {
+    private const val PREFS = "gkeyboard_settings"
+    private const val KEY = "delivery_commands"
+    fun loadRaw(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "") ?: ""
+    fun load(context: Context): MutableList<String> =
+        loadRaw(context).lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toMutableList()
+    fun saveRaw(context: Context, value: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, value).apply()
+    }
+}
+
 object PunishmentStorage {
     private const val PREFS = "gkeyboard_settings"
     private const val KEY = "punishment_templates"
@@ -1170,8 +1182,39 @@ class MainActivity : Activity() {
     }
     private fun showPunishmentCategories() {
         base("Наказания")
+        button("Команды для выдачи") { showDeliveryCommandEditor() }
         categories.forEach { category -> button(category) { selectedCategory = category; showCategoryActions() } }
         button("← Назад") { showCategories() }
+    }
+
+    private fun showDeliveryCommandEditor() {
+        base("Команды для выдачи")
+        content.addView(TextView(this).apply {
+            text = "Введите разрешённые команды — по одной на строку."
+            textSize = 13f; setTextColor(silver); setPadding(4, 4, 4, 10)
+        })
+        val editor = EditText(this).apply {
+            setText(DeliveryCommandStorage.loadRaw(this@MainActivity))
+            hint = "/offmute Nick 20 причина"
+            minLines = 5; maxLines = 12; gravity = Gravity.TOP or Gravity.START
+            textSize = 14f; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            setPadding(12, 12, 12, 12)
+            background = GradientDrawable().apply { cornerRadius = 14f; setColor(Color.rgb(25, 19, 35)); setStroke(2, Color.rgb(132, 73, 190)) }
+        }
+        content.addView(editor, LinearLayout.LayoutParams(-1, 0, 1f))
+        buttonIn(content, "Сохранить") {
+            val lines = editor.text.toString().lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
+            val allowed = setOf("/offmute", "/offunmute", "/offjail", "/offunjail", "/offwarn", "/offunwarn", "/offban", "/unban")
+            val invalid = lines.firstOrNull { it.substringBefore(" ").lowercase(java.util.Locale.ROOT) !in allowed }
+            if (invalid != null) {
+                editor.error = "Недопустимая команда: $invalid"
+                return@buttonIn
+            }
+            DeliveryCommandStorage.saveRaw(this, lines.joinToString("\n"))
+            Toast.makeText(this, "Команды сохранены", Toast.LENGTH_SHORT).show()
+            showPunishmentCategories()
+        }
+        buttonIn(content, "← Назад") { showPunishmentCategories() }
     }
     private fun showQuickResponseMenu() {
         base("Ответы")
