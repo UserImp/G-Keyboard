@@ -3491,7 +3491,8 @@ class GKeyboardService : InputMethodService() {
                 chatModePopup = null
                 action()
             }.apply {
-                textSize = 15f
+                textSize = if (label == "⚖") 21f else 15f
+                contentDescription = if (label == "⚖") "Команды для выдачи" else "Режим $label"
                 setTextColor(if (label == selectedLabel) Color.rgb(255, 211, 105) else Color.rgb(239, 235, 248))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
@@ -3514,7 +3515,8 @@ class GKeyboardService : InputMethodService() {
         addMode("A") { idModeIndicator = false; chatMode = ChatMode.A; updateModeIndicator() }
         addMode("N") { idModeIndicator = false; chatMode = ChatMode.N; updateModeIndicator() }
         addMode("Off") { idModeIndicator = false; chatMode = ChatMode.OFF; updateModeIndicator() }
-        val popup = PopupWindow(menu, dp(92), dp(5 * 38 + 12), false).apply {
+        addMode("⚖") { screen = Screen.DELIVERY_COMMANDS; refreshKeyboard() }
+        val popup = PopupWindow(menu, dp(92), dp(6 * 38 + 12), false).apply {
             isOutsideTouchable = true
             elevation = dp(8).toFloat()
             setBackgroundDrawable(GradientDrawable().apply {
